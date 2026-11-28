@@ -56,7 +56,8 @@ const BASE: PlanetLook = {
 /** The game's defaults for each planet. */
 export const PLANET_LOOK_DEFAULTS: Record<Biome, PlanetLook> = {
   jungle: { ...BASE },
-  desert: { ...BASE, fogColor: '#d8abff', fogDensity: 0.28 },
+  // A softer sun, a violet rim light and a pink-lilac haze.
+  desert: { ...BASE, sunIntensity: 2.5, rimColor: '#be74ff', fogColor: '#e89bff', fogDensity: 0.28 },
   // The sunlit snow is so bright it would glow at 1.2 and wash the screen out.
   ice: { ...BASE, fogColor: '#8fdcff', glowThreshold: 2 },
 };
