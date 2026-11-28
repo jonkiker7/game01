@@ -1,35 +1,29 @@
 import GUI from 'lil-gui';
-import * as THREE from 'three';
-import type { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import type { Halos } from '../game/Halos';
 import type { ShadowMode, SunShadows } from '../game/Shadows';
 import { TUNING } from '../game/Tuning';
 import { sameValue } from '../game/Choices';
 import { CAMERA_DISTANCE } from '../game/CameraRig';
-import { DEFAULT_ENEMY_PALETTE, ENEMY_PALETTES, type EnemyPalette, setEnemyPalette } from '../game/EnemyBase';
-import { BIOME_FOG, BIOME_FOG_DENSITY, BIOME_FOG_HEIGHT, type Biome } from '../game/World';
+import { type PlanetLook, PLANET_LOOK_DEFAULTS, PLANET_LOOKS } from '../game/PlanetLook';
+import type { Biome } from '../game/World';
 
 /**
- * Developer panel (open the game with `?dev`): sliders for lighting, shadows, fog, glow, the
- * vignette, and some gameplay numbers. Changes apply live and are remembered on this device
- * (only while `?dev` is on). "Copy settings" puts them on the clipboard so they can be made
- * the game's defaults.
+ * Developer panel (open the game with `?dev`): sliders for each planet's look (lighting,
+ * shadows, glow, vignette, fog), performance switches, and some gameplay numbers. Artistic
+ * settings belong to the planet you're on; performance ones are the same everywhere. Changes
+ * apply live and are remembered on this device (only while `?dev` is on). "Copy settings"
+ * puts them on the clipboard so they can be made the game's defaults.
  */
 
 export interface DevHooks {
-  sun: THREE.DirectionalLight;
-  rim: THREE.DirectionalLight;
-  scene: THREE.Scene;
-  bloom: UnrealBloomPass;
   shadows: SunShadows;
-  /** Canyon fog (each planet's colour, density 0..1, height 0..1 of the canyon depth). */
-  setCanyonFog: (colors: Record<Biome, string>, densities: Record<Biome, number>, heights: Record<Biome, number>) => void;
-  /** Which planet you're on (the fog colour shown is that planet's). */
+  /** Re-apply the current planet's look after a change (re-bakes shadows if the sun moved). */
+  lookChanged: () => void;
+  /** Which planet you're on (the look settings shown are that planet's). */
   getBiome: () => Biome;
   /** Whether HIGH quality is on (real shadows only exist on HIGH). */
   isHigh: () => boolean;
-  /** Shadow mode (baked / live / off) and strength 0..1. */
-  setShadows: (mode: ShadowMode, strength: number) => void;
+  /** Shadow mode (baked / live / off). */
+  setShadows: (mode: ShadowMode) => void;
   getShadowMode: () => ShadowMode;
   /** Re-bake the arena's shadows (after the sun moves). */
   rebake: () => void;
@@ -42,7 +36,6 @@ export interface DevHooks {
   /** Glow: 'auto' (full bloom on HIGH, halos on LOW), 'full', 'light', 'halos' or 'off'. */
   setGlow: (g: 'auto' | 'full' | 'light' | 'halos' | 'off') => void;
   getGlow: () => 'auto' | 'full' | 'light' | 'halos' | 'off';
-  halos: Halos;
   setProps: (on: boolean) => void;
   /** Camera distance multiplier (1 = normal). */
   setCameraDistance: (d: number) => void;
@@ -56,39 +49,19 @@ export interface DevHooks {
 
 const KEY = 'star-rotor-dev';
 
-/** Current defaults (must match the game's starting values). */
+/** Settings that are the same on every planet (performance and camera). */
 const LOOK_DEFAULTS = {
-  sunIntensity: 4.25,
-  sunColor: '#ffffff',
-  sunAngle: 79, // compass direction the sunlight comes from
-  sunHeight: 31, // degrees above the horizon (lower = longer shadows)
-  rimLight: 2.8,
   shadowMode: 'baked' as ShadowMode,
-  shadowDarkness: 1,
   shadowArea: 190,
-  glowStrength: 0.35,
-  glowSpread: 0.4,
-  glowThreshold: 1.2,
-  haloStrength: 0.8,
-  vignette: 0.9,
-  canyonFogColor: BIOME_FOG.jungle, // the jungle's
-  desertFogColor: BIOME_FOG.desert,
-  iceFogColor: BIOME_FOG.ice,
-  jungleFogDensity: BIOME_FOG_DENSITY.jungle,
-  desertFogDensity: BIOME_FOG_DENSITY.desert,
-  iceFogDensity: BIOME_FOG_DENSITY.ice,
-  jungleFogHeight: BIOME_FOG_HEIGHT.jungle,
-  desertFogHeight: BIOME_FOG_HEIGHT.desert,
-  iceFogHeight: BIOME_FOG_HEIGHT.ice,
-  vignetteSize: 62,
   cameraDistance: CAMERA_DISTANCE,
-  enemyColors: DEFAULT_ENEMY_PALETTE as EnemyPalette,
 };
 
 type Look = typeof LOOK_DEFAULTS;
+type Planets = Record<Biome, PlanetLook>;
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const TUNING_DEFAULTS = clone(TUNING);
+const BIOMES: Biome[] = ['jungle', 'desert', 'ice'];
 
 export function openDevPanel(h: DevHooks): void {
   const look: Look = { ...LOOK_DEFAULTS, shadowMode: h.getShadowMode() };
@@ -96,13 +69,26 @@ export function openDevPanel(h: DevHooks): void {
   // for it is still the one it replaced (a newer default wins). Saves from before defaults were
   // recorded are out of date, so they're skipped.
   try {
-    type Saved = { look?: Partial<Look>; tuning?: typeof TUNING; defaults?: { look?: Partial<Look>; tuning?: typeof TUNING } };
+    type Saved = {
+      look?: Partial<Look>;
+      planets?: Partial<Planets>;
+      tuning?: typeof TUNING;
+      defaults?: { look?: Partial<Look>; planets?: Partial<Planets>; tuning?: typeof TUNING };
+    };
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Saved | null;
     const was = saved?.defaults;
     if (saved?.look && was?.look) {
       for (const k of Object.keys(LOOK_DEFAULTS) as (keyof Look)[]) {
         if (k === 'shadowMode' || !(k in saved.look)) continue; // the game remembers the shadow mode itself
         if (sameValue(was.look[k], LOOK_DEFAULTS[k])) (look as Record<string, unknown>)[k] = saved.look[k];
+      }
+    }
+    for (const b of BIOMES) {
+      const mine = saved?.planets?.[b];
+      const old = was?.planets?.[b];
+      if (!mine || !old) continue;
+      for (const k of Object.keys(PLANET_LOOK_DEFAULTS[b]) as (keyof PlanetLook)[]) {
+        if (k in mine && sameValue(old[k], PLANET_LOOK_DEFAULTS[b][k])) (PLANET_LOOKS[b] as unknown as Record<string, unknown>)[k] = mine[k];
       }
     }
     if (saved?.tuning && was?.tuning) {
@@ -119,38 +105,19 @@ export function openDevPanel(h: DevHooks): void {
   }
 
   let lastShadow = '';
-  let lastSun = '';
   const apply = () => {
-    h.sun.intensity = look.sunIntensity;
-    h.sun.color.set(look.sunColor);
-    h.shadows.setDirection(look.sunAngle, look.sunHeight);
-    h.rim.intensity = look.rimLight;
     h.shadows.area = look.shadowArea;
-    // Shadows re-bake only when something that affects them changed (baking takes a moment).
-    const shadowKey = `${look.shadowMode}|${look.shadowDarkness}`;
-    const sunKey = `${look.sunAngle}|${look.sunHeight}`;
-    if (shadowKey !== lastShadow) h.setShadows(look.shadowMode, look.shadowDarkness);
-    else if (sunKey !== lastSun) h.rebake();
-    lastShadow = shadowKey;
-    lastSun = sunKey;
-    h.bloom.strength = look.glowStrength;
-    h.bloom.radius = look.glowSpread;
-    h.bloom.threshold = look.glowThreshold;
-    h.halos.strength = look.haloStrength;
-    h.setCanyonFog(
-      { jungle: look.canyonFogColor, desert: look.desertFogColor, ice: look.iceFogColor },
-      { jungle: look.jungleFogDensity, desert: look.desertFogDensity, ice: look.iceFogDensity },
-      { jungle: look.jungleFogHeight, desert: look.desertFogHeight, ice: look.iceFogHeight },
-    );
+    if (look.shadowMode !== lastShadow) h.setShadows(look.shadowMode);
+    lastShadow = look.shadowMode;
     h.setCameraDistance(look.cameraDistance);
-    setEnemyPalette(look.enemyColors);
-    const root = document.documentElement.style;
-    root.setProperty('--vig', String(look.vignette));
-    root.setProperty('--vig-size', `${look.vignetteSize}%`);
+    h.lookChanged();
   };
   const save = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ look, tuning: TUNING, defaults: { look: LOOK_DEFAULTS, tuning: TUNING_DEFAULTS } }));
+      localStorage.setItem(
+        KEY,
+        JSON.stringify({ look, planets: PLANET_LOOKS, tuning: TUNING, defaults: { look: LOOK_DEFAULTS, planets: PLANET_LOOK_DEFAULTS, tuning: TUNING_DEFAULTS } }),
+      );
     } catch {
       /* private mode */
     }
@@ -160,6 +127,18 @@ export function openDevPanel(h: DevHooks): void {
     save();
   };
 
+  /**
+   * What the planet sliders edit: always the look of the planet you're on (each property reads
+   * and writes PLANET_LOOKS[current planet]).
+   */
+  const planet = {} as PlanetLook;
+  for (const k of Object.keys(PLANET_LOOK_DEFAULTS.jungle) as (keyof PlanetLook)[]) {
+    Object.defineProperty(planet, k, {
+      get: () => PLANET_LOOKS[h.getBiome()][k],
+      set: (v) => ((PLANET_LOOKS[h.getBiome()] as unknown as Record<string, unknown>)[k] = v),
+    });
+  }
+
   // Our own fixed box on the left of the screen (lil-gui's default placement is top-centre/right).
   const box = document.createElement('div');
   box.id = 'dev-panel';
@@ -167,25 +146,45 @@ export function openDevPanel(h: DevHooks): void {
   const gui = new GUI({ title: 'DEV', container: box, width: 250 });
   gui.close();
 
-  const light = gui.addFolder('Lighting');
-  light.add(look, 'sunIntensity', 0, 5, 0.05).name('sun brightness').onChange(changed);
-  light.addColor(look, 'sunColor').name('sun colour').onChange(changed);
-  light.add(look, 'sunAngle', -180, 180, 1).name('sun direction °').onChange(changed);
-  light.add(look, 'sunHeight', 15, 89, 1).name('sun height °').onChange(changed);
-  light.add(look, 'rimLight', 0, 3, 0.05).name('blue rim light').onChange(changed);
+  // ---- The planet you're on: everything artistic.
+  const planetF = gui.addFolder('Planet look');
+  const light = planetF.addFolder('Lighting');
+  light.add(planet, 'sunIntensity', 0, 5, 0.05).name('sun brightness').onChange(changed);
+  light.addColor(planet, 'sunColor').name('sun colour').onChange(changed);
+  light.add(planet, 'sunAngle', -180, 180, 1).name('sun direction °').onChange(changed);
+  light.add(planet, 'sunHeight', 15, 89, 1).name('sun height °').onChange(changed);
+  light.add(planet, 'rimLight', 0, 3, 0.05).name('rim light').onChange(changed);
+  light.addColor(planet, 'rimColor').name('rim light colour').onChange(changed);
+  light.add(planet, 'shadowDarkness', 0, 1, 0.05).name('shadow darkness').onChange(changed);
+  const canyon = planetF.addFolder('Canyon fog');
+  canyon.addColor(planet, 'fogColor').name('colour').onChange(changed);
+  canyon.add(planet, 'fogDensity', 0, 0.6, 0.01).name('density').onChange(changed);
+  canyon.add(planet, 'fogHeight', 0, 1, 0.01).name('height (0 = floor, 1 = rim)').onChange(changed);
+  const post = planetF.addFolder('Glow and vignette');
+  post.add(planet, 'glowStrength', 0, 3, 0.05).name('glow strength').onChange(changed);
+  post.add(planet, 'glowSpread', 0, 1, 0.05).name('glow spread').onChange(changed);
+  post.add(planet, 'glowThreshold', 0, 3, 0.05).name('glow threshold').onChange(changed);
+  post.add(planet, 'haloStrength', 0, 2, 0.05).name('halo strength (halos mode)').onChange(changed);
+  post.add(planet, 'vignette', 0, 1, 0.05).name('vignette strength').onChange(changed);
+  post.add(planet, 'vignetteSize', 0, 90, 1).name('vignette clear centre %').onChange(changed);
+  // Follow the planet you're on: retitle and show its values.
+  let shownBiome: Biome | null = null;
+  const followPlanet = () => {
+    const b = h.getBiome();
+    if (b === shownBiome) return;
+    shownBiome = b;
+    planetF.title(`Planet look: ${b.toUpperCase()}`);
+    planetF.controllersRecursive().forEach((c) => c.updateDisplay());
+  };
+  followPlanet();
+  setInterval(followPlanet, 500);
 
-  const enemyF = gui.addFolder('Enemies');
-  enemyF
-    .add(look, 'enemyColors', Object.keys(ENEMY_PALETTES))
-    .name('colours (new enemies)')
-    .onChange(changed);
-
+  // ---- The same on every planet.
   const camF = gui.addFolder('Camera');
   camF.add(look, 'cameraDistance', 0.7, 3, 0.05).name('camera distance ×').onChange(changed);
 
-  const shade = gui.addFolder('Shadows');
+  const shade = gui.addFolder('Shadows (all planets)');
   shade.add(look, 'shadowMode', { 'baked (terrain once per arena)': 'baked', 'live (all, every frame)': 'live', off: 'off' }).name('mode').onChange(changed);
-  shade.add(look, 'shadowDarkness', 0, 1, 0.05).name('darkness').onChange(changed);
   shade.add(look, 'shadowArea', 60, 250, 5).name('live area (bigger = blurrier)').onChange(changed);
 
   // ---- Performance: live numbers, and switches to see what each feature costs (not saved).
@@ -217,46 +216,6 @@ export function openDevPanel(h: DevHooks): void {
   setInterval(() => {
     if (!sw.outlines) h.setOutlines(false);
   }, 1000);
-
-  const canyon = gui.addFolder('Canyon fog');
-  // One colour, density and height (0 = floor, 1 = rim) per planet: only the planet you're on's show.
-  const fogColor: Record<Biome, ReturnType<typeof canyon.addColor>> = {
-    jungle: canyon.addColor(look, 'canyonFogColor').name('colour (jungle)').onChange(changed),
-    desert: canyon.addColor(look, 'desertFogColor').name('colour (desert)').onChange(changed),
-    ice: canyon.addColor(look, 'iceFogColor').name('colour (ice)').onChange(changed),
-  };
-  let shownBiome: Biome | null = null;
-  const showFog = () => {
-    const b = h.getBiome();
-    if (b === shownBiome) return;
-    shownBiome = b;
-    for (const k of Object.keys(fogColor) as Biome[]) {
-      fogColor[k].show(k === b);
-      fogDensity[k].show(k === b);
-      fogHeight[k].show(k === b);
-    }
-    canyon.title(`Canyon fog: ${b} planet`);
-  };
-  const fogDensity: Record<Biome, ReturnType<typeof canyon.add>> = {
-    jungle: canyon.add(look, 'jungleFogDensity', 0, 0.6, 0.01).name('density (jungle)').onChange(changed),
-    desert: canyon.add(look, 'desertFogDensity', 0, 0.6, 0.01).name('density (desert)').onChange(changed),
-    ice: canyon.add(look, 'iceFogDensity', 0, 0.6, 0.01).name('density (ice)').onChange(changed),
-  };
-  const fogHeight: Record<Biome, ReturnType<typeof canyon.add>> = {
-    jungle: canyon.add(look, 'jungleFogHeight', 0, 1, 0.01).name('height (jungle)').onChange(changed),
-    desert: canyon.add(look, 'desertFogHeight', 0, 1, 0.01).name('height (desert)').onChange(changed),
-    ice: canyon.add(look, 'iceFogHeight', 0, 1, 0.01).name('height (ice)').onChange(changed),
-  };
-  showFog();
-  setInterval(showFog, 500);
-
-  const post = gui.addFolder('Glow and vignette');
-  post.add(look, 'glowStrength', 0, 3, 0.05).name('glow strength').onChange(changed);
-  post.add(look, 'glowSpread', 0, 1, 0.05).name('glow spread').onChange(changed);
-  post.add(look, 'glowThreshold', 0, 3, 0.05).name('glow threshold').onChange(changed);
-  post.add(look, 'haloStrength', 0, 2, 0.05).name('halo strength (halos mode)').onChange(changed);
-  post.add(look, 'vignette', 0, 1, 0.05).name('vignette strength').onChange(changed);
-  post.add(look, 'vignetteSize', 0, 90, 1).name('vignette clear centre %').onChange(changed);
 
   const play = gui.addFolder('Gameplay');
   play.close();
@@ -299,7 +258,7 @@ export function openDevPanel(h: DevHooks): void {
     .add(
       {
         copy: () => {
-          const text = JSON.stringify({ look, tuning: TUNING }, null, 2);
+          const text = JSON.stringify({ look, planets: PLANET_LOOKS, tuning: TUNING }, null, 2);
           navigator.clipboard?.writeText(text).then(
             () => alert('Settings copied. Paste them to Claude to make them the defaults.'),
             () => prompt('Copy these settings:', text),
@@ -315,6 +274,7 @@ export function openDevPanel(h: DevHooks): void {
         reset: () => {
           if (!confirm('Reset all dev settings to the defaults?')) return;
           Object.assign(look, LOOK_DEFAULTS);
+          for (const b of BIOMES) Object.assign(PLANET_LOOKS[b], PLANET_LOOK_DEFAULTS[b]);
           for (const k of Object.keys(TUNING) as (keyof typeof TUNING)[]) Object.assign(TUNING[k], TUNING_DEFAULTS[k]);
           gui.controllersRecursive().forEach((c) => c.updateDisplay());
           changed();
