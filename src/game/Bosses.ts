@@ -1039,6 +1039,8 @@ export class Sandworm extends Boss {
   private readonly vortexAt = new THREE.Vector2();
   private vortexT = -1;
   private vortexTick = 0;
+  /** Where it stays: the middle circle of its arena (set when it spawns). */
+  home: { x: number; z: number; r: number } | null = null;
 
   get aimable(): boolean {
     return this.exposed;
@@ -1179,6 +1181,14 @@ export class Sandworm extends Boss {
         if (this.t <= dt) {
           const a = Math.random() * Math.PI * 2;
           this.target.set(s.x + ship.velocity.x * 0.8 + Math.cos(a) * 4, s.z + ship.velocity.y * 0.8 + Math.sin(a) * 4);
+          // It never leaves its circle: if you're outside, it heads for the nearest edge.
+          const h = this.home;
+          if (h) {
+            const hx = this.target.x - h.x;
+            const hz = this.target.y - h.z;
+            const hd = Math.hypot(hx, hz);
+            if (hd > h.r) this.target.set(h.x + (hx / hd) * h.r, h.z + (hz / hd) * h.r);
+          }
         }
         const dx = this.target.x - p.x;
         const dz = this.target.y - p.z;
