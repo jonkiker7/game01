@@ -29,8 +29,12 @@ interface PlanetSpec {
   warmups: number;
   /** Regular missions before this planet's boss. */
   missions: number;
-  /** Enemies' armor and damage, × (the desert's are 50% stronger, the ice planet's twice as strong). */
+  /** Enemies' armor and damage, × the jungle's (the desert's are twice as tough, the ice planet's 4×). */
   power: number;
+  /** How many enemy types each mission's waves mix. */
+  types: number;
+  /** How many more enemies the waves bring, × the jungle's (more at once, arriving faster). */
+  spawn: number;
   /** Enemy colours, picked to stand out against the planet. */
   palette: EnemyPalette;
   /** The boss waiting at the end of this planet. */
@@ -38,9 +42,9 @@ interface PlanetSpec {
 }
 /** The planets of a sortie, in order: each ends with its own boss and a bonus round. */
 export const PLANETS: PlanetSpec[] = [
-  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, palette: 'orange', boss: 'titan' },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, palette: 'purple', boss: 'worm' },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, palette: 'crimson', boss: 'flyer' },
+  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 2, spawn: 1, palette: 'orange', boss: 'titan' },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 2, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm' },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 4, types: 4, spawn: 2, palette: 'crimson', boss: 'flyer' },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -180,7 +184,7 @@ export class Run {
   private kind: EncounterKind = 'outpost';
   /** Last round's type (so the next one is different). */
   private lastRoundKind: EncounterKind | null = null;
-  /** This zone's two enemy types. */
+  /** This zone's enemy types (more on later planets). */
   pair: Species[] = [];
   /** The boss, during the final round. */
   boss: Boss | null = null;
@@ -475,7 +479,10 @@ export class Run {
     // This planet's enemy colours, and how hard they hit.
     setEnemyPalette(this.planet.palette);
     this.d.ship.incomingMul = warmup ? 1 : power;
-    const types = (this.pair = this.kind === 'boss' || warmup ? [] : this.pickPair());
+    const types = (this.pair = this.kind === 'boss' || warmup ? [] : this.pickPair(this.planet.types));
+    // This planet's waves: `spawn` × as many at once, arriving `spawn` × as often.
+    const more = this.planet.spawn;
+    const waves = (max: number, interval: number) => ({ types, max: Math.round(max * more), interval: interval / more });
     this.boss = null;
     if (this.kind === 'relays') {
       // Warm-up: a few towers, nothing else.
@@ -495,20 +502,20 @@ export class Run {
     } else if (this.kind in MISSION_TITLES) {
       // Missions: their own objective, with lighter waves of the zone's pair.
       // (Warm-up missions have no reinforcements.)
-      enemies.configure(bounds, hpMul, warmup ? null : { types, max: 2 + Math.floor(level / 2), interval: 4.5 });
+      enemies.configure(bounds, hpMul, warmup ? null : waves(2 + Math.floor(level / 2), 4.5));
       const { scene, world, enemies: em, hud: h, ship, effects } = this.d;
       this.mission = createMission(this.kind as MissionKind, { scene, effects, world, enemies: em, hud: h, ship });
       this.mission.begin(cx, cz, R, hpMul);
     } else if (this.kind === 'outpost') {
-      enemies.configure(bounds, hpMul, { types, max: 2 + Math.floor(level / 2), interval: Math.max(3.5, 7 - level * 0.4) });
+      enemies.configure(bounds, hpMul, waves(2 + Math.floor(level / 2), Math.max(3.5, 7 - level * 0.4)));
       // Spread across the big arena: you have to hunt them down (the radar points the way).
       enemies.spawnTurrets(cx, cz, Math.min(4 + level, 9), 30, R - 25);
     } else if (this.kind === 'survive') {
-      enemies.configure(bounds, hpMul, { types, max: 3 + Math.floor(level / 2), interval: 2.4 });
+      enemies.configure(bounds, hpMul, waves(3 + Math.floor(level / 2), 2.4));
       enemies.spawnTurrets(cx, cz, 3, 14, 36);
       this.timer = SURVIVE_TIME;
     } else {
-      enemies.configure(bounds, hpMul, { types, max: 4, interval: 4 });
+      enemies.configure(bounds, hpMul, waves(4, 4));
       enemies.spawnTurrets(cx, cz, 6, 8, 20);
       enemies.spawnTurrets(cx, cz, 8, 32, 50);
     }
@@ -523,19 +530,19 @@ export class Run {
   }
 
   /**
-   * Two enemy types for this zone, at random (towers don't count: they're the objective).
+   * This zone's enemy types (2 on the jungle, 3 on the desert, 4 on the ice planet), at random (towers don't count: they're the objective).
    * For testing, `?enemies=swarmer,sniper` in the URL forces a pair (or a single type).
    */
-  private pickPair(): Species[] {
+  private pickPair(count: number): Species[] {
     const forced = new URLSearchParams(location.search).get('enemies');
     if (forced) {
       const list = forced.split(',').filter((x): x is Species => ZONE_SPECIES.includes(x as Species));
       if (list.length > 0) return list;
     }
     const pool = [...ZONE_SPECIES];
-    const a = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-    const b = pool[Math.floor(Math.random() * pool.length)];
-    return [a, b];
+    const out: Species[] = [];
+    while (out.length < count && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    return out;
   }
 
   /** A random round type, never the same as the previous round's. */

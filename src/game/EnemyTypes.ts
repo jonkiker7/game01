@@ -242,6 +242,7 @@ export class Crawler extends Enemy {
   private readonly legs: THREE.Object3D[] = [];
   private readonly muzzle = new THREE.Object3D();
   private readonly tmp = new THREE.Vector3();
+  private readonly path = new THREE.Vector2();
 
   constructor(hpMul = 1) {
     super(110 * hpMul);
@@ -295,12 +296,23 @@ export class Crawler extends Enemy {
     const p = this.root.position;
     this.shipPos.copy(ship.root.position);
     const { dx, dz, dist } = this.distanceTo(ship);
-    // Turn slowly to keep the shield toward you, and crawl to medium range.
-    this.root.rotation.y = approachAngle(this.root.rotation.y, facing(dx, dz), 0.9 * dt);
+    // Crawl to medium range: along the path to you (over bridges, round canyons) when far,
+    // straight back when too close. Turn slowly to keep the shield toward you.
     const want = dist > 26 ? 1 : dist < 16 ? -0.6 : 0;
-    const nx = p.x + (dx / Math.max(dist, 0.01)) * 7 * want * dt;
-    const nz = p.z + (dz / Math.max(dist, 0.01)) * 7 * want * dt;
-    if (want !== 0 && dist > 0.01 && world.isRock(nx, nz, this.radius)) {
+    let mx = dx / Math.max(dist, 0.01);
+    let mz = dz / Math.max(dist, 0.01);
+    if (want > 0) {
+      const path = world.nav.direction(p.x, p.z, this.path);
+      if (path) {
+        mx = path.x;
+        mz = path.y;
+      }
+    }
+    const walking = want > 0 ? facing(mx, mz) : facing(dx, dz);
+    this.root.rotation.y = approachAngle(this.root.rotation.y, dist < 34 ? facing(dx, dz) : walking, (dist < 34 ? 0.9 : 2.5) * dt);
+    const nx = p.x + mx * 7 * want * dt;
+    const nz = p.z + mz * 7 * want * dt;
+    if (want !== 0 && dist > 0.01 && world.nav.walkable(nx, nz, 1.5)) {
       p.x = nx;
       p.z = nz;
       for (const [i, leg] of this.legs.entries()) leg.rotation.x = Math.sin(this.time * 8 + i * 1.3) * 0.35;
