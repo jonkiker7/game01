@@ -989,7 +989,7 @@ export class JungleTitan extends Boss {
 // ---------------------------------------------------------------- Sandworm (desert)
 
 const WORM_HEIGHT = 20; // how far the head rises above the sand
-const BREATH_RANGE = 38;
+const BREATH_RANGE = 152; // the sand spray reaches a long way
 const VORTEX_RADIUS = 22;
 /** Half-width (radians) of the stream of sand; it sweeps across a wider wedge. */
 const BREATH_BAND = 0.3;
@@ -1001,10 +1001,11 @@ function sandWarn(): THREE.MeshBasicMaterial {
 /**
  * Its attacks are all its own:
  *   Ambush      the dust swells and a red ring flashes, then it bursts up right there.
- *   Sand breath a red wedge marks where it's aiming, then it blasts a stream of sand that
- *               sweeps across the wedge (phase 2: wider, and back again).
+ *   Sand breath a red wedge marks where it's aiming, then it blasts a long stream of sand
+ *               that sweeps across the wedge (phase 2: three wedges spread around it, wider,
+ *               sweeping there and back).
  *   Sinkhole    as it digs back down it leaves a swirling quicksand pit that drags you toward
- *               the middle, which hurts (phase 2: pulls harder, lasts longer).
+ *               the middle, which hurts (phase 2: 4× the size, pulls harder, lasts longer).
  */
 export class Sandworm extends Boss {
   readonly id = 'worm';
@@ -1027,18 +1028,20 @@ export class Sandworm extends Boss {
   private readonly warnMaterial = sandWarn();
   private readonly maw = glow(ENEMY_GLOW, {}, 1.8);
   private readonly tmp = new THREE.Vector3();
-  // Sand breath: a ground wedge (red while aiming, sand while blasting).
-  private readonly cone = new THREE.Group();
-  private readonly coneMesh: THREE.Mesh;
+  // Sand breath: ground wedges (red while aiming, sand while blasting).
+  /** The breath's wedges: one normally, three spread around it below half health. */
+  private readonly cones: { group: THREE.Group; mesh: THREE.Mesh; streams: THREE.Mesh[] }[] = [];
   private readonly coneWarn = sandWarn();
   private readonly coneSand = new THREE.MeshBasicMaterial({ color: '#b9783c', transparent: true, opacity: 0.6, depthWrite: false });
-  private readonly streams: THREE.Mesh[] = [];
   // Sinkhole: swirling rings, placed in world space (the worm moves on without it).
   private readonly vortex = new THREE.Group();
   private readonly vortexRings: THREE.Object3D[] = [];
   private readonly vortexAt = new THREE.Vector2();
   private vortexT = -1;
   private vortexTick = 0;
+  /** The sinkhole's size (4× below half health). */
+  private vortexScale = 1;
+  private readonly pit: THREE.Mesh;
   /** Where it stays: the middle circle of its arena (set when it spawns). */
   home: { x: number; z: number; r: number } | null = null;
 
@@ -1106,26 +1109,31 @@ export class Sandworm extends Boss {
     this.warn.visible = false;
     this.warn.userData.noOutline = true;
     this.root.add(this.warn);
-    // The breath wedge (pointing along +x before it's turned toward its aim).
-    this.coneMesh = new THREE.Mesh(new THREE.CircleGeometry(BREATH_RANGE, 28, -BREATH_BAND, BREATH_BAND * 2), this.coneWarn);
-    this.coneMesh.rotation.x = -Math.PI / 2;
-    this.coneMesh.position.y = 3;
-    this.coneMesh.userData.noOutline = true;
-    this.cone.add(this.coneMesh);
-    // Streaks of sand flying down the middle of the blast.
+    // The breath wedges (pointing along +x before they're turned toward the aim), each with
+    // streaks of sand flying down its middle.
+    const wedgeGeo = new THREE.CircleGeometry(BREATH_RANGE, 40, -BREATH_BAND, BREATH_BAND * 2);
     const streakGeo = new THREE.SphereGeometry(1, 8, 6);
-    for (let i = 0; i < 10; i++) {
-      const s = new THREE.Mesh(streakGeo, this.coneSand);
-      s.scale.set(2.4, 0.9, 0.9);
-      s.userData.noOutline = true;
-      this.streams.push(s);
-      this.cone.add(s);
+    for (let c = 0; c < 3; c++) {
+      const group = new THREE.Group();
+      const mesh = new THREE.Mesh(wedgeGeo, this.coneWarn);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = 3;
+      mesh.userData.noOutline = true;
+      group.add(mesh);
+      const streams: THREE.Mesh[] = [];
+      for (let i = 0; i < 22; i++) {
+        const st = new THREE.Mesh(streakGeo, this.coneSand);
+        st.userData.noOutline = true;
+        streams.push(st);
+        group.add(st);
+      }
+      group.visible = false;
+      this.root.add(group);
+      this.cones.push({ group, mesh, streams });
     }
-    this.cone.visible = false;
-    this.root.add(this.cone);
     // The sinkhole: rings of sand swirling inward around a dark middle.
     const pitMat = new THREE.MeshBasicMaterial({ color: '#4a2f1c', transparent: true, opacity: 0.75, depthWrite: false });
-    const pit = new THREE.Mesh(new THREE.CircleGeometry(4, 24), pitMat);
+    const pit = (this.pit = new THREE.Mesh(new THREE.CircleGeometry(4, 24), pitMat));
     pit.rotation.x = -Math.PI / 2;
     pit.position.y = 0.35;
     pit.userData.noOutline = true;
@@ -1221,13 +1229,10 @@ export class Sandworm extends Boss {
         // Rear back and mark the wedge it's about to blast (aim locks just before it fires).
         if (this.t < 0.6) this.aimAngle = Math.atan2(s.z - p.z, s.x - p.x) - this.sweepDir * this.halfAngle * 0.8;
         this.face(this.aimAngle);
-        this.cone.visible = true;
-        this.coneMesh.material = this.coneWarn;
         this.coneWarn.opacity = 0.35 + 0.3 * Math.abs(Math.sin(this.t * 8));
-        this.streams.forEach((st) => (st.visible = false));
-        // The warning covers the whole sweep, centred on where it's aimed.
-        this.cone.rotation.y = -(this.aimAngle + this.sweepDir * this.halfAngle * 0.8);
-        this.coneMesh.scale.set(1, Math.tan(this.halfAngle * 0.8 + BREATH_BAND) / Math.tan(BREATH_BAND), 1);
+        // The warning covers the whole sweep, centred on where it's aimed (three of them,
+        // spread evenly around it, below half health).
+        this.showCones(this.aimAngle + this.sweepDir * this.halfAngle * 0.8, true);
         if (this.t > 0.9 / fast) {
           this.go('breath');
           this.tick = 0;
@@ -1240,31 +1245,25 @@ export class Sandworm extends Boss {
         const swing = this.phase2 ? Math.sin(k * Math.PI) * 2 - 1 : k * 2 - 1;
         const dir = this.aimAngle + this.sweepDir * this.halfAngle * 0.8 * (1 + swing);
         this.face(dir);
-        this.cone.rotation.y = -dir;
-        this.coneMesh.material = this.coneSand;
         this.coneSand.opacity = 0.6 + 0.12 * Math.sin(this.t * 30);
-        this.coneMesh.scale.set(1, 1, 1);
-        this.streams.forEach((st, i) => {
-          st.visible = true;
-          const f = (this.t * 2.2 + i / this.streams.length) % 1;
-          st.position.set(f * BREATH_RANGE, 3 + Math.sin(i * 7.3) * 1.5 + f * 2, Math.sin(i * 3.1 + this.t * 9) * f * 4);
-          st.scale.set(2.4 + f * 2, 0.9 + f, 0.9 + f);
-        });
+        this.showCones(dir, false);
         this.tick -= dt;
         if (this.tick <= 0 && ship.alive && ship.invulnerable <= 0) {
           const d = Math.hypot(s.x - p.x, s.z - p.z);
-          const off = Math.abs(Math.atan2(Math.sin(Math.atan2(s.z - p.z, s.x - p.x) - dir), Math.cos(Math.atan2(s.z - p.z, s.x - p.x) - dir)));
-          if (d < BREATH_RANGE && off < BREATH_BAND) {
+          const toShip = Math.atan2(s.z - p.z, s.x - p.x);
+          const hit = this.coneAngles(dir).some((a) => Math.abs(Math.atan2(Math.sin(toShip - a), Math.cos(toShip - a))) < BREATH_BAND);
+          if (d < BREATH_RANGE && hit) {
             ship.damage(5);
             this.tick = 0.25;
           }
         }
         if (this.t > len + 0.3) {
-          this.cone.visible = false;
+          for (const c of this.cones) c.group.visible = false;
           this.sweepDir = -this.sweepDir;
           this.go('sink');
           // Sinkhole: the sand caves in where it's digging down.
           this.vortexAt.set(p.x, p.z);
+          this.vortexScale = this.phase2 ? 4 : 1; // 4× the size below half health
           this.vortexT = 0;
           this.vortexTick = 0;
         }
@@ -1279,6 +1278,30 @@ export class Sandworm extends Boss {
     this.body.visible = this.rise > 0;
     this.body.position.y = -WORM_HEIGHT * (1 - this.rise) - 1;
     this.updateVortex(ship, world, dt);
+  }
+
+  /** The breath's directions: one, or three spread evenly around it below half health. */
+  private coneAngles(dir: number): number[] {
+    return this.phase2 ? [dir, dir + (Math.PI * 2) / 3, dir - (Math.PI * 2) / 3] : [dir];
+  }
+
+  /** Point the breath wedges: as red warnings (covering the whole sweep) or blasting sand. */
+  private showCones(dir: number, warning: boolean): void {
+    const angles = this.coneAngles(dir);
+    this.cones.forEach((c, n) => {
+      c.group.visible = n < angles.length;
+      if (!c.group.visible) return;
+      c.group.rotation.y = -angles[n];
+      c.mesh.material = warning ? this.coneWarn : this.coneSand;
+      c.mesh.scale.set(1, warning ? Math.tan(this.halfAngle * 0.8 + BREATH_BAND) / Math.tan(BREATH_BAND) : 1, 1);
+      c.streams.forEach((st, i) => {
+        st.visible = !warning;
+        if (warning) return;
+        const f = (this.t * 1.4 + i / c.streams.length) % 1;
+        st.position.set(f * BREATH_RANGE, 3 + Math.sin(i * 7.3) * 1.5 + f * 3, Math.sin(i * 3.1 + this.t * 9) * f * 12);
+        st.scale.set(2.4 + f * 5, 0.9 + f * 2, 0.9 + f * 2);
+      });
+    });
   }
 
   private face(angle: number): void {
@@ -1298,26 +1321,29 @@ export class Sandworm extends Boss {
     const p = this.root.position;
     const vx = this.vortexAt.x;
     const vz = this.vortexAt.y;
+    const k = this.vortexScale;
+    const R = VORTEX_RADIUS * k;
     this.vortex.visible = true;
     this.vortex.position.set(vx - p.x, world.heightAt(vx, vz) - p.y, vz - p.z);
+    this.pit.scale.setScalar(k);
     this.vortexRings.forEach((ring, i) => {
       // Rings shrink toward the middle and spin, over and over.
       const f = 1 - ((this.vortexT * 0.5 + i / this.vortexRings.length) % 1);
-      ring.scale.setScalar(Math.max(0.01, (4 + f * (VORTEX_RADIUS - 4)) * grow));
+      ring.scale.setScalar(Math.max(0.01, (4 + f * (VORTEX_RADIUS - 4)) * k * grow));
       ring.rotation.y = this.vortexT * (2 + i * 0.4);
     });
     const s = ship.root.position;
     const dx = vx - s.x;
     const dz = vz - s.z;
     const d = Math.hypot(dx, dz);
-    if (ship.alive && d < VORTEX_RADIUS && d > 0.5) {
-      const pull = (this.phase2 ? 11 : 7.5) * (0.4 + 0.6 * (1 - d / VORTEX_RADIUS)) * grow;
+    if (ship.alive && d < R && d > 0.5) {
+      const pull = (this.phase2 ? 11 : 7.5) * (0.4 + 0.6 * (1 - d / R)) * grow;
       const step = Math.min(d, pull * dt);
       s.x += (dx / d) * step;
       s.z += (dz / d) * step;
     }
     this.vortexTick -= dt;
-    if (d < 4.5 && this.vortexTick <= 0 && ship.alive && ship.invulnerable <= 0 && grow > 0.5) {
+    if (d < 4.5 * k && this.vortexTick <= 0 && ship.alive && ship.invulnerable <= 0 && grow > 0.5) {
       ship.damage(6);
       this.vortexTick = 0.5;
     }
