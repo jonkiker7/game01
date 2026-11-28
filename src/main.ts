@@ -41,6 +41,7 @@ import { Halos } from './game/Halos';
 import { Tutorial } from './game/Tutorial';
 import { TrainingCoach } from './game/Training';
 import { setupUiScale } from './game/UiScale';
+import { PLANET_LOOKS } from './game/PlanetLook';
 import { applySavedControlLayout, openControlLayoutEditor } from './game/ControlLayout';
 import { readChoice, writeChoice } from './game/Choices';
 import { getPilotName, setPilotName } from './content/characters';
@@ -113,6 +114,7 @@ function rebakeShadows(): void {
 }
 /** Apply the shadow mode (and quality: live shadows only exist on HIGH). */
 function applyShadows(): void {
+  shadowStrength = PLANET_LOOKS[world.biome].shadowDarkness;
   baker.strength = shadowMode === 'baked' ? 0.85 * shadowStrength : 0;
   world.setStaticCasting(shadowMode === 'live');
   sunShadows.enabled = shadowMode !== 'off' && quality === 'high';
@@ -127,6 +129,38 @@ function setShadowMode(m: ShadowMode): void {
 world.patchGround = (mat) => baker.patch(mat);
 for (const o of world.group.children) if (o.userData.isGround) baker.patch((o as THREE.Mesh).material as THREE.Material);
 world.onGenerated = () => rebakeShadows();
+
+// ---------- Each planet's look (lighting, shadows, fog: see PlanetLook.ts) ----------
+let sunKey = '';
+/**
+ * Light the world for the planet it's on. Runs when the planet changes (before its terrain is
+ * built, so shadows bake with its sun) and when the dev panel changes a setting.
+ */
+function applyWorldLook(): void {
+  const L = PLANET_LOOKS[world.biome];
+  sun.intensity = L.sunIntensity;
+  sun.color.set(L.sunColor);
+  rim.intensity = L.rimLight;
+  rim.color.set(L.rimColor);
+  sunShadows.setDirection(L.sunAngle, L.sunHeight);
+  shadowStrength = L.shadowDarkness;
+  baker.strength = shadowMode === 'baked' ? 0.85 * shadowStrength : 0;
+  sunShadows.darkness = shadowStrength;
+  world.refreshFog();
+}
+/** After a dev panel change: re-light, and re-bake the shadows if the sun moved. */
+function worldLookChanged(): void {
+  applyWorldLook();
+  const L = PLANET_LOOKS[world.biome];
+  const key = `${world.biome}|${L.sunAngle}|${L.sunHeight}`;
+  if (key !== sunKey) rebakeShadows();
+  sunKey = key;
+}
+world.onBiome = () => {
+  applyWorldLook();
+  sunKey = `${world.biome}|${PLANET_LOOKS[world.biome].sunAngle}|${PLANET_LOOKS[world.biome].sunHeight}`;
+};
+applyWorldLook();
 applyShadows();
 const effects = new Effects(scene, (x, z) => world.heightAt(x, z));
 // Pick the ship design with ?ship=a|b|c|d (see designs.html); defaults to the Manta.
@@ -297,21 +331,6 @@ base.onLaunch = () =>
 // Only colours brighter than 1.2 (glows; not even sunlit white hulls) bloom, so the ground and models stay crisp.
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.4, 1.2);
 composer.addPass(bloom);
-/**
- * The glow threshold (the dev panel's "glow threshold" sets it). The ice planet's sunlit snow
- * is bright enough to glow at the normal 1.2 and washes the screen out, so there it's raised.
- */
-const glow = { threshold: 1.2 };
-const ICE_GLOW_THRESHOLD = 2;
-/** What the dev panel changes: strength and spread directly, the threshold through `glow`. */
-const bloomControls = {
-  get strength() { return bloom.strength; },
-  set strength(v: number) { bloom.strength = v; },
-  get radius() { return bloom.radius; },
-  set radius(v: number) { bloom.radius = v; },
-  get threshold() { return glow.threshold; },
-  set threshold(v: number) { glow.threshold = v; },
-} as unknown as UnrealBloomPass;
 
 /**
  * Glow, from most to least expensive:
@@ -362,18 +381,11 @@ function showDevPanel(on: boolean): void {
   devPanelLoaded = true;
   import('./dev/DevPanel').then(({ openDevPanel }) =>
     openDevPanel({
-      sun,
-      rim,
-      scene,
-      bloom: bloomControls,
       shadows: sunShadows,
-      setCanyonFog: (c, d, h) => world.setFogColors(c, d, h),
+      lookChanged: worldLookChanged,
       getBiome: () => world.biome,
       isHigh: () => quality === 'high',
-      setShadows: (mode, strength) => {
-        shadowStrength = strength;
-        setShadowMode(mode);
-      },
+      setShadows: (mode) => setShadowMode(mode),
       rebake: rebakeShadows,
       getShadowMode: () => shadowMode,
       perf,
@@ -385,7 +397,6 @@ function showDevPanel(on: boolean): void {
       },
       setGlow,
       getGlow: () => glowSetting,
-      halos,
       setOutlines: (on) =>
         [scene, base.scene].forEach((root) =>
           root.traverse((o) => {
@@ -1015,11 +1026,31 @@ let perfAcc = 0;
 renderer.info.autoReset = false; // count every pass of a frame (shadows, scene, glow) together
 
 /** Draw the frame (base or sortie), then housekeeping: input, fps readout, auto quality. */
+let vignetteKey = '';
+/**
+ * Glow and vignette for what's on screen: the planet's look in a sortie, the jungle's at the
+ * station. Cheap enough to run every frame.
+ */
+function applyScreenLook(): void {
+  const L = PLANET_LOOKS[mode === 'run' ? world.biome : 'jungle'];
+  bloom.strength = L.glowStrength;
+  bloom.radius = L.glowSpread;
+  bloom.threshold = L.glowThreshold;
+  halos.strength = L.haloStrength;
+  const key = `${L.vignette}|${L.vignetteSize}`;
+  if (key !== vignetteKey) {
+    vignetteKey = key;
+    const root = document.documentElement.style;
+    root.setProperty('--vig', String(L.vignette));
+    root.setProperty('--vig-size', `${L.vignetteSize}%`);
+  }
+}
+
 function present(realDt: number): void {
   // Bloom needs the post-processing chain; halos and no glow draw straight to the screen.
   const g = glowMode();
   halos.update(realDt);
-  bloom.threshold = mode === 'run' && world.biome === 'ice' ? Math.max(glow.threshold, ICE_GLOW_THRESHOLD) : glow.threshold;
+  applyScreenLook();
   if (g === 'full' || g === 'light') composer.render(realDt);
   else if (mode === 'base') renderer.render(base.scene, base.camera);
   else renderer.render(scene, rig.camera);

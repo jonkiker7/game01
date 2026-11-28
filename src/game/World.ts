@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLANET_LOOKS } from './PlanetLook';
 import { castShadows } from './Shadows';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blobArena, type ArenaShape } from './ArenaShape';
@@ -115,12 +116,6 @@ const BIOMES: Record<Biome, { palette: Palette; canyon: CanyonColors }> = {
   ice: { palette: ICE, canyon: ICE_CANYON },
 };
 
-/** Each planet's canyon fog colour (the ?dev panel can change them). */
-export const BIOME_FOG: Record<Biome, string> = { jungle: CANYON.fog, desert: DESERT_CANYON.fog, ice: ICE_CANYON.fog };
-/** Each planet's canyon fog density (the opacity of each fog layer). */
-export const BIOME_FOG_DENSITY: Record<Biome, number> = { jungle: 0.23, desert: 0.28, ice: 0.23 };
-/** Each planet's canyon fog height (how far up the canyon it reaches, 0 = floor, 1 = rim). */
-export const BIOME_FOG_HEIGHT: Record<Biome, number> = { jungle: 0.8, desert: 0.8, ice: 0.8 };
 
 /** How far the canyons drop below the rock tops. */
 export const CANYON_DEPTH = 48;
@@ -157,7 +152,16 @@ export class World {
     this.biome = b;
     this.palette = BIOMES[b].palette;
     this.canyon = BIOMES[b].canyon;
-    this.setCanyonFog(BIOME_FOG[b], BIOME_FOG_DENSITY[b], BIOME_FOG_HEIGHT[b]);
+    this.refreshFog();
+    this.onBiome?.(b);
+  }
+  /** Called when the planet changes (before its terrain is built), to switch to its look. */
+  onBiome?: (b: Biome) => void;
+
+  /** Use the current planet's fog settings (see PlanetLook.ts). */
+  refreshFog(): void {
+    const look = PLANET_LOOKS[this.biome];
+    this.setCanyonFog(look.fogColor, look.fogDensity, look.fogHeight);
   }
   readonly group = new THREE.Group();
   private readonly bulbMat: THREE.MeshBasicMaterial;
@@ -309,14 +313,6 @@ export class World {
    * Canyon fog: `density` is each layer's opacity (they stack, so it's thickest at the
    * bottom), `height` how far up the canyon it reaches (0..1 of the depth).
    */
-  /** Set every planet's fog colour, density and height (for the ?dev panel). */
-  setFogColors(colors: Record<Biome, string>, densities: Record<Biome, number>, heights: Record<Biome, number>): void {
-    Object.assign(BIOME_FOG, colors);
-    Object.assign(BIOME_FOG_DENSITY, densities);
-    Object.assign(BIOME_FOG_HEIGHT, heights);
-    this.setCanyonFog(BIOME_FOG[this.biome], BIOME_FOG_DENSITY[this.biome], BIOME_FOG_HEIGHT[this.biome]);
-  }
-
   setCanyonFog(color: string, density: number, height: number): void {
     this.fog = { color, density, height };
     const floor = -CANYON_DEPTH + 1;
