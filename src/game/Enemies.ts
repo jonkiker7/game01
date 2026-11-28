@@ -365,6 +365,8 @@ export class EnemyManager {
     }
   }
 
+  private navTimer = 0;
+
   update(dt: number, ship: Ship, shots: EnemyShots, mortars: Mortars, camera: THREE.Camera): void {
     this.camPos.setFromMatrixPosition(camera.matrixWorld);
     this.planeY = ship.root.position.y;
@@ -378,6 +380,12 @@ export class EnemyManager {
     const spawn = (e: Enemy, x: number, z: number) => this.register(e, x, z);
     const ctx: Ctx = { ship, shots, mortars, world: this.world, dt, onScreen, effects: this.effects, spawn, hud: this.hud };
     const sp = ship.root.position;
+    // Walking enemies find their way to the ship (re-aimed twice a second).
+    this.navTimer -= dt;
+    if (this.navTimer <= 0) {
+      this.navTimer = 0.5;
+      this.world.nav.setTarget(sp.x, sp.z);
+    }
     for (const e of this.enemies) {
       const far = Math.hypot(e.root.position.x - sp.x, e.root.position.z - sp.z) > this.cullDistance;
       e.root.visible = !far;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PLANET_LOOKS } from './PlanetLook';
+import { Nav } from './Nav';
 import { castShadows } from './Shadows';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blobArena, type ArenaShape } from './ArenaShape';
@@ -176,6 +177,12 @@ export class World {
    * outside it). Set before generate().
    */
   ringCanyon: { inner: number; outer: number } | null = null;
+  /** Where walking enemies can go (rock tops and bridges), and their way to the ship. */
+  readonly nav = new Nav(this);
+  /** The area the walking-enemy map covers. */
+  get navArea(): { x: number; z: number; r: number } {
+    return { x: this.shape.center.x, z: this.shape.center.z, r: this.shape.radius * 1.25 };
+  }
   private oz = 0;
   private fog = { ...CANYON_FOG };
 
@@ -226,6 +233,9 @@ export class World {
       this.buildSpores(this.placer(0.5), per(600));
       this.buildEdgeTrees();
     }
+    // Bridges join any cut-off islands of rock to the rest, so walking enemies can reach you
+    // (not in corridor arenas, which have the convoy's own bridges, nor the Sandworm's ring).
+    for (const bridge of this.nav.build(!shape.path && !this.ringCanyon)) this.group.add(bridge);
     castShadows(this.group);
     // Everything that casts a shadow here is static: it can go into the baked shadows.
     this.group.traverse((o) => {
