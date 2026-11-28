@@ -170,8 +170,12 @@ export class World {
   /** The current round's arena, and the noise offsets that make its terrain unique. */
   shape: ArenaShape = blobArena(150, 1);
   private ox = 0;
-  /** How far around the arena's centre stays canyon-free (the Sandworm's arena clears a lot). */
-  centerClear = 26;
+  /**
+   * Instead of winding canyons, one ring-shaped canyon around the arena's centre, from `inner`
+   * to `outer` (the Sandworm's arena: solid ground in the middle, a canyon moat, solid ground
+   * outside it). Set before generate().
+   */
+  ringCanyon: { inner: number; outer: number } | null = null;
   private oz = 0;
   private fog = { ...CANYON_FOG };
 
@@ -303,6 +307,21 @@ export class World {
    * How deep into a canyon (x, z) is: 0 = on the rock top, LEDGE = on the stepped ledge part
    * way down, 1 = on the canyon floor.
    */
+  /** The ring canyon's field (see ringCanyon): 1 along its middle, 0 at its rims. */
+  private ringT(x: number, z: number, nx: number, nz: number, ring: { inner: number; outer: number }): number {
+    const sh = this.shape;
+    const d = Math.hypot(x - sh.center.x, z - sh.center.z);
+    const mid = (ring.inner + ring.outer) / 2;
+    const half = (ring.outer - ring.inner) / 2;
+    // A little wobble along the rims so it doesn't look machined.
+    const t = 1 - Math.abs(d - mid) / half + (valueNoise(nx * 0.04 + 7, nz * 0.04 - 3) - 0.5) * 0.3;
+    if (t <= 0) return t;
+    // Solid where you fly in and at the arena's edge, as with the usual canyons.
+    let clear = smoothstep(14, 26, Math.hypot(x - sh.entry.x, z - sh.entry.z));
+    clear = Math.min(clear, smoothstep(4, 18, sh.depth(x, z)));
+    return t * 1.25 - (1 - clear) * 1.3;
+  }
+
   canyonAt(x: number, z: number): number {
     const t = this.canyonT(x, z);
     if (t <= 0) return 0;
@@ -375,6 +394,7 @@ export class World {
   private canyonT(x: number, z: number): number {
     const nx = x + this.ox;
     const nz = z + this.oz;
+    if (this.ringCanyon) return this.ringT(x, z, nx, nz, this.ringCanyon);
     const ridgeA = 1 - Math.abs(fbm(nx * 0.0072 + 31, nz * 0.0072 - 17, 3) - 0.5) * 2;
     const ridgeB = 1 - Math.abs(fbm(nx * 0.0115 - 60, nz * 0.0115 + 44, 2) - 0.5) * 2;
     const r = Math.max(ridgeA, ridgeB * 0.985);
@@ -384,7 +404,7 @@ export class World {
     // Solid rock around the arena's centre and where you fly in, and canyons die out toward
     // the arena edge (the trees outside stand on solid ground).
     const sh = this.shape;
-    let clear = smoothstep(this.centerClear, this.centerClear + 16, Math.hypot(x - sh.center.x, z - sh.center.z));
+    let clear = smoothstep(26, 42, Math.hypot(x - sh.center.x, z - sh.center.z));
     clear = Math.min(clear, smoothstep(14, 26, Math.hypot(x - sh.entry.x, z - sh.entry.z)));
     clear = Math.min(clear, smoothstep(4, 18, sh.depth(x, z)));
     t = t * 1.25 - (1 - clear) * 1.3;

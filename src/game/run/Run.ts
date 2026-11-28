@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Contract } from '../../base/Save';
 import { type Enemy, type EnemyManager, type Species, ZONE_SPECIES } from '../Enemies';
-import { type Boss, BOSS_NAMES, type BossId } from '../Bosses';
+import { type Boss, BOSS_NAMES, type BossId, Sandworm } from '../Bosses';
 import { type EnemyPalette, setEnemyPalette } from '../EnemyBase';
 import type { Hud } from '../Hud';
 import type { Blip } from '../Radar';
@@ -82,6 +82,9 @@ export interface RunResult {
   contract: { title: string; reward: number; done: boolean } | null;
 }
 /** Arena size per encounter: tower hunts are big (fly around and find them), swarms are tight. */
+/** The Sandworm's arena: its middle circle's radius (the screen is ~135 across), and the arena's. */
+const WORM_HOME = 55;
+const WORM_ARENA = 112;
 const ARENA_RADIUS: Record<EncounterKind, number> = { outpost: 180, survive: 110, stronghold: 110, boss: 130, relays: 110, bonus: 110, ...MISSION_RADIUS };
 /** Escort runs left to right through a snaking corridor about one screen tall. */
 const CORRIDOR = { length: 330, halfWidth: 44 };
@@ -254,6 +257,7 @@ export class Run {
     setEnemyPalette('orange');
     ship.incomingMul = 1;
     this.shape = blobArena(TRAINING_RADIUS, this.seed * 10 + 1);
+    world.ringCanyon = null;
     world.generate(this.shape, this.seed * 10 + 1);
     this.center.set(this.shape.center.x, this.shape.center.z);
     this.radius = this.shape.radius;
@@ -358,14 +362,16 @@ export class Run {
   /** Generate this round's level: an organic arena shaped for the mission, fresh terrain. */
   private buildArena(): void {
     this.d.world.setBiome(this.planet.id);
-    // The Sandworm's arena is always the same one, with a wide canyon-free middle to tunnel in.
+    // The Sandworm's arena is always the same: a round middle of solid ground for it to tunnel
+    // in (a bit narrower than the screen), a ring canyon around that, then a band of ground
+    // before the mountains.
     const worm = this.kind === 'boss' && this.bossId() === 'worm';
     const seed = worm ? 4242 : this.seed * 10 + this.sector;
-    this.d.world.centerClear = worm ? 80 : 26;
+    this.d.world.ringCanyon = worm ? { inner: WORM_HOME, outer: WORM_HOME + 28 } : null;
     this.shape =
       CORRIDOR_MISSIONS.includes(this.kind as MissionKind)
         ? corridorArena(CORRIDOR.length, CORRIDOR.halfWidth, seed)
-        : blobArena(ARENA_RADIUS[this.kind] * 0.92, seed);
+        : blobArena(worm ? WORM_ARENA : ARENA_RADIUS[this.kind] * 0.92, seed);
     this.d.world.generate(this.shape, seed);
     this.center.set(this.shape.center.x, this.shape.center.z);
     this.radius = this.shape.radius;
@@ -484,6 +490,8 @@ export class Run {
       // No waves: the boss calls in its own helpers.
       enemies.configure(bounds, hpMul, null);
       this.boss = enemies.spawnBoss(this.pickBoss(), cx, cz);
+      // The Sandworm stays in its arena's middle circle.
+      if (this.boss instanceof Sandworm) this.boss.home = { x: cx, z: cz, r: WORM_HOME - 6 };
     } else if (this.kind in MISSION_TITLES) {
       // Missions: their own objective, with lighter waves of the zone's pair.
       // (Warm-up missions have no reinforcements.)
