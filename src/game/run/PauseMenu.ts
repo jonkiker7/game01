@@ -8,6 +8,8 @@ import { PRIMARY_NAMES, SECONDARY_NAMES, type Stats, UPGRADES } from './Upgrades
 export interface PauseInfo {
   /** In flight training (the leave button exits training instead). */
   training?: boolean;
+  /** At the station (no sortie to leave: the leave button is hidden). */
+  atBase?: boolean;
   stats: Stats;
   armor: number;
   ship: ShipDesignId;
@@ -122,6 +124,7 @@ export class PauseMenu {
     const leave = this.el.querySelector('.leave') as HTMLElement;
     leave.classList.remove('confirm');
     leave.textContent = info.training ? '⌂ EXIT TRAINING' : '⌂ RETURN TO BASE';
+    leave.style.display = info.atBase ? 'none' : '';
     this.fill(info);
     this.updateDevButton();
     this.el.classList.add('visible');

@@ -227,6 +227,12 @@ const runUI = new RunUI($('hud'));
 let paused = false;
 const blips: Blip[] = [];
 const contracts = new ContractTracker(scene, world, enemies, hud);
+/** Your ship's stats before a sortie: the defaults plus Rook's permanent upgrades. */
+function stationStats() {
+  const st = defaultStats();
+  applyPerks(st, save); // permanent upgrades bought from the Quartermaster
+  return st;
+}
 const run = new Run({
   scene,
   effects,
@@ -250,11 +256,7 @@ const run = new Run({
   setPaused: (p) => (paused = p),
   resetRunState: () => (specialCharge = 0),
   hardMode: () => save.hardMode,
-  baseStats: () => {
-    const st = defaultStats();
-    applyPerks(st, save); // permanent upgrades bought from the Quartermaster
-    return st;
-  },
+  baseStats: stationStats,
   onFinish: (r) => {
     save.salvage += r.salvage;
     if (r.contract?.done && save.contracts.active) {
@@ -515,6 +517,25 @@ tutorialBtn.addEventListener('pointerdown', (e) => {
   base.offerTutorial(false);
 });
 function openPause(): void {
+  if (mode === 'base') {
+    // At the station: settings (sound, UI size, the dev panel switch) and your ship's stats.
+    if (menuPaused || base.busyLaunching) return;
+    menuPaused = true;
+    input.releaseAll();
+    audio.play('uiConfirm');
+    const st = stationStats();
+    pauseMenu.show({
+      atBase: true,
+      stats: st,
+      armor: st.maxArmor,
+      ship: save.ship,
+      levels: new Map(),
+      perks: PERKS.map((p) => [p.name, save.perks[p.id] ?? 0, p.costs.length]),
+      objective: ['AT THE STATION'],
+      contract: save.contracts.active ? { title: save.contracts.active.title, sector: save.contracts.active.sector, status: '' } : null,
+    });
+    return;
+  }
   if (mode !== 'run' || paused || menuPaused || run.phase === 'over' || run.phase === 'transition') return;
   menuPaused = true;
   input.releaseAll();

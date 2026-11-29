@@ -1414,7 +1414,8 @@ body.in-convo #guide-tag {
   pointer-events: auto;
 }
 
-body.mode-base #btn-pause {
+/* At the station too (settings and the dev panel switch), but not over a conversation or menu. */
+body.in-convo #btn-pause {
   display: none;
 }
 
