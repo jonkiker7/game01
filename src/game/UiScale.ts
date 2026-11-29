@@ -18,7 +18,7 @@ const GROUPS: Record<string, { origin: string; ids: string[] }> = {
   tr: { origin: '100% 0', ids: ['radar', 'objective', 'ship-full'] },
   tc: { origin: '50% 0', ids: ['score', 'fps', 'btn-sound', 'boss-bar'] },
   mc: { origin: '50% 50%', ids: ['score-pop'] },
-  br: { origin: '100% 100%', ids: ['buttons', 'btn-tutorial'] },
+  br: { origin: '100% 100%', ids: ['buttons', 'btn-tutorial', 'hard-badge'] },
 };
 
 let user = 1;

@@ -1,3 +1,4 @@
+import { HARD_MODE } from '../game/run/Run';
 import * as THREE from 'three';
 import { audio } from '../audio/Audio';
 import type { Input } from '../game/Input';
@@ -276,6 +277,45 @@ export class HomeBase {
     this.updateMarkers();
     for (const w of this.walls) w.cut = -1; // snap the cutaway walls this frame
     for (const d of this.doors) d.open = 0;
+    // Just beaten the whole game: BOLT pops up to offer the harder difficulty (once).
+    if (this.save.beatGame && !this.save.hardOffered) window.setTimeout(() => this.offerHardMode(), 900);
+  }
+
+  /** BOLT congratulates you and offers hard mode (the first time you get back after winning). */
+  private offerHardMode(): void {
+    if (this.save.hardOffered) return;
+    this.save.hardOffered = true;
+    writeSave(this.save);
+    this.bubbles.hideAll();
+    this.convo.play(
+      'bot',
+      [
+        {
+          who: 'bot',
+          mood: 'happy',
+          text: 'CONGRATULATIONS! You have made it all the way through the game! Now that you have proven yourself to be an amazing pilot, you have the option to increase the difficulty.',
+        },
+        {
+          who: 'bot',
+          mood: 'neutral',
+          text: `This will reward more points per enemy (×${HARD_MODE}), but the enemies will get much more difficult to kill, so be careful! You can ask me at any point to raise or lower the difficulty and I will make the necessary adjustments.`,
+        },
+      ],
+      [
+        { label: 'RAISE THE DIFFICULTY', action: () => this.setHardMode(true) },
+        { label: 'NOT RIGHT NOW', action: () => this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: 'NO PROBLEM! ASK ME ANY TIME.' }]) },
+      ],
+    );
+  }
+
+  /** Switch hard mode on or off (BOLT confirms). */
+  private setHardMode(on: boolean): void {
+    this.save.hardMode = on;
+    writeSave(this.save);
+    const text = on
+      ? `DIFFICULTY RAISED! Every enemy on every planet is now ×${HARD_MODE} tougher, and you score ×${HARD_MODE} the points. Look for the HARD MODE badge by the launch button. Good luck, pilot!`
+      : 'DIFFICULTY LOWERED. Enemies are back to normal, and so are the points. Ask me again whenever you want the challenge back!';
+    this.convo.play('bot', [{ who: 'bot', mood: on ? 'happy' : 'neutral', text }]);
   }
 
   /** Is a menu or conversation open? (Then the pilot doesn't walk.) */
@@ -517,6 +557,10 @@ export class HomeBase {
         { label: 'MISSION BRIEFINGS', action: () => this.openBriefings() },
         { label: 'DIRECTIONS', action: () => this.convo.play('bot', this.directions()) },
         { label: 'MY NAME', action: () => this.askName() },
+        // Once you've beaten the game: raise or lower the difficulty.
+        ...(this.save.beatGame
+          ? [{ label: this.save.hardMode ? 'LOWER DIFFICULTY' : 'RAISE DIFFICULTY', action: () => this.setHardMode(!this.save.hardMode) }]
+          : []),
         { label: 'LEAVE' },
       ]);
     } else {

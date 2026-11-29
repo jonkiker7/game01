@@ -32,7 +32,7 @@ import { Combat } from './game/Combat';
 import { Mortars } from './game/Mortars';
 import { ArenaVisual } from './game/run/Arena';
 import { ContractTracker } from './game/run/Contracts';
-import { Run } from './game/run/Run';
+import { HARD_MODE, Run } from './game/run/Run';
 import { defaultStats } from './game/run/Upgrades';
 import { RunUI } from './game/run/RunUI';
 import { Ship } from './game/Ship';
@@ -249,6 +249,7 @@ const run = new Run({
   snapCamera: () => rig.snapTo(ship.root.position),
   setPaused: (p) => (paused = p),
   resetRunState: () => (specialCharge = 0),
+  hardMode: () => save.hardMode,
   baseStats: () => {
     const st = defaultStats();
     applyPerks(st, save); // permanent upgrades bought from the Quartermaster
@@ -273,7 +274,10 @@ const run = new Run({
     const newBest = r.score > save.best;
     const prevBest = save.best;
     if (newBest) save.best = r.score;
-    if (r.won) save.wins++;
+    if (r.won) {
+      save.wins++;
+      save.beatGame = true; // all the way through: BOLT offers hard mode back at the station
+    }
     else if (!r.returned) save.deaths++; // leaving early isn't being shot down
     writeSave(save);
     runUI.showEnd({ ...r, totalSalvage: save.salvage, best: Math.max(prevBest, r.score), newBest }, () => runUI.fade(() => goToBase('landed')), 'RETURN TO STATION ▸');
@@ -504,6 +508,8 @@ coach.onExit = () => {
 // Always at the base, near the action (LAUNCH) button: offer the tutorial again.
 $('hud').insertAdjacentHTML('beforeend', '<button id="btn-tutorial">FLIGHT TUTORIAL</button>');
 const tutorialBtn = $('btn-tutorial');
+$('hud').insertAdjacentHTML('beforeend', `<div id="hard-badge">☠ HARD MODE x${HARD_MODE}</div>`);
+const hardBadge = $('hard-badge');
 tutorialBtn.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   base.offerTutorial(false);
@@ -975,6 +981,7 @@ renderer.setAnimationLoop((now: number) => {
     if (gunBtn.textContent !== (label ?? 'USE')) gunBtn.textContent = label ?? 'USE';
     gunBtn.classList.toggle('idle', label === null);
     tutorialBtn.classList.toggle('show', label === 'LAUNCH'); // only beside the ship
+    hardBadge.classList.toggle('show', save.hardMode); // hard mode on: a badge by the launch button
     present(realDt);
     return;
   }
