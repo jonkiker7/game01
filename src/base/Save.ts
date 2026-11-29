@@ -93,6 +93,11 @@ export function addToLeaderboard(save: SaveData, score: number): number {
   return board.indexOf(entry) + 1;
 }
 
+/** A brand-new save (nothing bought, no salvage). */
+export function freshSave(): SaveData {
+  return fresh();
+}
+
 function fresh(): SaveData {
   return {
     salvage: 0,

@@ -17,7 +17,7 @@ import { contractModel, shipModel, upgradeModel } from './ShopModels';
 import { BRIEFINGS } from '../game/run/MissionModels';
 import { Pilot } from './Pilot';
 import { Robot } from './Robot';
-import { HELMETS, PERKS, type SaveData, SHIP_PRICES, SUITS, writeSave } from './Save';
+import { freshSave, HELMETS, PERKS, type SaveData, SHIP_PRICES, SUITS, writeSave } from './Save';
 import { getPilotName, setPilotName } from '../content/characters';
 import { fetchTop } from './OnlineBoard';
 import { buildStation, type Collider, type SlidingDoor, STATION, type WallSegment } from './Station';
@@ -562,6 +562,7 @@ export class HomeBase {
           ? [{ label: this.save.hardMode ? 'LOWER DIFFICULTY' : 'RAISE DIFFICULTY', action: () => this.setHardMode(!this.save.hardMode) }]
           : []),
         { label: 'LEAVE' },
+        { label: 'RESET YOUR GAME', action: () => this.confirmReset() },
       ]);
     } else {
       // You found who BOLT pointed you to.
@@ -1109,6 +1110,40 @@ export class HomeBase {
         this.commit();
       },
     };
+  }
+
+  /** BOLT checks you really mean it before wiping your progress. */
+  private confirmReset(): void {
+    this.convo.play(
+      'bot',
+      [
+        {
+          who: 'bot',
+          mood: 'neutral',
+          text: "If you do this, it'll reset all of your upgrades and purchases, and you'll start the game fresh with 0 salvage. Are you sure you want to do that?",
+        },
+      ],
+      [
+        { label: 'YES, RESET MY GAME', action: () => this.resetGame() },
+        { label: 'NO, KEEP MY GAME', action: () => this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: 'PHEW! EVERYTHING STAYS JUST AS IT IS.' }]) },
+      ],
+    );
+  }
+
+  /**
+   * Start over: upgrades, ships, suits, helmets, contracts, salvage and hard mode all go back
+   * to the beginning. Your name, your scores on the leaderboard and the story so far stay.
+   */
+  private resetGame(): void {
+    const s = this.save;
+    const keep = { pilotName: s.pilotName, nameAsked: s.nameAsked, tutorialAsked: s.tutorialAsked, leaderboard: s.leaderboard, best: s.best, seen: s.seen };
+    Object.assign(s, freshSave(), keep);
+    writeSave(s);
+    this.ui.setSalvage(s.salvage);
+    this.pilot.setLook(s.suit, s.helmet);
+    this.setShip(s.ship);
+    this.updateMarkers();
+    this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: 'ALL RESET! A FRESH START, PILOT. YOUR SHIP IS ON THE PAD WHENEVER YOU ARE READY.' }]);
   }
 
   /** Show the current salvage (after it changed outside the base, e.g. the dev panel). */
