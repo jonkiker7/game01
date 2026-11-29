@@ -11,7 +11,8 @@ import type { World } from './World';
  * tell before it attacks, and asks for a different way of dodging:
  *   Swarmer  packs of small bugs that line up and dive at you, exploding on contact
  *   Lancer   paints a red lane, pauses, then dashes down it
- *   Crawler  ground tank with a front energy shield (flank it, or use missiles)
+ *   Crawler  ground tank with a front energy shield (flank it, use missiles, or shoot the
+ *            shield until it shatters)
  *   Sniper   hangs back, tracks you with a laser, freezes it, then fires a fast shot
  *   Mine Layer  loops around you dropping proximity mines (which you can shoot)
  *   Pulsar   ground pylon spraying rotating spirals of slow shots
@@ -239,6 +240,10 @@ export class Crawler extends Enemy {
   private readonly shield: THREE.Mesh;
   private readonly shieldMat = glow('#6ff7ff', { transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, 1.2);
   private shieldFlash = 0;
+  /** The shield's own health: gunfire it blocks wears it down until it shatters. */
+  private shieldHp: number;
+  private readonly shieldMax: number;
+  private shieldBroke = false;
   private readonly legs: THREE.Object3D[] = [];
   private readonly muzzle = new THREE.Object3D();
   private readonly tmp = new THREE.Vector3();
@@ -246,6 +251,7 @@ export class Crawler extends Enemy {
 
   constructor(hpMul = 1) {
     super(110 * hpMul);
+    this.shieldMax = this.shieldHp = 50 * hpMul;
     this.salvage = 6;
     this.weight = 1.5;
     this.dropChance = 0.35;
@@ -284,17 +290,26 @@ export class Crawler extends Enemy {
       const fx = -Math.sin(this.root.rotation.y);
       const fz = -Math.cos(this.root.rotation.y);
       const cos = (dx * fx + dz * fz) / Math.max(0.01, Math.hypot(dx, dz));
-      if (cos > Math.cos(CRAWLER_SHIELD_ARC)) {
+      if (this.shieldHp > 0 && cos > Math.cos(CRAWLER_SHIELD_ARC)) {
+        // The shield soaks the shot, and wears down: enough hits and it shatters.
         this.shieldFlash = 0.12;
+        this.shieldHp -= amount;
+        if (this.shieldHp <= 0) this.shieldBroke = true;
         return;
       }
     }
     super.damage(amount, blast);
   }
 
-  protected think({ ship, shots, world, dt }: Ctx): void {
+  protected think({ ship, shots, world, dt, effects }: Ctx): void {
     const p = this.root.position;
     this.shipPos.copy(ship.root.position);
+    if (this.shieldBroke) {
+      // Shattered: gone for good, and the whole crawler takes full damage.
+      this.shieldBroke = false;
+      this.shield.visible = false;
+      effects.burst(this.tmp.set(p.x, p.y + 3, p.z), 6, '#6ff7ff');
+    }
     const { dx, dz, dist } = this.distanceTo(ship);
     // Crawl to medium range: along the path to you (over bridges, round canyons) when far,
     // straight back when too close. Turn slowly to keep the shield toward you.
@@ -319,7 +334,10 @@ export class Crawler extends Enemy {
     }
     p.y = world.heightAt(p.x, p.z);
     this.shieldFlash = Math.max(0, this.shieldFlash - dt);
-    this.shieldMat.opacity = 0.3 + (this.shieldFlash > 0 ? 0.5 : 0.08 * Math.sin(this.time * 5));
+    // Fainter and flickering as it weakens.
+    const health = Math.max(0, this.shieldHp / this.shieldMax);
+    const flicker = health < 0.35 && Math.sin(this.time * 30) > 0.3 ? 0.4 : 1;
+    this.shieldMat.opacity = (0.12 + 0.2 * health + (this.shieldFlash > 0 ? 0.5 : 0.08 * Math.sin(this.time * 5))) * flicker;
 
     // Heavy shells: a slow three-shot spread.
     this.cooldown -= dt;
