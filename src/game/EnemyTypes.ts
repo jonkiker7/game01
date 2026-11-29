@@ -125,6 +125,9 @@ export class Swarmer extends Enemy {
 
 // ---------------------------------------------------------------- Lancer
 
+/** The Lancer's dash lane (and how close it has to pass to hit you): 50% wider than it was. */
+const LANCER_LANE_WIDTH = 5.1;
+
 export class Lancer extends Enemy {
   readonly radius = 2;
   readonly kind = 'drone';
@@ -164,7 +167,7 @@ export class Lancer extends Enemy {
     this.body.add(nose, hull, tail);
     this.root.add(this.body);
     // The red lane it's about to dash down (local -Z, scaled to length).
-    this.lane = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.1, 1), this.laneMat);
+    this.lane = new THREE.Mesh(new THREE.BoxGeometry(LANCER_LANE_WIDTH, 0.1, 1), this.laneMat);
     this.lane.visible = false;
     this.lane.userData.noOutline = true;
     this.lane.userData.keepSize = true; // the dash warning stays its real size
@@ -208,7 +211,7 @@ export class Lancer extends Enemy {
     } else {
       const step = 125 * dt;
       this.dashLeft -= step;
-      if (!this.hitDone && ship.alive && ship.invulnerable <= 0 && dist < 3.4) {
+      if (!this.hitDone && ship.alive && ship.invulnerable <= 0 && dist < LANCER_LANE_WIDTH) {
         ship.damage(18);
         this.hitDone = true;
       }
@@ -355,6 +358,9 @@ export class Crawler extends Enemy {
 
 // ---------------------------------------------------------------- Sniper
 
+/** The Sniper's shot: very fast (1.5x what it was), so its frozen aim is the warning. */
+const SNIPER_SHOT_SPEED = 135;
+
 export class Sniper extends Enemy {
   readonly radius = 1.7;
   readonly kind = 'drone';
@@ -433,7 +439,7 @@ export class Sniper extends Enemy {
         this.timer = 3.2 + Math.random() * 1.5;
         this.beam.visible = false;
         this.tmp.set(p.x - Math.sin(this.aim) * 3.5, p.y, p.z - Math.cos(this.aim) * 3.5);
-        shots.fire(this.tmp, -Math.sin(this.aim), -Math.cos(this.aim), 90, p.y, 1, 16, 1.5);
+        shots.fire(this.tmp, -Math.sin(this.aim), -Math.cos(this.aim), SNIPER_SHOT_SPEED, p.y, 1, 16, 1.5);
       }
     }
     const len = Math.max(4, dist + 30);
