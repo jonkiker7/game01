@@ -105,6 +105,8 @@ type EncounterKind = 'outpost' | 'survive' | 'stronghold' | 'boss' | 'relays' | 
 /** The bonus round after the boss: how long it lasts, and extra salvage per kill. */
 const BONUS_TIME = 45;
 const BONUS_SALVAGE_PER_KILL = 5;
+/** After a planet's bonus round, the next planet starts with at least this much armor. */
+const NEXT_PLANET_ARMOR = 0.75;
 /** The warm-ups (picked from these, no repeats). */
 const WARMUP_KINDS: EncounterKind[] = ['threats', 'relays', 'sweep', 'rescueLite', 'hive'];
 /** Warm-ups with a few drones about (3 at a time; the next 3 once they're shot down). */
@@ -634,7 +636,8 @@ export class Run {
       return;
     }
     if (this.kind === 'bonus' && this.phase === 'fight') {
-      // Shot down in the bonus round: the kills still pay, but the sortie ends.
+      // Shot down in the bonus round: no bonus points or salvage, but the sortie goes on
+      // (you start the next planet with 75% armor).
       this.endBonus(true);
       return;
     }
@@ -903,6 +906,8 @@ export class Run {
 
   /** Kills in the bonus round (each one is worth extra salvage). */
   private bonusKills = 0;
+  /** Shot down in the last bonus round (the next planet starts at 75% armor). */
+  private bonusDied = false;
 
   /** After the boss: a 90-second free-for-all against drones and swarmers. */
   private startBonus(): void {
@@ -926,27 +931,37 @@ export class Run {
     });
   }
 
-  /** The bonus round is over (time's up, or shot down): bank its salvage and end the sortie. */
+  /**
+   * The bonus round is over. Time's up: bank its salvage and points. Shot down: lose them, but
+   * carry on to the next planet anyway (with 75% armor).
+   */
   private endBonus(died = false): void {
     const { enemies, hud } = this.d;
     enemies.stopDrones();
     enemies.destroyAll();
-    const extra = Math.round(this.bonusKills * BONUS_SALVAGE_PER_KILL * this.stats.salvageMul);
+    const extra = died ? 0 : Math.round(this.bonusKills * BONUS_SALVAGE_PER_KILL * this.stats.salvageMul);
     this.salvage += extra;
-    hud.show('BONUS ROUND OVER', 2.5);
-    audio.play('victory');
+    if (died) {
+      // The damage points were added as they happened: take them back.
+      this.score -= this.missionDamage;
+      this.tally.damage -= this.missionDamage;
+      this.missionDamage = 0;
+    }
+    this.bonusDied = died;
+    hud.show(died ? 'SHOT DOWN · NO BONUS THIS TIME' : 'BONUS ROUND OVER', 2.5);
+    audio.play(died ? 'shipDown' : 'victory');
     // Only damage counts toward the score here (it was added as it happened).
     hud.showScore(
       [['DAMAGE DEALT', this.missionDamage]],
       [
-        ['KILLS', this.bonusKills],
+        ['KILLS', died ? 0 : this.bonusKills],
         ['BONUS SALVAGE ⬢', extra],
         ['TOTAL SCORE', this.score],
       ],
       6,
     );
-    if (died || this.sector >= SECTORS) {
-      // Shot down, or the last planet's bonus round: the sortie ends here.
+    if (this.sector >= SECTORS) {
+      // The last planet's bonus round: the sortie ends here (a win either way).
       this.phase = 'over';
       this.overTimer = 5;
     } else {
@@ -982,6 +997,14 @@ export class Run {
       this.kind = this.pickKind();
       this.buildArena();
       ship.teleport(world, this.shape.entry.x, this.shape.entry.z);
+      // After a bonus round you always start the next planet with at least 75% armor
+      // (exactly 75% if you were shot down in it: back in the air, missiles reloaded).
+      const floor = ship.stats.maxArmor * NEXT_PLANET_ARMOR;
+      if (!ship.alive || this.bonusDied) {
+        ship.reset(world, this.shape.entry.x, this.shape.entry.z, this.stats);
+        ship.armor = floor;
+      } else ship.armor = Math.max(ship.armor, floor);
+      this.bonusDied = false;
       ship.invulnerable = Math.max(ship.invulnerable, 1.5);
       this.d.snapCamera();
       this.enter();
