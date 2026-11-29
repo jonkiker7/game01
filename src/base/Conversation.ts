@@ -102,6 +102,8 @@ export class ConversationUI {
   private next(): void {
     const line = this.queue.shift();
     this.choices.replaceChildren();
+    this.choices.scrollTop = 0;
+    this.choices.classList.remove('more-below');
     this.waitingChoice = false;
     this.hint.classList.remove('show');
 
@@ -190,12 +192,24 @@ export class ConversationUI {
     for (const o of options) {
       const b = document.createElement('button');
       b.textContent = o.text;
+      // The list scrolls when it's long: a finger that dragged to scroll isn't a tap.
+      let downY = 0;
+      let downScroll = 0;
+      b.addEventListener('pointerdown', (e) => {
+        downY = e.clientY;
+        downScroll = this.choices.scrollTop;
+      });
       b.addEventListener('pointerup', (e) => {
         e.stopPropagation();
+        if (Math.abs(e.clientY - downY) > 10 || Math.abs(this.choices.scrollTop - downScroll) > 4) return;
         o.run();
       });
       this.choices.appendChild(b);
     }
+    // More options below than fit: fade the bottom edge (and say so) until scrolled down.
+    const more = () => this.choices.classList.toggle('more-below', this.choices.scrollTop + this.choices.clientHeight < this.choices.scrollHeight - 4);
+    this.choices.onscroll = more;
+    requestAnimationFrame(more);
   }
 
   /** Highlight whoever is talking, update their expression and the name banner. */

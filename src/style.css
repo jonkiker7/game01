@@ -1193,6 +1193,32 @@ body.in-convo #base-salvage {
   flex-direction: column;
   gap: 6px;
   margin-top: 6px;
+  /* A long menu (BOLT's) scrolls instead of running off the top of the screen. */
+  max-height: max(100px, calc(100dvh - 150px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+#convo .choices button {
+  flex-shrink: 0;
+  touch-action: pan-y;
+}
+#convo .choices.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+}
+#convo .box:has(.choices.more-below)::after {
+  content: '▾ MORE';
+  position: absolute;
+  right: 22px;
+  bottom: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  opacity: 0.85;
+  pointer-events: none;
 }
 
 #convo .choices button {

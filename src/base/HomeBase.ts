@@ -7,7 +7,7 @@ import { approachAngle, damp } from '../game/math';
 import { buildShipDesign, SHIP_DESIGNS, type ShipDesignId, type ShipParts } from '../game/ShipDesigns';
 import { CONVERSATIONS, IDLE, type Line, type StoryState } from '../content/dialogue';
 import type { BaseUI, ShopRow } from './BaseUI';
-import type { ConversationUI } from './Conversation';
+import type { ConversationUI, EndOption } from './Conversation';
 import { CORRIDORS, DESTINATIONS, heightAt, HOLES, inRect, type Rect, ROOMS, roomAt, SPOTS, WALKABLE } from './Layout';
 import { LeaderboardSign } from './Leaderboard';
 import { WardrobePreview } from './WardrobePreview';
@@ -135,7 +135,7 @@ export class HomeBase {
    * (a practice drone, step-by-step prompts, leave any time). No: a reminder that BOLT can give it
    * any time, then (if you were launching) carry on to a sortie.
    */
-  offerTutorial(launchAfterNo: boolean): void {
+  offerTutorial(launchAfterNo: boolean, fromMenu = false): void {
     if (this.launching >= 0) return;
     this.save.tutorialAsked = true;
     writeSave(this.save);
@@ -151,6 +151,7 @@ export class HomeBase {
             this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: "Great! Head to the Hangar Bay and launch your ship. I'll have a training flight ready for you." }], [{ label: 'OK' }]);
         },
       },
+      ...(fromMenu ? [this.back()] : []),
       {
         label: 'NO',
         action: () =>
@@ -251,10 +252,14 @@ export class HomeBase {
   private readonly item = new ItemPreview();
 
   /** Open a shop with the turntable preview beside it, starting on `first`. */
-  private openPreviewShop(title: string, rows: () => ShopRow[], first: () => void): void {
+  /** A shop with a 3D preview; `onClose` runs when it's closed (BOLT's go back to his menu). */
+  private openPreviewShop(title: string, rows: () => ShopRow[], first: () => void, onClose?: () => void): void {
     first();
     this.item.start();
-    this.ui.openShop(title, rows, () => this.item.stop(), this.item.el);
+    this.ui.openShop(title, rows, () => {
+      this.item.stop();
+      onClose?.();
+    }, this.item.el);
   }
 
   enter(spawn: Spawn = 'wake'): void {
@@ -309,13 +314,13 @@ export class HomeBase {
   }
 
   /** Switch hard mode on or off (BOLT confirms). */
-  private setHardMode(on: boolean): void {
+  private setHardMode(on: boolean, fromMenu = false): void {
     this.save.hardMode = on;
     writeSave(this.save);
     const text = on
       ? `DIFFICULTY RAISED! Every enemy on every planet is now ×${HARD_MODE} tougher, and you score ×${HARD_MODE} the points. Look for the HARD MODE badge by the launch button. Good luck, pilot!`
       : 'DIFFICULTY LOWERED. Enemies are back to normal, and so are the points. Ask me again whenever you want the challenge back!';
-    this.convo.play('bot', [{ who: 'bot', mood: on ? 'happy' : 'neutral', text }]);
+    this.convo.play('bot', [{ who: 'bot', mood: on ? 'happy' : 'neutral', text }], fromMenu ? this.okOrBack() : []);
   }
 
   /** Is a menu or conversation open? (Then the pilot doesn't walk.) */
@@ -551,19 +556,7 @@ export class HomeBase {
       writeSave(this.save);
     }
     if (n.id === 'bot') {
-      this.convo.play(n.id, lines, [
-        { label: 'CONTRACTS', action: () => this.openContracts() },
-        { label: 'FLIGHT TRAINING', action: () => this.offerTutorial(false) },
-        { label: 'MISSION BRIEFINGS', action: () => this.openBriefings() },
-        { label: 'DIRECTIONS', action: () => this.convo.play('bot', this.directions()) },
-        { label: 'MY NAME', action: () => this.askName() },
-        // Once you've beaten the game: raise or lower the difficulty.
-        ...(this.save.beatGame
-          ? [{ label: this.save.hardMode ? 'LOWER DIFFICULTY' : 'RAISE DIFFICULTY', action: () => this.setHardMode(!this.save.hardMode) }]
-          : []),
-        { label: 'LEAVE' },
-        { label: 'RESET YOUR GAME', action: () => this.confirmReset() },
-      ]);
+      this.botMenu(lines);
     } else {
       // You found who BOLT pointed you to.
       if (this.guide && SPOTS[n.id as 'rook'] && this.guide.id === GUIDE_FOR[n.id]) this.setGuide(null);
@@ -584,7 +577,7 @@ export class HomeBase {
   }
 
   /** BOLT asks your name; it's used for {callsign} in lines and on the leaderboard. */
-  private askName(then?: () => void): void {
+  private askName(then?: () => void, fromMenu = false): void {
     this.bubbles.hideAll();
     const first = !this.save.nameAsked;
     this.convo.ask(
@@ -602,7 +595,7 @@ export class HomeBase {
         }
         writeSave(this.save);
         const reply = name ? `NICE TO MEET YOU, ${name}!` : "NO PROBLEM. I'LL CALL YOU PLAYER 1. TELL ME ANY TIME: ASK FOR 'MY NAME'.";
-        this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: reply }], then ? [{ label: 'OK', action: then }] : []);
+        this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: reply }], then ? [{ label: 'OK', action: then }] : fromMenu ? this.okOrBack() : []);
       },
       this.save.pilotName,
     );
@@ -636,6 +629,7 @@ export class HomeBase {
           }),
         ),
       () => show(BRIEFINGS[0], 0),
+      () => this.botMenu(), // closing goes back to BOLT's menu
     );
   }
 
@@ -682,7 +676,7 @@ export class HomeBase {
       }
       if (rows.length === 0) rows.push({ name: 'No contracts posted', text: 'New jobs go up after every sortie.', status: '', button: null });
       return rows;
-    }, () => (firstContract ? showContract(firstContract) : pv.show('none', contractModel('retrieve'), 'NO CONTRACTS POSTED')));
+    }, () => (firstContract ? showContract(firstContract) : pv.show('none', contractModel('retrieve'), 'NO CONTRACTS POSTED')), () => this.botMenu());
   }
 
   /** BOLT's menu: where everyone is. Picking one lights a path there. */
@@ -1112,6 +1106,33 @@ export class HomeBase {
     };
   }
 
+  /** BOLT's menu, after `lines` (or a short "anything else?" when you come back to it). */
+  private botMenu(lines?: Line[]): void {
+    this.convo.play('bot', lines ?? [{ who: 'bot', mood: 'happy', text: 'ANYTHING ELSE I CAN HELP WITH?' }], [
+      { label: 'CONTRACTS', action: () => this.openContracts() },
+      { label: 'FLIGHT TRAINING', action: () => this.offerTutorial(false, true) },
+      { label: 'MISSION BRIEFINGS', action: () => this.openBriefings() },
+      { label: 'DIRECTIONS', action: () => this.convo.play('bot', this.directions(), this.okOrBack()) },
+      { label: 'MY NAME', action: () => this.askName(undefined, true) },
+      // Once you've beaten the game: raise or lower the difficulty.
+      ...(this.save.beatGame
+        ? [{ label: this.save.hardMode ? 'LOWER DIFFICULTY' : 'RAISE DIFFICULTY', action: () => this.setHardMode(!this.save.hardMode, true) }]
+        : []),
+      { label: 'LEAVE' },
+      { label: 'RESET YOUR GAME', action: () => this.confirmReset() },
+    ]);
+  }
+
+  /** After a reply: OK (close) or BACK to BOLT's menu. */
+  private okOrBack(): EndOption[] {
+    return [{ label: 'OK' }, this.back()];
+  }
+
+  /** "◂ BACK": back to BOLT's menu (in his sub-dialogs). */
+  private back(): EndOption {
+    return { label: '◂ BACK', action: () => this.botMenu() };
+  }
+
   /** BOLT checks you really mean it before wiping your progress. */
   private confirmReset(): void {
     this.convo.play(
@@ -1125,7 +1146,8 @@ export class HomeBase {
       ],
       [
         { label: 'YES, RESET MY GAME', action: () => this.resetGame() },
-        { label: 'NO, KEEP MY GAME', action: () => this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: 'PHEW! EVERYTHING STAYS JUST AS IT IS.' }]) },
+        { label: 'NO, KEEP MY GAME', action: () => this.botMenu([{ who: 'bot', mood: 'happy', text: 'PHEW! EVERYTHING STAYS JUST AS IT IS.' }]) },
+        this.back(),
       ],
     );
   }
@@ -1143,7 +1165,7 @@ export class HomeBase {
     this.pilot.setLook(s.suit, s.helmet);
     this.setShip(s.ship);
     this.updateMarkers();
-    this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: 'ALL RESET! A FRESH START, PILOT. YOUR SHIP IS ON THE PAD WHENEVER YOU ARE READY.' }]);
+    this.convo.play('bot', [{ who: 'bot', mood: 'happy', text: 'ALL RESET! A FRESH START, PILOT. YOUR SHIP IS ON THE PAD WHENEVER YOU ARE READY.' }], this.okOrBack());
   }
 
   /** Show the current salvage (after it changed outside the base, e.g. the dev panel). */
