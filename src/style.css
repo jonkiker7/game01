@@ -2289,3 +2289,29 @@ h1.returned {
 .thumb-demo .thumb {
   scale: var(--ui, 1);
 }
+
+/* Hard mode badge: by the launch button at the station while hard mode is on. */
+#hard-badge {
+  display: none;
+  position: absolute;
+  right: calc(24px + env(safe-area-inset-right));
+  bottom: 186px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 2px solid #ff4a5e;
+  background: rgba(40, 4, 12, 0.78);
+  color: #ff8a96;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+  box-shadow: 0 0 12px rgba(255, 74, 94, 0.45);
+}
+body.mode-base #hard-badge.show {
+  display: block;
+}
+body.in-convo #hard-badge,
+body.layout-edit #hard-badge {
+  display: none !important;
+}

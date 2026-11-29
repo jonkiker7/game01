@@ -65,6 +65,11 @@ export const SCHEDULE: Stage[] = PLANETS.flatMap((p, planet): Stage[] => [
 export const SECTORS = SCHEDULE.length;
 /** Enemy health in the warm-ups (regular missions start at 1 and rise 15% each). */
 const WARMUP_HP = 0.8;
+/**
+ * Hard mode (offered once you've beaten the last planet): every enemy on every planet is this
+ * much tougher and hits this much harder, and damage scores this many more points.
+ */
+export const HARD_MODE = 1.75;
 
 /** How a sortie ended. */
 export interface RunResult {
@@ -139,6 +144,8 @@ const TITLES: Record<EncounterKind, string> = {
 };
 
 interface Deps {
+  /** Whether the player has switched hard mode on (read at the start of each sortie). */
+  hardMode?: () => boolean;
   scene: THREE.Scene;
   effects: MissionDeps['effects'];
   ship: Ship;
@@ -237,6 +244,7 @@ export class Run {
   startTraining(): void {
     const { ship, enemies, world } = this.d;
     this.training = true;
+    this.hardMode = false;
     this.stats = this.d.baseStats();
     this.levels.clear();
     this.takenNames.length = 0;
@@ -328,6 +336,7 @@ export class Run {
   start(): void {
     const { ship, enemies, world } = this.d;
     this.training = false;
+    this.hardMode = this.d.hardMode?.() ?? false;
     this.stats = this.d.baseStats();
     this.levels.clear();
     this.takenNames.length = 0;
@@ -442,11 +451,16 @@ export class Run {
   /** Points this sortie, and seconds spent on the current mission. */
   score = 0;
   private elapsed = 0;
+  /** Hard mode for this sortie (see HARD_MODE). */
+  hardMode = false;
+  private get hard(): number {
+    return this.hardMode ? HARD_MODE : 1;
+  }
 
   /** Damage dealt to enemies scores points (only while a mission is on). */
   addDamage(amount: number): void {
     if (this.phase !== 'fight') return;
-    const pts = amount * TUNING.score.perDamage;
+    const pts = amount * TUNING.score.perDamage * this.hard;
     this.score += pts;
     this.missionDamage += pts;
     this.tally.damage += pts;
@@ -474,11 +488,11 @@ export class Run {
     // Difficulty: warm-ups are easy; regular missions get 15% tougher each, the boss toughest.
     const warmup = WARMUP_KINDS.includes(this.kind);
     const level = this.stage.level; // 1 = the planet's first regular mission
-    const power = this.planet.power;
-    const hpMul = warmup ? WARMUP_HP : (1 + 0.15 * (level - 1)) * power;
+    const power = this.planet.power * this.hard;
+    const hpMul = warmup ? WARMUP_HP * this.hard : (1 + 0.15 * (level - 1)) * power;
     // This planet's enemy colours, and how hard they hit.
     setEnemyPalette(this.planet.palette);
-    this.d.ship.incomingMul = warmup ? 1 : power;
+    this.d.ship.incomingMul = warmup ? this.hard : power;
     const types = (this.pair = this.kind === 'boss' || warmup ? [] : this.pickPair(this.planet.types));
     // This planet's waves: `spawn` × as many at once, arriving `spawn` × as often.
     const more = this.planet.spawn;

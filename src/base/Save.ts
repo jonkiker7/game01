@@ -37,6 +37,11 @@ export interface SaveData {
   /** The name you gave BOLT ('' = not given: you're PLAYER 1), and whether BOLT has asked. */
   pilotName: string;
   nameAsked: boolean;
+  /** Beaten the last planet's boss at least once (unlocks the harder difficulty). */
+  beatGame: boolean;
+  /** Whether BOLT has offered the harder difficulty yet, and whether it's on. */
+  hardOffered: boolean;
+  hardMode: boolean;
   /** The station's leaderboard (top 10), you and other pilots. */
   leaderboard: LeaderEntry[];
   deaths: number;
@@ -103,6 +108,9 @@ function fresh(): SaveData {
     tutorialAsked: false,
     pilotName: '',
     nameAsked: false,
+    beatGame: false,
+    hardOffered: false,
+    hardMode: false,
     leaderboard: SEED_LEADERBOARD.map((e) => ({ ...e })),
     runs: 0,
     wins: 0,
