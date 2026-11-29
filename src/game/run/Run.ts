@@ -29,7 +29,7 @@ interface PlanetSpec {
   warmups: number;
   /** Regular missions before this planet's boss. */
   missions: number;
-  /** Enemies' armor and damage, × the jungle's (the desert's are twice as tough, the ice planet's 4×). */
+  /** Enemies' armor and damage, × the jungle's (the desert's 1.5×, the ice planet's 2×). */
   power: number;
   /** How many enemy types each mission's waves mix. */
   types: number;
@@ -43,8 +43,8 @@ interface PlanetSpec {
 /** The planets of a sortie, in order: each ends with its own boss and a bonus round. */
 export const PLANETS: PlanetSpec[] = [
   { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 2, spawn: 1, palette: 'orange', boss: 'titan' },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 2, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm' },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 4, types: 4, spawn: 2, palette: 'crimson', boss: 'flyer' },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm' },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 4, spawn: 2, palette: 'crimson', boss: 'flyer' },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
