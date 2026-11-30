@@ -155,6 +155,19 @@ export class BossPart extends Enemy {
 
   freeze(_seconds: number): void {}
 
+  /**
+   * Set alight: a part that passes its damage to the boss (the Titan's pods) passes the burn on
+   * too. Burning hurts health directly, so it would otherwise burn through the part's own
+   * token health and destroy it.
+   */
+  ignite(dps: number, seconds: number): void {
+    if (this.shared) {
+      if (!this.shielded) this.shared.ignite(dps * this.sharedMul, seconds);
+      return;
+    }
+    super.ignite(dps, seconds);
+  }
+
   protected think(): void {}
 }
 
