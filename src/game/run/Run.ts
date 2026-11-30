@@ -972,8 +972,9 @@ export class Run {
   }
 
   /** Dev panel: jump to the start of a planet (its first mission). */
-  skipToPlanet(id: Planet): void {
-    const first = SCHEDULE.findIndex((st) => PLANETS[st.planet].id === id);
+  skipToPlanet(id: Planet, boss = false): void {
+    // The planet's first stage, or (`boss`) its boss fight.
+    const first = SCHEDULE.findIndex((st) => PLANETS[st.planet].id === id && (!boss || st.kind === 'boss'));
     if (first < 0 || this.training) return;
     this.d.ship.reset(this.d.world, this.shape.entry.x, this.shape.entry.z, this.stats); // full armor
     this.sector = first; // startNextPlanet moves on to the stage after this one

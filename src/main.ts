@@ -416,8 +416,8 @@ function showDevPanel(on: boolean): void {
         rig.setDistance(d);
         enemies.cullDistance = 130 * Math.max(1, d); // so enemies don't pop in at the edges
       },
-      skipTo: (planet) => {
-        const go = () => run.skipToPlanet(planet);
+      skipTo: (planet, boss) => {
+        const go = () => run.skipToPlanet(planet, boss);
         if (mode === 'run' && !run.training) {
           if (menuPaused) closePause();
           go();
