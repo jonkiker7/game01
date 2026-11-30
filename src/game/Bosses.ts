@@ -21,10 +21,13 @@ import { HOVER_HEIGHT, type Ship } from './Ship';
  *                  where it'll surface), bursts up under you, sweeps a blast of sand breath,
  *                  then sinks, leaving a quicksand sinkhole that drags you in. It can only be
  *                  hurt while it's above ground.
+ *   Frost Wyrm     the ice planet's boss: a flying serpent; shoot the glowing cores off its body
+ *                  segments, dodge its freezing breath and expanding ice rings; splits in two
+ *                  below half health.
  */
 
-export type BossId = 'flyer' | 'tank' | 'titan' | 'worm';
-export const BOSS_NAMES: Record<BossId, string> = { flyer: 'SKYREAVER', tank: 'JUGGERNAUT', titan: 'JUNGLE TITAN', worm: 'SANDWORM' };
+export type BossId = 'flyer' | 'tank' | 'titan' | 'worm' | 'wyrm';
+export const BOSS_NAMES: Record<BossId, string> = { flyer: 'SKYREAVER', tank: 'JUGGERNAUT', titan: 'JUNGLE TITAN', worm: 'SANDWORM', wyrm: 'FROST WYRM' };
 
 const RED = '#ff3d3d';
 const warnMat = () => glow(RED, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, 1.4);
@@ -1408,9 +1411,449 @@ export class Sandworm extends Boss {
   }
 }
 
+// ---------------------------------------------------------------- Frost Wyrm (ice planet)
+
+/** Body segments behind the head, and the gap between them along its path. */
+const WYRM_SEGMENTS = 8;
+const WYRM_SPACING = 5.6;
+/** How much of its health the body segments hold between them (the head holds the rest). */
+const WYRM_BODY_SHARE = 0.8;
+const WYRM_SPEED = 30;
+const WYRM_TURN = 1.8; // radians per second
+const BREATH_LEN = 58;
+const BREATH_HALF_WIDTH = 4.5;
+const RING_SPEED = 32;
+const RING_MAX = 150;
+const RING_BAND = 2.6;
+const RING_GAP = (55 * Math.PI) / 180;
+// Deep blues, so it stands out against the white snow (the cores glow bright cyan).
+const ICE = '#3f78c4';
+const ICE_DEEP = '#1c3466';
+const CORE = '#5fe3ff';
+
+interface WyrmChain {
+  x: number;
+  z: number;
+  /** Heading (forward is (-sin, -cos), like the ship). */
+  yaw: number;
+  /** Where it's been, newest first, about half a unit apart. */
+  trail: THREE.Vector2[];
+  segs: BossPart[];
+  /** The second wyrm's head (the first's is the boss itself). */
+  headPart: BossPart | null;
+  headModel: THREE.Object3D;
+  state: 'roam' | 'aim' | 'breath';
+  t: number;
+  /** Seconds until its next attack. */
+  next: number;
+  orbit: number;
+  lane: THREE.Mesh;
+  mist: THREE.Mesh;
+  tick: number;
+  bite: number;
+}
+
+interface IceRing {
+  x: number;
+  z: number;
+  r: number;
+  gap: number;
+  hit: boolean;
+  group: THREE.Group;
+}
+
+/**
+ * The ice planet's boss: a long serpent of ice plates, looping through the air after you.
+ *   Weak spots  each body segment has a glowing core; shoot one out and that segment shatters,
+ *               so the wyrm gets shorter. The armored head only takes half damage until its
+ *               body is gone.
+ *   Frost breath it turns its head toward you (a red lane warns where), then breathes a stream
+ *               of freezing mist: caught in it, you're slowed to a crawl for a few seconds.
+ *   Ice ring    a ring of icicles bursts out from its head and races outward, with one gap to
+ *               fly through (or barrel-roll through the ice).
+ *   Below half health it splits in two: the back half grows a head of its own and hunts you
+ *   too.
+ */
+export class FrostWyrm extends Boss {
+  readonly id = 'wyrm';
+  readonly kind = 'drone';
+  readonly radius = 4.4;
+  readonly hitBottom = -3.5;
+  readonly hitTop = 3.5;
+  readonly aimHeight = 0;
+  private readonly chains: WyrmChain[] = [];
+  private readonly rings: IceRing[] = [];
+  private ringsToCast = 0;
+  private ringDelay = 0;
+  private split = false;
+  private home = new THREE.Vector2();
+  private flyY = 35;
+  private readonly segLimit: number;
+  private readonly breaks: THREE.Vector3[] = [];
+  private readonly warnMaterial = warnMat();
+  private readonly mistMat = new THREE.MeshBasicMaterial({ color: '#2f9bff', transparent: true, opacity: 0.55, depthWrite: false });
+  private readonly iceMat = new THREE.MeshBasicMaterial({ color: '#1f6fd6' });
+  private readonly icicleGeo = new THREE.ConeGeometry(1.1, 5, 5);
+  private readonly tmp = new THREE.Vector3();
+  private frostTick = 0;
+  private attack = 0;
+
+  constructor(hpMul = 1) {
+    super(1600 * hpMul);
+    this.salvage = 150;
+    this.weight = 0;
+    this.dropChance = 0;
+    this.segLimit = (this.maxHp * WYRM_BODY_SHARE) / WYRM_SEGMENTS;
+    const head = this.buildHead((c, f) => this.mat(c, f));
+    this.root.add(head);
+    this.chains.push(this.makeChain(head, null));
+  }
+
+  /** A horned, toothed dragon head pointing along -z, with red eyes. */
+  private buildHead(mat: (c: string, flashes?: boolean) => THREE.Material): THREE.Group {
+    const g = new THREE.Group();
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 12), mat(ICE));
+    skull.scale.set(1, 0.75, 1.5);
+    const snout = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5, 8), mat(ICE_DEEP));
+    snout.rotation.x = -Math.PI / 2;
+    snout.position.z = -5.5;
+    g.add(skull, snout);
+    for (const s of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.7, 5, 6), mat('#eef9ff'));
+      horn.position.set(s * 2, 2.2, 2);
+      horn.rotation.set(-1, 0, s * -0.4);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), glow(ENEMY_GLOW, {}, 1.8));
+      eye.position.set(s * 1.6, 1, -2.6);
+      g.add(horn, eye);
+    }
+    for (let i = 0; i < 6; i++) {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.4, 5), mat('#ffffff', false));
+      fang.rotation.x = Math.PI;
+      fang.position.set((i - 2.5) * 0.6, -1.2, -5.2 + Math.abs(i - 2.5) * 0.5);
+      g.add(fang);
+    }
+    addOutlines(g);
+    return g;
+  }
+
+  private makeChain(headModel: THREE.Object3D, headPart: BossPart | null): WyrmChain {
+    const lane = new THREE.Mesh(new THREE.BoxGeometry(BREATH_HALF_WIDTH * 2, 0.2, BREATH_LEN), this.warnMaterial);
+    const mist = new THREE.Mesh(new THREE.BoxGeometry(BREATH_HALF_WIDTH * 2, 1.4, BREATH_LEN), this.mistMat);
+    for (const m of [lane, mist]) {
+      m.visible = false;
+      m.userData.noOutline = true;
+      this.root.add(m);
+    }
+    return { x: 0, z: 0, yaw: 0, trail: [], segs: [], headPart, headModel, state: 'roam', t: 0, next: 2.5, orbit: Math.random() * Math.PI * 2, lane, mist, tick: 0, bite: 0 };
+  }
+
+  /** One body segment: an ice-plated ball with spikes on its back and a glowing core. */
+  private makeSegment(ctx: Ctx, size: number): BossPart {
+    const part = new BossPart(1, 3.2 * size, -3 * size, 3 * size, false);
+    part.shared = this;
+    const body = new THREE.Mesh(new THREE.SphereGeometry(3 * size, 14, 10), part.material(ICE_DEEP));
+    body.scale.set(1, 0.8, 1.2);
+    const plate = new THREE.Mesh(new THREE.SphereGeometry(2.4 * size, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), part.material(ICE));
+    plate.position.y = 0.6 * size;
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1.3 * size, 12, 10), glow(CORE, {}, 2));
+    core.position.y = 1.2 * size;
+    part.look.add(body, plate, core);
+    for (const k of [-1, 0, 1]) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.6 * size, 2.6 * size, 5), part.material('#eef9ff', false));
+      spike.position.set(k * 1.4 * size, 2.4 * size, 0);
+      spike.rotation.z = k * -0.35;
+      part.look.add(spike);
+    }
+    addOutlines(part.look);
+    part.data = { dmg: 0 };
+    this.addPart(ctx, part);
+    return part;
+  }
+
+  protected setupParts(ctx: Ctx): void {
+    const p = this.root.position;
+    this.home.set(p.x, p.z);
+    const c = this.chains[0];
+    c.x = p.x;
+    c.z = p.z;
+    for (let i = 0; i < WYRM_SEGMENTS; i++) c.segs.push(this.makeSegment(ctx, 1 - (i / WYRM_SEGMENTS) * 0.35));
+    // A straight trail behind it to start with.
+    for (let i = 0; i < 200; i++) c.trail.push(new THREE.Vector2(p.x, p.z + i * 0.5));
+  }
+
+  private get bodyLeft(): number {
+    return this.chains.reduce((n, c) => n + c.segs.length + (c.headPart ? 1 : 0), 0);
+  }
+
+  /** The armored head takes half damage while any of the body is left. */
+  damage(amount: number, blast = false): void {
+    super.damage(this.bodyLeft > 0 ? amount * 0.5 : amount, blast);
+  }
+
+  /** A hit on a segment (or the second head): when it's taken its share, it shatters. */
+  takeShared(amount: number, blast: boolean, part?: BossPart): void {
+    super.takeShared(amount, blast, part);
+    if (!part || !part.alive) return;
+    const d = part.data as { dmg: number };
+    d.dmg += amount;
+    if (d.dmg >= this.segLimit) this.shatter(part);
+  }
+
+  private shatter(part: BossPart): void {
+    part.alive = false;
+    this.breaks.push(part.root.position.clone());
+    for (const c of this.chains) {
+      if (c.headPart === part) {
+        // The second head breaks: its whole body goes with it.
+        for (const s of c.segs) {
+          s.alive = false;
+          this.breaks.push(s.root.position.clone());
+        }
+        c.segs = [];
+      }
+    }
+  }
+
+  objectiveLine(): string {
+    return this.bodyLeft > 0 ? 'SHOOT THE GLOWING CORES ON ITS BODY' : `FINISH OFF THE ${this.name}'S HEAD`;
+  }
+
+  blips(out: Blip[]): void {
+    for (const c of this.chains) if (!c.headPart || c.headPart.alive) out.push({ x: c.x, z: c.z, kind: 'target' });
+  }
+
+  protected think(ctx: Ctx): void {
+    const { ship, world, dt, effects } = ctx;
+    const s = ship.root.position;
+    const p = this.root.position;
+    this.flyY = world.heightAt(p.x, p.z) + HOVER_HEIGHT + 3;
+    const fast = this.phase2 ? 1.2 : 1;
+
+    // Shattered segments burst into ice.
+    for (const at of this.breaks) effects.explosion(at, 6, world.heightAt(at.x, at.z));
+    this.breaks.length = 0;
+
+    // Below half health: the back half breaks away and grows a head of its own.
+    if (this.phase2 && !this.split) {
+      this.split = true;
+      const a = this.chains[0];
+      if (a.segs.length >= 2) {
+        const cut = Math.ceil(a.segs.length / 2);
+        const tail = a.segs.splice(cut);
+        const headPart = new BossPart(1, 4, -3.5, 3.5, false);
+        headPart.shared = this;
+        headPart.sharedMul = 0.5; // armored, like the first head
+        headPart.data = { dmg: -this.segLimit }; // takes two segments' worth to break
+        const model = this.buildHead((c, f) => headPart.material(c, f));
+        model.scale.setScalar(0.8);
+        headPart.look.add(model);
+        this.addPart(ctx, headPart);
+        const b = this.makeChain(headPart.look, headPart);
+        b.segs = tail;
+        const from = Math.min(a.trail.length - 1, Math.round(((cut + 0.5) * WYRM_SPACING) / 0.5));
+        b.trail = a.trail.slice(from).map((v) => v.clone());
+        b.x = b.trail[0].x;
+        b.z = b.trail[0].y;
+        b.yaw = a.yaw + Math.PI * 0.6;
+        b.next = 1.5;
+        this.chains.push(b);
+        ctx.hud?.show('THE FROST WYRM SPLITS IN TWO!', 2.2);
+      }
+    }
+
+    for (const [n, c] of this.chains.entries()) {
+      if (c.headPart && !c.headPart.alive) {
+        c.lane.visible = c.mist.visible = false;
+        continue;
+      }
+      c.segs = c.segs.filter((x) => x.alive);
+      this.fly(c, n, ctx, fast);
+      if (n === 0) {
+        // The first head is the boss itself.
+        p.x = c.x;
+        p.z = c.z;
+        p.y = this.flyY + Math.sin(this.time * 1.6) * 0.8;
+        c.headModel.rotation.y = c.yaw;
+      }
+      this.breathe(c, ctx, fast);
+      // Biting: flying into a head hurts.
+      c.bite = Math.max(0, c.bite - dt);
+      if (c.bite <= 0 && ship.alive && ship.invulnerable <= 0 && Math.hypot(s.x - c.x, s.z - c.z) < 5 + ship.radius) {
+        ship.damage(12);
+        c.bite = 1;
+      }
+    }
+    const a = this.chains[0];
+
+    // Ice rings: cast between breaths, by the first head.
+    this.attack -= dt;
+    if (a.state === 'roam' && this.attack <= 0 && this.ringsToCast === 0) {
+      this.attack = (this.phase2 ? 6 : 7.5) / fast;
+      this.ringsToCast = this.phase2 ? 2 : 1;
+      this.ringDelay = 0.4;
+    }
+    if (this.ringsToCast > 0) {
+      this.ringDelay -= dt;
+      if (this.ringDelay <= 0) {
+        this.ringsToCast--;
+        this.ringDelay = 1.1;
+        this.castRing(a.x, a.z, Math.atan2(s.z - a.z, s.x - a.x));
+      }
+    }
+    this.updateRings(ctx);
+
+    // Slowed by frost: a little sparkle of ice around the ship.
+    if (ship.slowTime > 0) {
+      this.frostTick -= dt;
+      if (this.frostTick <= 0) {
+        this.frostTick = 0.12;
+        effects.spark(this.tmp.set(s.x + (Math.random() - 0.5) * 3, s.y, s.z + (Math.random() - 0.5) * 3), '#bff4ff', 1.2);
+      }
+    }
+  }
+
+  /** Steer a head, then lay its body along the path it's flown. */
+  private fly(c: WyrmChain, n: number, { ship, world, dt }: Ctx, fast: number): void {
+    const s = ship.root.position;
+    // Loop around you (each head on its own circle), heading home if it strays too far.
+    c.orbit += dt * (0.5 + n * 0.15) * (n % 2 ? -1 : 1);
+    let tx = s.x + Math.cos(c.orbit) * (34 + n * 10);
+    let tz = s.z + Math.sin(c.orbit) * (34 + n * 10);
+    if (Math.hypot(c.x - this.home.x, c.z - this.home.y) > 90) {
+      tx = this.home.x;
+      tz = this.home.y;
+    }
+    // While breathing it turns toward you instead (slowly).
+    if (c.state !== 'roam') {
+      tx = s.x;
+      tz = s.z;
+    }
+    const want = Math.atan2(-(tx - c.x), -(tz - c.z));
+    const turn = c.state === 'roam' ? WYRM_TURN : c.state === 'aim' ? 1.4 : 0.5;
+    const d = Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw));
+    c.yaw += Math.max(-turn * dt, Math.min(turn * dt, d));
+    const speed = WYRM_SPEED * fast * (c.state === 'roam' ? 1 : 0.35);
+    c.x += -Math.sin(c.yaw) * speed * dt;
+    c.z += -Math.cos(c.yaw) * speed * dt;
+    // Record the path.
+    const last = c.trail[0];
+    if (!last || Math.hypot(c.x - last.x, c.z - last.y) >= 0.5) c.trail.unshift(new THREE.Vector2(c.x, c.z));
+    const keep = Math.ceil(((c.segs.length + 2) * WYRM_SPACING) / 0.5) + 20;
+    if (c.trail.length > keep) c.trail.length = keep;
+    // The second head is a part: move it.
+    if (c.headPart) {
+      c.headPart.root.position.set(c.x, world.heightAt(c.x, c.z) + HOVER_HEIGHT + 3 + Math.sin(this.time * 1.6 + 2) * 0.8, c.z);
+      c.headPart.look.rotation.y = c.yaw;
+    }
+    // Each segment sits further back along the path, bobbing like it's swimming.
+    c.segs.forEach((seg, i) => {
+      const k = Math.min(c.trail.length - 2, Math.round(((i + 1) * WYRM_SPACING) / 0.5));
+      const at = c.trail[Math.max(0, k)];
+      const ahead = c.trail[Math.max(0, k - 2)];
+      const y = world.heightAt(at.x, at.y) + HOVER_HEIGHT + 3 + Math.sin(this.time * 3 - i * 0.7) * 1.2;
+      seg.root.position.set(at.x, y, at.y);
+      seg.look.rotation.y = Math.atan2(-(ahead.x - at.x), -(ahead.y - at.y));
+    });
+  }
+
+  /** Frost breath: a red lane where it's about to breathe, then freezing mist that slows you. */
+  private breathe(c: WyrmChain, { ship, dt }: Ctx, fast: number): void {
+    const s = ship.root.position;
+    c.t += dt;
+    c.next -= dt;
+    const place = (m: THREE.Mesh) => {
+      const fx = -Math.sin(c.yaw);
+      const fz = -Math.cos(c.yaw);
+      m.position.set(c.x + fx * (BREATH_LEN / 2 + 3) - this.root.position.x, this.flyY - 1 - this.root.position.y, c.z + fz * (BREATH_LEN / 2 + 3) - this.root.position.z);
+      m.rotation.y = c.yaw;
+    };
+    if (c.state === 'roam') {
+      c.lane.visible = c.mist.visible = false;
+      if (c.next <= 0 && this.ringsToCast === 0 && Math.hypot(s.x - c.x, s.z - c.z) < 70) {
+        c.state = 'aim';
+        c.t = 0;
+      }
+    } else if (c.state === 'aim') {
+      c.lane.visible = true;
+      this.warnMaterial.opacity = 0.3 + 0.35 * Math.abs(Math.sin(c.t * 9));
+      place(c.lane);
+      if (c.t > 1 / fast) {
+        c.state = 'breath';
+        c.t = 0;
+        c.tick = 0;
+        c.lane.visible = false;
+      }
+    } else {
+      c.mist.visible = true;
+      this.mistMat.opacity = 0.5 + 0.15 * Math.sin(c.t * 25);
+      place(c.mist);
+      c.tick -= dt;
+      if (c.tick <= 0 && ship.alive && ship.invulnerable <= 0 && this.inLane(ship, c.x, c.z, c.yaw, BREATH_LEN + 3, BREATH_HALF_WIDTH)) {
+        ship.damage(3);
+        ship.slowTime = Math.max(ship.slowTime, 3);
+        c.tick = 0.3;
+      }
+      if (c.t > 1.5) {
+        c.state = 'roam';
+        c.t = 0;
+        c.mist.visible = false;
+        c.next = (this.phase2 ? 4 : 5) / fast;
+      }
+    }
+  }
+
+  /** A ring of icicles racing outward from (x, z), with one gap (never pointed straight at you). */
+  private castRing(x: number, z: number, toShip: number): void {
+    const gap = toShip + (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 1.6);
+    const group = new THREE.Group();
+    const n = 64;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const off = Math.atan2(Math.sin(a - gap), Math.cos(a - gap));
+      if (Math.abs(off) < RING_GAP / 2) continue;
+      const ice = new THREE.Mesh(this.icicleGeo, this.iceMat);
+      ice.userData = { a, noOutline: true };
+      group.add(ice);
+    }
+    this.root.add(group);
+    this.rings.push({ x, z, r: 4, gap, hit: false, group });
+  }
+
+  private updateRings({ ship, dt }: Ctx): void {
+    const s = ship.root.position;
+    const p = this.root.position;
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const ring = this.rings[i];
+      const before = ring.r;
+      ring.r += RING_SPEED * dt;
+      ring.group.position.set(ring.x - p.x, this.flyY - 2 - p.y, ring.z - p.z);
+      for (const ice of ring.group.children) {
+        const a = ice.userData.a as number;
+        ice.position.set(Math.cos(a) * ring.r, Math.sin(this.time * 6 + a * 5) * 0.4, Math.sin(a) * ring.r);
+      }
+      // The ring sweeps past you: hurts (and chills) unless you're in the gap or rolling.
+      const d = Math.hypot(s.x - ring.x, s.z - ring.z);
+      if (!ring.hit && d >= before - RING_BAND - ship.radius && d <= ring.r + RING_BAND + ship.radius) {
+        const a = Math.atan2(s.z - ring.z, s.x - ring.x);
+        const inGap = Math.abs(Math.atan2(Math.sin(a - ring.gap), Math.cos(a - ring.gap))) < RING_GAP / 2 - 0.05;
+        if (!inGap && ship.alive && ship.invulnerable <= 0) {
+          ring.hit = true;
+          ship.damage(14);
+          ship.slowTime = Math.max(ship.slowTime, 1.5);
+        }
+      }
+      if (ring.r > RING_MAX) {
+        this.root.remove(ring.group);
+        this.rings.splice(i, 1);
+      }
+    }
+  }
+}
+
 export function createBoss(id: BossId, hpMul: number): Boss {
   if (id === 'tank') return new Juggernaut(hpMul);
   if (id === 'titan') return new JungleTitan(hpMul);
   if (id === 'worm') return new Sandworm(hpMul);
+  if (id === 'wyrm') return new FrostWyrm(hpMul);
   return new Skyreaver(hpMul);
 }

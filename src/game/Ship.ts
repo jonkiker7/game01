@@ -138,6 +138,8 @@ export class Ship {
 
   /** Multiplies all damage taken (tougher planets' enemies hit harder). */
   incomingMul = 1;
+  /** Seconds left slowed by frost (the Frost Wyrm's breath): normal flying at 45% speed. */
+  slowTime = 0;
 
   damage(amount: number): void {
     if (!this.alive || this.invulnerable > 0) return;
@@ -160,6 +162,7 @@ export class Ship {
   update(dt: number, input: Input, world: World): void {
     this.time += dt;
     this.invulnerable = Math.max(0, this.invulnerable - dt);
+    this.slowTime = Math.max(0, this.slowTime - dt);
 
     if (!this.alive) {
       // Drain button events while the wreck burns (the run decides what happens next).
@@ -250,7 +253,7 @@ export class Ship {
     const gunAiming = this.isFiring && (gunAim.x !== 0 || gunAim.y !== 0);
 
     // --- Velocity: ease toward where the stick is pointing (gives helicopter momentum) ---
-    const speedScale = this.isCharging ? CHARGING_SPEED : this.isFiring ? GUN_SPEED : 1;
+    const speedScale = (this.isCharging ? CHARGING_SPEED : this.isFiring ? GUN_SPEED : 1) * (this.slowTime > 0 ? 0.45 : 1);
     if (this.boostTimer > 0) {
       this.boostTimer -= dt;
       this.velocity.multiplyScalar(Math.exp(-1.5 * dt));
@@ -329,6 +332,7 @@ export class Ship {
     this.isCharging = false;
     this.charge = 0;
     this.invulnerable = SPAWN_INVULNERABLE;
+    this.slowTime = 0;
     this.teleport(world, x, z);
     this.root.visible = true;
     this.shadow.visible = true;
