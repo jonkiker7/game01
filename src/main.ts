@@ -56,6 +56,8 @@ const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const AIM_ASSIST_ANGLE = 0.2; // radians either side of the nose where bullets bend toward an enemy
 const AIM_ASSIST_RANGE = 38;
 const GUN_SPREAD = 0.03;
+/** Each bullet's damage while Split Shot is on (they fan out, so they don't all hit). */
+const SPLIT_SHOT_DAMAGE = 0.6;
 const SIDE_SHOT_ANGLE = 0.14; // radians between Split Shot bullets
 
 // ---------- Renderer ----------
@@ -757,9 +759,11 @@ function updateGun(dt: number): void {
     rig.kick(0, 0.12);
     return;
   }
-  const damage = weapon === 'rail' ? st.gunDamage * st.railDamageMul : st.gunDamage;
+  // Split Shot adds bullets fanned out to each side; with it, each bullet does 60% damage
+  // (3 bullets = 1.8× in all, 5 = 3×).
+  const split = st.gunSideShots > 0 ? SPLIT_SHOT_DAMAGE : 1;
+  const damage = (weapon === 'rail' ? st.gunDamage * st.railDamageMul : st.gunDamage) * split;
   angle += weapon === 'rail' ? 0 : (Math.random() - 0.5) * GUN_SPREAD * 2;
-  // Split Shot adds bullets fanned out to each side.
   for (let i = -st.gunSideShots; i <= st.gunSideShots; i++) fire(angle + i * SIDE_SHOT_ANGLE, damage);
   if (weapon === 'rail') rig.kick(0, 0.2);
 }

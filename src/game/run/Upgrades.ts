@@ -112,7 +112,7 @@ export interface Upgrade {
 export const UPGRADES: Upgrade[] = [
   { id: 'hot-barrels', name: 'Hot Barrels', category: 'gun', text: 'Machine gun fires 25% faster.', max: 3, apply: (s) => (s.gunRate *= 1.25) },
   { id: 'heavy-rounds', name: 'Heavy Rounds', category: 'gun', text: 'Bullets deal 30% more damage.', max: 3, apply: (s) => (s.gunDamage *= 1.3) },
-  { id: 'split-shot', name: 'Split Shot', category: 'gun', text: 'Fire an extra bullet to each side.', max: 2, apply: (s) => (s.gunSideShots += 1) },
+  { id: 'split-shot', name: 'Split Shot', category: 'gun', text: 'Fire an extra bullet to each side (each bullet does 60% damage).', max: 2, apply: (s) => (s.gunSideShots += 1) },
   { id: 'extra-rack', name: 'Extra Rack', category: 'missile', text: 'Carry one more missile.', max: 2, apply: (s) => (s.missileMax += 1) },
   { id: 'quick-loader', name: 'Quick Loader', category: 'missile', text: 'Missiles recharge 25% faster.', max: 3, apply: (s) => (s.missileRecharge *= 0.75) },
   {
