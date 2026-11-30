@@ -1003,13 +1003,13 @@ export class JungleTitan extends Boss {
 
 const WORM_HEIGHT = 20; // how far the head rises above the sand
 const BREATH_RANGE = 152;
-/** Breath wedge half-widths (radians): the single blast, and each of the three below half health. */
-const WORM_BREATH_HALF = (20 * Math.PI) / 180;
-const WORM_TRIPLE_HALF = (15 * Math.PI) / 180;
+/** Breath wedge half-widths (radians): the single blast, and each of the three below half health (both 50° wide). */
+const WORM_BREATH_HALF = (25 * Math.PI) / 180;
+const WORM_TRIPLE_HALF = (25 * Math.PI) / 180;
 /** How fast it turns after you while aiming, and while blasting (radians per second). */
 const WORM_AIM_TURN = (75 * Math.PI) / 180;
-const WORM_SWEEP = (30 * Math.PI) / 180;
-const WORM_SWEEP_TRIPLE = (20 * Math.PI) / 180;
+const WORM_SWEEP = (20 * Math.PI) / 180;
+const WORM_SWEEP_TRIPLE = (15 * Math.PI) / 180;
 
 /** Turn angle `a` toward `target` by at most `step` (the short way round). */
 function turnToward(a: number, target: number, step: number): number {
@@ -1083,7 +1083,7 @@ export class Sandworm extends Boss {
   get hitTop(): number {
     return this.exposed ? WORM_HEIGHT * this.rise + 3 : -998;
   }
-  /** Half the breath wedge's width (radians): 20° each side, or 15° for each of the three. */
+  /** Half the breath wedge's width (radians): 25° each side, for the single and each of the three. */
   private get halfAngle(): number {
     return this.phase2 ? WORM_TRIPLE_HALF : WORM_BREATH_HALF;
   }
@@ -1267,7 +1267,7 @@ export class Sandworm extends Boss {
         this.coneWarn.opacity = 0.35 + 0.3 * Math.abs(Math.sin(this.t * 8));
         // Three of them, spread evenly around it, below half health.
         this.showCones(this.aimAngle, true);
-        if (this.t > 0.9 / fast) {
+        if (this.t > 1.1 / fast) {
           this.go('breath');
           this.tick = 0;
         }
@@ -1275,7 +1275,7 @@ export class Sandworm extends Boss {
       case 'breath': {
         // Sand blasts out over the warned wedge, which then sweeps slowly after you (you can
         // outrun it sideways). The damage is exactly the sand you see.
-        const len = this.phase2 ? 2.6 : 1.6;
+        const len = this.phase2 ? 2 : 1.6;
         this.aimAngle = turnToward(this.aimAngle, Math.atan2(s.z - p.z, s.x - p.x), (this.phase2 ? WORM_SWEEP_TRIPLE : WORM_SWEEP) * dt);
         const centre = this.aimAngle;
         this.face(centre);
