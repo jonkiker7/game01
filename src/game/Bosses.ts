@@ -1425,7 +1425,9 @@ const BREATH_HALF_WIDTH = 4.5;
 const RING_SPEED = 32;
 const RING_MAX = 150;
 const RING_BAND = 2.6;
-const RING_GAP = (55 * Math.PI) / 180;
+/** The ice ring's gaps: this many, evenly spaced, each this wide (so there's always one nearby). */
+const RING_GAPS = 4;
+const RING_GAP = (40 * Math.PI) / 180;
 // Deep blues, so it stands out against the white snow (the cores glow bright cyan).
 const ICE = '#3f78c4';
 const ICE_DEEP = '#1c3466';
@@ -1457,7 +1459,8 @@ interface IceRing {
   x: number;
   z: number;
   r: number;
-  gap: number;
+  /** Where its gaps are (angles from its middle). */
+  gaps: number[];
   hit: boolean;
   group: THREE.Group;
 }
@@ -1469,7 +1472,7 @@ interface IceRing {
  *               body is gone.
  *   Frost breath it turns its head toward you (a red lane warns where), then breathes a stream
  *               of freezing mist: caught in it, you're slowed to a crawl for a few seconds.
- *   Ice ring    a ring of icicles bursts out from its head and races outward, with one gap to
+ *   Ice ring    a ring of icicles bursts out from its head and races outward, with four gaps to
  *               fly through (or barrel-roll through the ice).
  *   Below half health it splits in two: the back half grows a head of its own and hunts you
  *   too.
@@ -1802,21 +1805,24 @@ export class FrostWyrm extends Boss {
     }
   }
 
-  /** A ring of icicles racing outward from (x, z), with one gap (never pointed straight at you). */
+  /**
+   * A ring of icicles racing outward from (x, z), with RING_GAPS gaps spaced evenly around it.
+   * You start roughly between two gaps, so you have to move a little to reach one.
+   */
   private castRing(x: number, z: number, toShip: number): void {
-    const gap = toShip + (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 1.6);
+    const first = toShip + Math.PI / RING_GAPS + (Math.random() - 0.5) * 0.5;
+    const gaps = Array.from({ length: RING_GAPS }, (_, k) => first + (k / RING_GAPS) * Math.PI * 2);
     const group = new THREE.Group();
     const n = 64;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      const off = Math.atan2(Math.sin(a - gap), Math.cos(a - gap));
-      if (Math.abs(off) < RING_GAP / 2) continue;
+      if (gaps.some((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < RING_GAP / 2)) continue;
       const ice = new THREE.Mesh(this.icicleGeo, this.iceMat);
       ice.userData = { a, noOutline: true };
       group.add(ice);
     }
     this.root.add(group);
-    this.rings.push({ x, z, r: 4, gap, hit: false, group });
+    this.rings.push({ x, z, r: 4, gaps, hit: false, group });
   }
 
   private updateRings({ ship, dt }: Ctx): void {
@@ -1835,7 +1841,7 @@ export class FrostWyrm extends Boss {
       const d = Math.hypot(s.x - ring.x, s.z - ring.z);
       if (!ring.hit && d >= before - RING_BAND - ship.radius && d <= ring.r + RING_BAND + ship.radius) {
         const a = Math.atan2(s.z - ring.z, s.x - ring.x);
-        const inGap = Math.abs(Math.atan2(Math.sin(a - ring.gap), Math.cos(a - ring.gap))) < RING_GAP / 2 - 0.05;
+        const inGap = ring.gaps.some((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < RING_GAP / 2 - 0.05);
         if (!inGap && ship.alive && ship.invulnerable <= 0) {
           ring.hit = true;
           ship.damage(14);
