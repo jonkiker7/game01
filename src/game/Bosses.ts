@@ -1002,7 +1002,20 @@ export class JungleTitan extends Boss {
 // ---------------------------------------------------------------- Sandworm (desert)
 
 const WORM_HEIGHT = 20; // how far the head rises above the sand
-const BREATH_RANGE = 152; // the sand spray reaches a long way
+const BREATH_RANGE = 152;
+/** Breath wedge half-widths (radians): the single blast, and each of the three below half health. */
+const WORM_BREATH_HALF = (20 * Math.PI) / 180;
+const WORM_TRIPLE_HALF = (15 * Math.PI) / 180;
+/** How fast it turns after you while aiming, and while blasting (radians per second). */
+const WORM_AIM_TURN = (75 * Math.PI) / 180;
+const WORM_SWEEP = (30 * Math.PI) / 180;
+const WORM_SWEEP_TRIPLE = (20 * Math.PI) / 180;
+
+/** Turn angle `a` toward `target` by at most `step` (the short way round). */
+function turnToward(a: number, target: number, step: number): number {
+  const d = Math.atan2(Math.sin(target - a), Math.cos(target - a));
+  return a + Math.max(-step, Math.min(step, d));
+} // the sand spray reaches a long way
 const VORTEX_RADIUS = 22;
 /** Half-width (radians) of the stream of sand; it sweeps across a wider wedge. */
 const BREATH_BAND = 0.3;
@@ -1014,9 +1027,9 @@ function sandWarn(): THREE.MeshBasicMaterial {
 /**
  * Its attacks are all its own:
  *   Ambush      the dust swells and a red ring flashes, then it bursts up right there.
- *   Sand breath a red wedge marks where it's aiming, then it blasts a long stream of sand
- *               that sweeps across the wedge (phase 2: three wedges spread around it, wider,
- *               sweeping there and back).
+ *   Sand breath a red wedge marks where it's aiming (it turns after you, but you can slip out),
+ *               then a long blast of sand fills it and sweeps slowly after you (phase 2:
+ *               three thinner wedges spread evenly around it).
  *   Sinkhole    as it digs back down it leaves a swirling quicksand pit that drags you toward
  *               the middle, which hurts (phase 2: 4× the size, pulls harder, lasts longer).
  */
@@ -1030,7 +1043,6 @@ export class Sandworm extends Boss {
   private state: 'burrow' | 'tell' | 'emerge' | 'aim' | 'breath' | 'sink' = 'burrow';
   private t = 0;
   private aimAngle = 0;
-  private sweepDir = 1;
   private tick = 0;
   private readonly target = new THREE.Vector2();
   private readonly body = new THREE.Group();
@@ -1071,8 +1083,9 @@ export class Sandworm extends Boss {
   get hitTop(): number {
     return this.exposed ? WORM_HEIGHT * this.rise + 3 : -998;
   }
+  /** Half the breath wedge's width (radians): 20° each side, or 15° for each of the three. */
   private get halfAngle(): number {
-    return this.phase2 ? 0.42 : 0.32;
+    return this.phase2 ? WORM_TRIPLE_HALF : WORM_BREATH_HALF;
   }
 
   constructor(hpMul = 1) {
@@ -1241,29 +1254,31 @@ export class Sandworm extends Boss {
         break;
       case 'emerge':
         this.rise = Math.min(1, this.t / 0.45);
-        if (this.rise >= 1) this.go('aim');
+        if (this.rise >= 1) {
+          this.aimAngle = Math.atan2(s.z - p.z, s.x - p.x); // it comes up facing you
+          this.go('aim');
+        }
         break;
       case 'aim':
-        // Rear back and mark the wedge it's about to blast (aim locks just before it fires).
-        if (this.t < 0.6) this.aimAngle = Math.atan2(s.z - p.z, s.x - p.x) - this.sweepDir * this.halfAngle * 0.8;
+        // Rear back and mark the wedge it's about to blast. It turns after you (quickly, but
+        // you can slip out of the red), and the aim locks just before it fires.
+        if (this.t < 0.6) this.aimAngle = turnToward(this.aimAngle, Math.atan2(s.z - p.z, s.x - p.x), WORM_AIM_TURN * dt);
         this.face(this.aimAngle);
         this.coneWarn.opacity = 0.35 + 0.3 * Math.abs(Math.sin(this.t * 8));
-        // The warning covers the whole sweep, centred on where it's aimed (three of them,
-        // spread evenly around it, below half health).
-        this.showCones(this.aimAngle + this.sweepDir * this.halfAngle * 0.8, true);
+        // Three of them, spread evenly around it, below half health.
+        this.showCones(this.aimAngle, true);
         if (this.t > 0.9 / fast) {
           this.go('breath');
           this.tick = 0;
         }
         break;
       case 'breath': {
-        // Sand blasts out over the whole of the warned wedge (the damage matches what you
-        // see); the worm's head swings across it (phase 2: there and back again).
+        // Sand blasts out over the warned wedge, which then sweeps slowly after you (you can
+        // outrun it sideways). The damage is exactly the sand you see.
         const len = this.phase2 ? 2.6 : 1.6;
-        const k = Math.min(1, this.t / len);
-        const swing = this.phase2 ? Math.sin(k * Math.PI) * 2 - 1 : k * 2 - 1;
-        const centre = this.aimAngle + this.sweepDir * this.halfAngle * 0.8;
-        this.face(this.aimAngle + this.sweepDir * this.halfAngle * 0.8 * (1 + swing));
+        this.aimAngle = turnToward(this.aimAngle, Math.atan2(s.z - p.z, s.x - p.x), (this.phase2 ? WORM_SWEEP_TRIPLE : WORM_SWEEP) * dt);
+        const centre = this.aimAngle;
+        this.face(centre);
         this.coneSand.opacity = 0.55 + 0.12 * Math.sin(this.t * 30);
         this.showCones(centre, false);
         this.tick -= dt;
@@ -1275,7 +1290,6 @@ export class Sandworm extends Boss {
         }
         if (this.t > len + 0.3) {
           for (const c of this.cones) c.group.visible = false;
-          this.sweepDir = -this.sweepDir;
           this.go('sink');
           // Sinkhole: the sand caves in where it's digging down.
           this.vortexAt.set(p.x, p.z);
@@ -1304,7 +1318,7 @@ export class Sandworm extends Boss {
   /** Point the breath wedges: as red warnings (covering the whole sweep) or blasting sand. */
   /** How much the wedge mesh is stretched sideways to cover the whole sweep. */
   private get wedgeStretch(): number {
-    return Math.tan(this.halfAngle * 0.8 + BREATH_BAND) / Math.tan(BREATH_BAND);
+    return Math.tan(this.halfAngle) / Math.tan(BREATH_BAND);
   }
 
   /** Is (dx, dz) from the worm inside the wedge pointing along `angle`? Exactly the drawn shape. */
