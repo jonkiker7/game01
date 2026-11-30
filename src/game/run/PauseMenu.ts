@@ -148,7 +148,7 @@ export class PauseMenu {
     this.body('.stats', [
       row('Armor', `${Math.ceil(i.armor)} / ${Math.round(s.maxArmor)}`),
       row('Speed', pct(s.speedMul)),
-      row(PRIMARY_NAMES[s.primary], `${s.gunDamage.toFixed(1)} dmg × ${s.gunRate.toFixed(1)}/s${shots > 1 ? ` × ${shots}` : ''}`),
+      row(PRIMARY_NAMES[s.primary], `${(s.gunDamage * (shots > 1 ? 0.6 : 1)).toFixed(1)} dmg × ${s.gunRate.toFixed(1)}/s${shots > 1 ? ` × ${shots}` : ''}`),
       row(SECONDARY_NAMES[s.secondary], `${s.missileMax} · ${s.missileRecharge.toFixed(1)}s reload · ${pct(s.missileDamageMul)} dmg`),
       row('Boost cooldown', `${s.boostCooldown.toFixed(2)}s`),
       row('Salvage bonus', pct(s.salvageMul)),
