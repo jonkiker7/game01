@@ -1031,7 +1031,7 @@ function sandWarn(): THREE.MeshBasicMaterial {
  *               then a long blast of sand fills it and sweeps slowly after you (phase 2:
  *               three thinner wedges spread evenly around it).
  *   Sinkhole    as it digs back down it leaves a swirling quicksand pit that drags you toward
- *               the middle, which hurts (phase 2: 4× the size, pulls harder, lasts longer).
+ *               the middle, which hurts (phase 2: pulls from twice as far and harder, a 4× hurting middle, lasts longer).
  */
 export class Sandworm extends Boss {
   readonly id = 'worm';
@@ -1066,6 +1066,8 @@ export class Sandworm extends Boss {
   private vortexTick = 0;
   /** The sinkhole's size (4× below half health). */
   private vortexScale = 1;
+  /** The sinkhole's hurting middle (4× below half health, while the pull area is only 2×). */
+  private vortexCore = 1;
   private readonly pit: THREE.Mesh;
   /** Where it stays: the middle circle of its arena (set when it spawns). */
   home: { x: number; z: number; r: number } | null = null;
@@ -1293,7 +1295,8 @@ export class Sandworm extends Boss {
           this.go('sink');
           // Sinkhole: the sand caves in where it's digging down.
           this.vortexAt.set(p.x, p.z);
-          this.vortexScale = this.phase2 ? 4 : 1; // 4× the size below half health
+          this.vortexScale = this.phase2 ? 2 : 1; // below half health: pulls from twice as far…
+          this.vortexCore = this.phase2 ? 4 : 1; // …and its hurting middle is 4× the size
           this.vortexT = 0;
           this.vortexTick = 0;
         }
@@ -1374,7 +1377,7 @@ export class Sandworm extends Boss {
     const R = VORTEX_RADIUS * k;
     this.vortex.visible = true;
     this.vortex.position.set(vx - p.x, this.flyY - 3 - p.y, vz - p.z); // at flying height, like the other warnings
-    this.pit.scale.setScalar(k);
+    this.pit.scale.setScalar(this.vortexCore);
     this.vortexRings.forEach((ring, i) => {
       // Rings shrink toward the middle and spin, over and over.
       const f = 1 - ((this.vortexT * 0.5 + i / this.vortexRings.length) % 1);
@@ -1392,7 +1395,7 @@ export class Sandworm extends Boss {
       s.z += (dz / d) * step;
     }
     this.vortexTick -= dt;
-    if (d < 4.5 * k && this.vortexTick <= 0 && ship.alive && ship.invulnerable <= 0 && grow > 0.5) {
+    if (d < 4.5 * this.vortexCore && this.vortexTick <= 0 && ship.alive && ship.invulnerable <= 0 && grow > 0.5) {
       ship.damage(6);
       this.vortexTick = 0.5;
     }
