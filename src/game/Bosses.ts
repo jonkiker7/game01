@@ -1414,7 +1414,7 @@ export class Sandworm extends Boss {
 // ---------------------------------------------------------------- Frost Wyrm (ice planet)
 
 /** Body segments behind the head, and the gap between them along its path. */
-const WYRM_SEGMENTS = 8;
+const WYRM_SEGMENTS = 5;
 const WYRM_SPACING = 5.6;
 /** How much of its health the body segments hold between them (the head holds the rest). */
 const WYRM_BODY_SHARE = 0.8;
@@ -1444,6 +1444,8 @@ interface WyrmChain {
   /** The second wyrm's head (the first's is the boss itself). */
   headPart: BossPart | null;
   headModel: THREE.Object3D;
+  /** Its wings (pivots at the shoulders), flapping as it flies. */
+  wings: THREE.Object3D[];
   state: 'roam' | 'aim' | 'breath';
   t: number;
   /** Seconds until its next attack. */
@@ -1547,7 +1549,49 @@ export class FrostWyrm extends Boss {
       m.userData.noOutline = true;
       this.root.add(m);
     }
-    return { x: 0, z: 0, yaw: 0, trail: [], segs: [], headPart, headModel, state: 'roam', t: 0, next: 2.5, orbit: Math.random() * Math.PI * 2, lane, mist, tick: 0, bite: 0 };
+    const wings = this.buildWings(headModel, headPart ? 0.8 : 1);
+    return { x: 0, z: 0, yaw: 0, trail: [], segs: [], headPart, headModel, wings, state: 'roam', t: 0, next: 2.5, orbit: Math.random() * Math.PI * 2, lane, mist, tick: 0, bite: 0 };
+  }
+
+  /**
+   * A pair of bat-like ice wings at the back of the head: a bony arm along the front edge and a
+   * see-through membrane. Returns the shoulder pivots (they flap by rolling around z).
+   */
+  private buildWings(onto: THREE.Object3D, size: number): THREE.Object3D[] {
+    const membrane = new THREE.MeshBasicMaterial({ color: '#2f86e0', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    const bone = new THREE.MeshBasicMaterial({ color: '#1c3466' });
+    const shape = new THREE.Shape();
+    // The wing's outline, from the shoulder (0, 0) out to the tip (x = span), scalloped at the back.
+    shape.moveTo(0, -1);
+    shape.lineTo(11, -2.5);
+    shape.lineTo(13, 1.5);
+    shape.lineTo(9.5, 1);
+    shape.lineTo(8, 3.5);
+    shape.lineTo(5, 2.2);
+    shape.lineTo(3, 4.5);
+    shape.lineTo(0, 2.5);
+    shape.closePath();
+    const geo = new THREE.ShapeGeometry(shape);
+    geo.rotateX(Math.PI / 2); // lie flat, the leading edge facing forward (-z)
+    const pivots: THREE.Object3D[] = [];
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 2.2 * size, 1.2 * size, 3 * size);
+      const wing = new THREE.Mesh(geo, membrane);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 12, 6), bone);
+      arm.rotation.z = Math.PI / 2;
+      arm.position.set(6, 0, -1.6);
+      arm.rotation.y = 0.12;
+      for (const m of [wing, arm]) m.userData.noOutline = true;
+      const holder = new THREE.Group();
+      holder.add(wing, arm);
+      holder.scale.set(side * size, size, size); // the left wing is the right one mirrored
+      pivot.add(holder);
+      pivot.userData.side = side;
+      onto.add(pivot);
+      pivots.push(pivot);
+    }
+    return pivots;
   }
 
   /** One body segment: an ice-plated ball with spikes on its back and a glowing core. */
@@ -1671,6 +1715,9 @@ export class FrostWyrm extends Boss {
       }
       c.segs = c.segs.filter((x) => x.alive);
       this.fly(c, n, ctx, fast);
+      // Flap: big slow beats while cruising, quicker while it breathes.
+      const beat = this.time * (c.state === 'roam' ? 5 : 8) + n;
+      for (const w of c.wings) w.rotation.z = (w.userData.side as number) * (0.15 + Math.sin(beat) * 0.55);
       if (n === 0) {
         // The first head is the boss itself.
         p.x = c.x;
