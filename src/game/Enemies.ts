@@ -356,12 +356,27 @@ export class EnemyManager {
   }
 
   /** Place `count` turret towers in a loose ring around (cx, cz). */
-  spawnTurrets(cx: number, cz: number, count: number, minR: number, maxR: number): void {
+  /**
+   * `count` towers between `minR` and `maxR` from (cx, cz). With `avoid`, each is kept at least
+   * `avoid.r` from that point (where you arrive), if there's room.
+   */
+  spawnTurrets(cx: number, cz: number, count: number, minR: number, maxR: number, avoid?: { x: number; z: number; r: number }): void {
     const start = this.rand() * Math.PI * 2;
     for (let i = 0; i < count; i++) {
-      const a = start + (i / count) * Math.PI * 2 + (this.rand() - 0.5) * 0.5;
-      const r = count === 1 ? 0 : minR + this.rand() * (maxR - minR);
-      this.register(new Turret(this.hpMul), cx + Math.cos(a) * r, cz + Math.sin(a) * r);
+      let x = cx;
+      let z = cz;
+      let bestD = -1;
+      for (let tries = 0; tries < (avoid ? 30 : 1); tries++) {
+        // Its own direction first; after a few tries, anywhere around.
+        const a = tries > 5 ? this.rand() * Math.PI * 2 : start + (i / count) * Math.PI * 2 + (this.rand() - 0.5) * (tries ? 2.4 : 0.5);
+        const r = count === 1 ? 0 : minR + this.rand() * (maxR - minR);
+        const px = cx + Math.cos(a) * r;
+        const pz = cz + Math.sin(a) * r;
+        const d = avoid ? Math.hypot(px - avoid.x, pz - avoid.z) : 0;
+        if (d > bestD) [x, z, bestD] = [px, pz, d];
+        if (!avoid || d >= avoid.r) break;
+      }
+      this.register(new Turret(this.hpMul), x, z);
     }
   }
 

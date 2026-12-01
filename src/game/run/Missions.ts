@@ -384,6 +384,7 @@ export abstract class Mission {
     this.cz = cz;
     this.R = R;
     this.hpMul = hpMul;
+    this.start = { x: this.d.ship.root.position.x, z: this.d.ship.root.position.z };
     this.setup();
   }
 
@@ -422,6 +423,33 @@ export abstract class Mission {
     return this.d.world.heightAt(x, z) + HOVER_HEIGHT;
   }
 
+  /**
+   * Where you arrived (the ship's position when the mission began): objectives are placed well
+   * away from it, so nothing's waiting right under you.
+   */
+  protected start = { x: 0, z: 0 };
+
+  /** Is (x, z) far enough from where you arrived for an objective? */
+  protected farFromStart(x: number, z: number): boolean {
+    return Math.hypot(x - this.start.x, z - this.start.z) >= OBJECTIVE_MIN_DIST;
+  }
+
+  /**
+   * An objective's spot: try `pick` (a random spot each call) until one is far enough from where
+   * you arrived; if none is, the farthest one tried.
+   */
+  protected farSpot(pick: (anywhere: boolean) => { x: number; z: number }): { x: number; z: number } {
+    let best = pick(false);
+    let bestD = Math.hypot(best.x - this.start.x, best.z - this.start.z);
+    for (let i = 0; i < 40 && bestD < OBJECTIVE_MIN_DIST; i++) {
+      // After a few tries, it may go anywhere around the arena (not just its own direction).
+      const p = pick(i >= 6);
+      const d = Math.hypot(p.x - this.start.x, p.z - this.start.z);
+      if (d > bestD) [best, bestD] = [p, d];
+    }
+    return best;
+  }
+
   /** A random point in the arena, at least `min` from the centre. */
   protected spot(min: number, max: number): [number, number] {
     const a = Math.random() * Math.PI * 2;
@@ -434,6 +462,9 @@ export abstract class Mission {
     return s.alive && Math.hypot(s.root.position.x - x, s.root.position.z - z) < r;
   }
 }
+
+/** Objectives (crew, cargo, crystals, zones, pylons) start at least this far from where you arrive: about 3/4 of the screen. */
+const OBJECTIVE_MIN_DIST = 75;
 
 // ---- Rescue
 
@@ -456,9 +487,11 @@ class Rescue extends Mission {
     this.beacon = new Beacon(this.group, this.lz.x, this.lz.y, this.lz.z, 7, 9);
     // Stranded crew: escape pods with a flare, spread around the arena.
     for (let i = 0; i < this.total; i++) {
-      const a = (i / this.total) * Math.PI * 2 + Math.random() * 0.8 - Math.PI / 2;
-      const r = this.R * (this.spread[0] + Math.random() * (this.spread[1] - this.spread[0]));
-      const { x, z } = this.d.world.nearestRock(this.cx + Math.cos(a) * r, this.cz + Math.sin(a) * r, 3);
+      const { x, z } = this.farSpot((anywhere) => {
+        const a = anywhere ? Math.random() * Math.PI * 2 : (i / this.total) * Math.PI * 2 + Math.random() * 0.8 - Math.PI / 2 + (Math.random() - 0.5) * 1.2;
+        const r = this.R * (this.spread[0] + Math.random() * (this.spread[1] - this.spread[0]));
+        return this.d.world.nearestRock(this.cx + Math.cos(a) * r, this.cz + Math.sin(a) * r, 3);
+      });
       const ground = this.d.world.heightAt(x, z);
       const obj = new THREE.Group();
       const pod = new THREE.Mesh(new THREE.CapsuleGeometry(1.3, 2, 6, 12), toon('#e8dfcc'));
@@ -624,7 +657,8 @@ class Hive extends Mission {
   private spawnTimer = 1.5;
 
   protected setup(): void {
-    this.hive = this.d.enemies.add(new Fortress(this.hpMul), this.cx, this.cz) as Fortress;
+    // Twice the fortress's armor (it went down too quickly).
+    this.hive = this.d.enemies.add(new Fortress(this.hpMul * 2), this.cx, this.cz) as Fortress;
     this.hive.shielded = false;
     this.hive.volleyEvery = 5.5; // fewer bombs than the real fortress
     this.hive.bombDamage = 8; // and weaker ones (14 there)
@@ -670,10 +704,11 @@ class Sweep extends Mission {
   protected setup(): void {
     const mat = glow(GOLD, {}, 1.4);
     for (let i = 0; i < this.total; i++) {
-      const a = (i / this.total) * Math.PI * 2 + Math.random() * 0.7;
-      const r = this.R * (0.3 + Math.random() * 0.45);
-      const x = this.cx + Math.cos(a) * r;
-      const z = this.cz + Math.sin(a) * r;
+      const { x, z } = this.farSpot((anywhere) => {
+        const a = anywhere ? Math.random() * Math.PI * 2 : (i / this.total) * Math.PI * 2 + Math.random() * 0.7 + (Math.random() - 0.5) * 1.2;
+        const r = this.R * (0.3 + Math.random() * 0.62);
+        return { x: this.cx + Math.cos(a) * r, z: this.cz + Math.sin(a) * r };
+      });
       const obj = new THREE.Group();
       const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), mat);
       crystal.scale.set(1, 1.5, 1);
@@ -1015,10 +1050,11 @@ class Sabotage extends Mission {
   protected setup(): void {
     this.fortress = this.d.enemies.add(new Fortress(this.hpMul), this.cx, this.cz) as Fortress;
     for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2 + Math.random() * 0.6;
-      const r = this.R * (0.45 + Math.random() * 0.3);
-      const x = this.cx + Math.cos(a) * r;
-      const z = this.cz + Math.sin(a) * r;
+      const { x, z } = this.farSpot((anywhere) => {
+        const a = anywhere ? Math.random() * Math.PI * 2 : (i / 3) * Math.PI * 2 + Math.random() * 0.6 + (Math.random() - 0.5) * 1.2;
+        const r = this.R * (0.45 + Math.random() * 0.35);
+        return { x: this.cx + Math.cos(a) * r, z: this.cz + Math.sin(a) * r };
+      });
       this.pylons.push(this.d.enemies.add(new Pylon(this.hpMul), x, z) as Pylon);
       // Power link from the pylon to the fortress (a unit-length beam, stretched every frame).
       const link = new THREE.Mesh(
@@ -1091,9 +1127,11 @@ class Hold extends Mission {
 
   protected setup(): void {
     for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2 + Math.random() * 0.7;
-      const r = this.R * (0.4 + Math.random() * 0.3);
-      const { x, z } = this.d.world.nearestRock(this.cx + Math.cos(a) * r, this.cz + Math.sin(a) * r, 4);
+      const { x, z } = this.farSpot((anywhere) => {
+        const a = anywhere ? Math.random() * Math.PI * 2 : (i / 3) * Math.PI * 2 + Math.random() * 0.7 + (Math.random() - 0.5) * 1.2;
+        const r = this.R * (0.4 + Math.random() * 0.4);
+        return this.d.world.nearestRock(this.cx + Math.cos(a) * r, this.cz + Math.sin(a) * r, 4);
+      });
       const y = this.flyY(x, z) - 1;
       const edge = ring(GOLD, ZONE_R, 0.7, 0.8);
       edge.position.set(x, y, z);
@@ -1177,9 +1215,13 @@ class Cargo extends Mission {
     const zs = this.d.world.nearestRock(end.x, end.z, 10);
     this.zone.set(zs.x, this.d.world.heightAt(zs.x, zs.z), zs.z);
     this.beacon = new Beacon(this.group, this.zone.x, this.zone.y, this.zone.z, 9, 12);
-    // Crates spread along the way, off to either side of the route.
+    // Crates spread along the way, off to either side of the route, starting well past where
+    // you come in.
+    let from = len * 0.12;
+    while (from < len * 0.6 && !this.farFromStart(at(from).x, at(from).z)) from += 2;
+    const span = len * 0.82 - from;
     for (let i = 0; i < this.total; i++) {
-      const p = at(len * (0.12 + (0.7 * (i + Math.random() * 0.6)) / this.total));
+      const p = at(from + (span * (i + Math.random() * 0.6)) / this.total);
       const side = (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 22);
       const { x, z } = this.d.world.nearestRock(p.x + p.nx * side, p.z + p.nz * side, 3);
       const ground = this.d.world.heightAt(x, z);
