@@ -42,7 +42,7 @@ interface PlanetSpec {
 }
 /** The planets of a sortie, in order: each ends with its own boss and a bonus round. */
 export const PLANETS: PlanetSpec[] = [
-  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 2, spawn: 1, palette: 'orange', boss: 'titan' },
+  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 2, spawn: 1.5, palette: 'orange', boss: 'titan' },
   { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm' },
   { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 4, spawn: 2, palette: 'crimson', boss: 'wyrm' },
 ];
@@ -134,6 +134,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 
 /** How long the mission title stays up at the start of a round (enemies arrive 1 s before it goes). */
 const INTRO_TIME = 4.1;
+/** How long a boss's name stays up (frozen) after the BOSS title, before the fight starts. */
+const BOSS_NAME_TIME = 2.4;
 
 const TITLES: Record<EncounterKind, string> = {
   outpost: 'DESTROY THE OUTPOST',
@@ -436,7 +438,9 @@ export class Run {
     // loading hitch is hidden), and the game stays frozen until the title goes away.
     this.beginFight();
     this.phase = 'intro';
-    this.introTimer = INTRO_TIME;
+    // A boss also gets its name shown before the fight starts (the game holds still for it).
+    this.introTimer = INTRO_TIME + (boss ? BOSS_NAME_TIME : 0);
+    this.bossNameShown = !boss;
     audio.song(boss ? 'boss' : 'sortie');
     audio.play(boss ? 'bossAppear' : 'sectorStart');
     // Just the mission (which sector doesn't matter); arriving on a new planet, its name too.
@@ -450,6 +454,7 @@ export class Run {
   }
 
   private introTimer = 0;
+  private bossNameShown = true;
   /** Points this sortie, and seconds spent on the current mission. */
   score = 0;
   private elapsed = 0;
@@ -496,6 +501,8 @@ export class Run {
     setEnemyPalette(this.planet.palette);
     this.d.ship.incomingMul = warmup ? this.hard : power;
     const types = (this.pair = this.kind === 'boss' || warmup ? [] : this.pickPair(this.planet.types));
+    // Objective towers are kept well away from where you arrive (about 3/4 of the screen).
+    const away = { x: this.d.ship.root.position.x, z: this.d.ship.root.position.z, r: 75 };
     // This planet's waves: `spawn` × as many at once, arriving `spawn` × as often.
     const more = this.planet.spawn;
     const waves = (max: number, interval: number) => ({ types, max: Math.round(max * more), interval: interval / more });
@@ -503,7 +510,7 @@ export class Run {
     if (this.kind === 'relays') {
       // Warm-up: a few towers, nothing else.
       enemies.configure(bounds, hpMul, null);
-      enemies.spawnTurrets(cx, cz, 3, 22, 45);
+      enemies.spawnTurrets(cx, cz, 3, 22, 62, away);
     } else if (this.kind === 'bonus') {
       // Drones and swarmers, fast and plenty, for as long as the clock runs.
       enemies.configure(bounds, power, { types: ['drone', 'swarmer'], max: 8, interval: 0.8 });
@@ -525,7 +532,7 @@ export class Run {
     } else if (this.kind === 'outpost') {
       enemies.configure(bounds, hpMul, waves(2 + Math.floor(level / 2), Math.max(3.5, 7 - level * 0.4)));
       // Spread across the big arena: you have to hunt them down (the radar points the way).
-      enemies.spawnTurrets(cx, cz, Math.min(4 + level, 9), 30, R - 25);
+      enemies.spawnTurrets(cx, cz, Math.min(4 + level, 9), 30, R - 25, away);
     } else if (this.kind === 'survive') {
       enemies.configure(bounds, hpMul, waves(3 + Math.floor(level / 2), 2.4));
       enemies.spawnTurrets(cx, cz, 3, 14, 36);
@@ -664,10 +671,12 @@ export class Run {
     switch (this.phase) {
       case 'intro':
         this.introTimer -= dt;
-        if (this.introTimer <= 0) {
-          this.phase = 'fight';
-          if (this.boss) this.d.hud.show(this.boss.name, 2.2, true);
+        // The mission title's done: now the boss's name, still frozen.
+        if (!this.bossNameShown && this.introTimer <= BOSS_NAME_TIME) {
+          this.bossNameShown = true;
+          if (this.boss) this.d.hud.show(this.boss.name, BOSS_NAME_TIME - 0.6, true); // gone (faded out) just before the fight starts
         }
+        if (this.introTimer <= 0) this.phase = 'fight';
         break;
       case 'victory':
         this.overTimer -= dt;
