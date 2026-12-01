@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PLANET_LOOKS } from './PlanetLook';
 import { Nav } from './Nav';
+import { buildCity, buildRooftops, type CityHost, cityHeight, cityStreet, CityTraffic } from './City';
 import { castShadows } from './Shadows';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blobArena, type ArenaShape } from './ArenaShape';
@@ -72,7 +73,28 @@ export const ICE: Palette = {
   relicDark: '#5b5226',
 };
 
-export type Biome = 'jungle' | 'desert' | 'ice';
+/** The cyberpunk city planet (a prototype): dark rooftops, neon and flying cars. */
+export const CITY: Palette = {
+  sky: '#120a24',
+  hemiSky: '#6a5aa8',
+  hemiGround: '#120a1e',
+  groundLow: '#22263a',
+  groundHigh: '#2e3450',
+  groundPink: '#352f4c',
+  path: '#2a3346',
+  rock: ['#3a3f52', '#4a5068'],
+  trunk: ['#4a5068', '#3d4258'],
+  leaves: ['#2a2e42', '#33384f'],
+  pinkLeaf: ['#ff3fd8', '#2fe6ff'],
+  stalk: '#4a5068',
+  bulb: '#ff3fd8',
+  fern: ['#2a2e42', '#33384f'],
+  spore: '#2fe6ff',
+  relic: ['#c9b04a', '#b39a3c', '#d6c063'],
+  relicDark: '#5b5226',
+};
+
+export type Biome = 'jungle' | 'desert' | 'ice' | 'city';
 
 type Placer = (rand: () => number) => { x: number; z: number };
 
@@ -111,7 +133,17 @@ const ICE_CANYON: CanyonColors = {
   fog: '#8fdcff',
   redGlow: '#7fe8ff',
 };
+/** City streets: dark building sides falling away into a violet murk. */
+const CITY_CANYON: CanyonColors = {
+  sandstone: '#22263a',
+  sandstoneDark: '#14162a',
+  deep: '#05030c',
+  floor: '#0a0716',
+  fog: '#2b0b4f',
+  redGlow: '#ff3fd8',
+};
 const BIOMES: Record<Biome, { palette: Palette; canyon: CanyonColors }> = {
+  city: { palette: CITY, canyon: CITY_CANYON },
   jungle: { palette: JUNGLE, canyon: CANYON },
   desert: { palette: DESERT, canyon: DESERT_CANYON },
   ice: { palette: ICE, canyon: ICE_CANYON },
@@ -215,6 +247,10 @@ export class World {
       this.buildRocks(this.placer(0.3), per(600));
       this.buildRelics(this.placer(0), Math.max(2, per(45)));
       this.buildEdgeMesas();
+    } else if (this.biome === 'city') {
+      const host = this as unknown as CityHost;
+      const self = this as unknown as { instanced: Parameters<typeof buildRooftops>[4]; matrix: Parameters<typeof buildRooftops>[5] };
+      buildRooftops(host, this.placer(0), per, (x, z) => cityHeight(host, x, z), self.instanced.bind(this), self.matrix.bind(this));
     } else if (this.biome === 'ice') {
       this.buildPines(this.placer(1.6), per(1100));
       this.buildIceCrystals(this.placer(0.7), per(500));
@@ -281,6 +317,7 @@ export class World {
     });
     this.group.clear();
     this.fogLayers.length = 0;
+    this.traffic = null;
   }
 
   /** Rough area of the arena (for scaling prop counts). */
@@ -310,6 +347,12 @@ export class World {
    * ground (down in a canyon) and `isRock` to check there's solid ground.
    */
   heightAt(x: number, z: number): number {
+    if (this.biome === 'city') return cityHeight(this as unknown as CityHost, x, z); // the rooftops
+    return this.baseHeight(x, z);
+  }
+
+  /** The rolling ground height (hills), before anything planet-specific. */
+  baseHeight(x: number, z: number): number {
     return (fbm((x + this.ox) * 0.016, (z + this.oz) * 0.016, 3) - 0.5) * 6;
   }
 
@@ -405,6 +448,7 @@ export class World {
     const nx = x + this.ox;
     const nz = z + this.oz;
     if (this.ringCanyon) return this.ringT(x, z, nx, nz, this.ringCanyon);
+    if (this.biome === 'city') return cityStreet(this as unknown as CityHost, x, z) ? 1 : -1; // streets
     const ridgeA = 1 - Math.abs(fbm(nx * 0.0072 + 31, nz * 0.0072 - 17, 3) - 0.5) * 2;
     const ridgeB = 1 - Math.abs(fbm(nx * 0.0115 - 60, nz * 0.0115 + 44, 2) - 0.5) * 2;
     const r = Math.max(ridgeA, ridgeB * 0.985);
@@ -421,8 +465,12 @@ export class World {
     return t;
   }
 
+  /** The city's flying cars (only on the city planet). */
+  private traffic: CityTraffic | null = null;
+
   update(dt: number): void {
     this.time += dt;
+    this.traffic?.update(dt);
     const pulse = 0.8 + Math.sin(this.time * 2.2) * 0.2;
     this.bulbMat.color.set(this.palette.bulb).multiplyScalar(GLOW * pulse);
   }
@@ -437,6 +485,14 @@ export class World {
   }
 
   private buildGround(): void {
+    if (this.biome === 'city') {
+      // Skyscrapers instead of rock: building walls down to the streets, rooftops on top.
+      const host = this as unknown as CityHost;
+      buildCity(host, (x, z) => cityStreet(host, x, z), (x, z) => cityHeight(host, x, z));
+      this.buildCanyonDecor(); // (just the fog layers, for the city)
+      this.traffic = new CityTraffic(host);
+      return;
+    }
     const r = this.region();
     const cell = 2.4; // canyon walls drop across one cell, so they read as cliffs
     const segX = Math.ceil((r.x1 - r.x0) / cell);
@@ -526,6 +582,7 @@ export class World {
       this.group.add(haze);
     }
     this.setCanyonFog(this.fog.color, this.fog.density, this.fog.height);
+    if (this.biome === 'city') return; // no rocks or rubble in the city
 
     const rand = mulberry32(this.seed * 17 + 77);
     const b = this.shape.bounds;

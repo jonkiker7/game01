@@ -60,6 +60,9 @@ export const PLANET_LOOK_DEFAULTS: Record<Biome, PlanetLook> = {
   desert: { ...BASE, sunIntensity: 2.5, rimColor: '#be74ff', fogColor: '#e89bff', fogDensity: 0.28 },
   // The sunlit snow is so bright it would glow at 1.2 and wash the screen out.
   ice: { ...BASE, fogColor: '#8fdcff', glowThreshold: 2 },
+  // Night: a dim blue moon, a magenta rim light, deep violet murk in the streets, and lower glow
+  // threshold so the neon blooms.
+  city: { ...BASE, sunIntensity: 1.3, sunColor: '#8fa0ff', rimLight: 2.6, rimColor: '#ff3fd8', shadowDarkness: 0.5, glowStrength: 0.6, glowThreshold: 1, fogColor: '#2b0b4f', fogDensity: 0.2, fogHeight: 0.75, vignette: 0.95 },
 };
 
 /** The looks in use (the dev panel changes these). */
@@ -67,4 +70,5 @@ export const PLANET_LOOKS: Record<Biome, PlanetLook> = {
   jungle: { ...PLANET_LOOK_DEFAULTS.jungle },
   desert: { ...PLANET_LOOK_DEFAULTS.desert },
   ice: { ...PLANET_LOOK_DEFAULTS.ice },
+  city: { ...PLANET_LOOK_DEFAULTS.city },
 };

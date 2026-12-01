@@ -378,7 +378,8 @@ export class Run {
 
   /** Generate this round's level: an organic arena shaped for the mission, fresh terrain. */
   private buildArena(): void {
-    this.d.world.setBiome(this.planet.id);
+    // `?city` (testing): the cyberpunk city prototype in place of every planet.
+    this.d.world.setBiome(new URLSearchParams(location.search).has('city') ? 'city' : this.planet.id);
     // The Sandworm's arena is always the same: a round middle of solid ground for it to tunnel
     // in (a bit narrower than the screen), a ring canyon around that, then a band of ground
     // before the mountains.
