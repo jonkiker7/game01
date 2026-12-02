@@ -28,6 +28,8 @@ interface Missile {
   arc: number;
   puffTimer: number;
   target: Hittable | null;
+  /** A lobbed Siege Bomb (lands, no proximity fuse). */
+  lob: boolean;
 }
 
 const MISSILE_POOL = 12;
@@ -80,6 +82,7 @@ export class MissileSystem {
         arc: 0,
         puffTimer: 0,
         target: null,
+        lob: false,
       });
     }
   }
@@ -99,7 +102,11 @@ export class MissileSystem {
   /** Upgrade multiplier on blast size (affects the explosion effect too). */
   radiusMul = 1;
 
-  fire(origin: THREE.Vector3, heading: number, charge: number, target: Hittable | null = null): void {
+  /**
+   * `lob`: a Siege Bomb, lobbed high to land on the ground where you aimed (or where the
+   * locked enemy is now; it doesn't home). Bigger, slower, and only explodes when it lands.
+   */
+  fire(origin: THREE.Vector3, heading: number, charge: number, target: Hittable | null = null, lob = false): void {
     const m = this.missiles.find((x) => !x.active);
     if (!m) return;
     let range = missileRange(charge);
@@ -123,6 +130,15 @@ export class MissileSystem {
     const dist3 = Math.hypot(range, m.start.y - m.end.y);
     m.duration = Math.max(0.2, dist3 / (90 + 50 * charge)); // faster than the ship at full speed
     m.arc = 0.3 + range * 0.03;
+    m.lob = lob;
+    m.obj.scale.setScalar(lob ? 1.7 : 1);
+    if (lob) {
+      // Up in a high arc and down onto the ground.
+      m.target = null;
+      m.end.set(ex, this.world.heightAt(ex, ez) + 0.5, ez);
+      m.duration = 0.55 + range / 70;
+      m.arc = 10 + range * 0.3;
+    }
     m.power = charge;
     m.t = 0;
     m.puffTimer = 0;
@@ -157,7 +173,7 @@ export class MissileSystem {
       }
 
       // Explode on the first enemy the missile flies into (or over, on screen), not just at the end.
-      const hit = u > 0.03 ? this.findHit(this.prev, m.obj.position, enemies, camera) : null;
+      const hit = u > 0.03 && !m.lob ? this.findHit(this.prev, m.obj.position, enemies, camera) : null;
       if (hit) {
         this.detonate(m, this.hitPoint);
       } else if (u >= 1) {

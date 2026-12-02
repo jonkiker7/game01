@@ -1,9 +1,11 @@
+import type { ShipDesignId } from '../ShipDesigns';
+
 /**
  * Everything an upgrade can change during a run. Values start at the ship's defaults and
  * upgrades modify them; the game reads them every frame.
  */
 export type PrimaryWeapon = 'machinegun' | 'scatter' | 'rail';
-export type SecondaryWeapon = 'missile' | 'cluster' | 'swarm';
+export type SecondaryWeapon = 'missile' | 'cluster' | 'swarm' | 'bomb';
 /** What every boost and barrel roll sends out (Armory). */
 export type BoostCharge = 'none' | 'frost' | 'flame' | 'arc';
 
@@ -90,6 +92,43 @@ export function defaultStats(): Stats {
     thermalShock: 0,
   };
 }
+
+/**
+ * Each ship flies its own way. Applied on top of the defaults before Rook's permanent upgrades.
+ *   Manta     the all-rounder: machine gun and lock-on missiles (the defaults)
+ *   Atlas     heavy hitter: Scatter Cannon, lobbed Siege Bombs with a huge blast, lots of armor,
+ *             but slower, with a slower boost
+ *   Valkyrie  speed: fast, quick boost, every boost and roll throws Arc Burst lightning and
+ *             rams through enemies; less armor and a lighter gun
+ *   Kestrel   (for now the same as the Manta)
+ */
+export function applyShipLoadout(s: Stats, ship: ShipDesignId): void {
+  if (ship === 'd') {
+    s.primary = 'scatter';
+    s.secondary = 'bomb';
+    s.maxArmor = 160;
+    s.speedMul *= 0.82;
+    s.boostCooldown *= 1.3;
+    s.missileMax = 2;
+    s.missileRecharge = 6;
+  } else if (ship === 'a') {
+    s.speedMul *= 1.15;
+    s.boostCooldown *= 0.6;
+    s.boostCharge = 'arc';
+    s.boostChargeLevel = 1;
+    s.ramDamage += 30;
+    s.maxArmor = 80;
+    s.gunDamage *= 0.85;
+  }
+}
+
+/** One line per ship for the hangar (what flying it is like). */
+export const SHIP_STYLES: Record<ShipDesignId, string> = {
+  b: 'All-rounder: machine gun and lock-on missiles.',
+  d: 'Heavy hitter: Scatter Cannon and lobbed Siege Bombs, 160 armor, but slower.',
+  a: 'Speed: faster, quick boost, every boost and roll throws lightning and rams; 80 armor.',
+  c: 'All-rounder (its own style is coming).',
+};
 
 export type UpgradeCategory = 'gun' | 'missile' | 'boost' | 'hull' | 'special' | 'arc' | 'cryo' | 'plasma' | 'duo' | 'weapon';
 
@@ -194,7 +233,7 @@ UPGRADES.push(
 // rest of the sortie: no going back). Once a special weapon is fitted, the Armory offers
 // enhancements for it instead, so the ship keeps getting stronger.
 export const PRIMARY_NAMES: Record<PrimaryWeapon, string> = { machinegun: 'Machine Gun', scatter: 'Scatter Cannon', rail: 'Rail Lance' };
-export const SECONDARY_NAMES: Record<SecondaryWeapon, string> = { missile: 'Missiles', cluster: 'Cluster Bomb', swarm: 'Swarm Rockets' };
+export const SECONDARY_NAMES: Record<SecondaryWeapon, string> = { missile: 'Missiles', cluster: 'Cluster Bomb', swarm: 'Swarm Rockets', bomb: 'Siege Bomb' };
 
 const WEAPONS: Upgrade[] = [
   // New weapons: only while the slot still has its default.

@@ -33,7 +33,7 @@ import { Mortars } from './game/Mortars';
 import { ArenaVisual } from './game/run/Arena';
 import { ContractTracker } from './game/run/Contracts';
 import { HARD_MODE, Run } from './game/run/Run';
-import { defaultStats } from './game/run/Upgrades';
+import { applyShipLoadout, defaultStats } from './game/run/Upgrades';
 import { RunUI } from './game/run/RunUI';
 import { Ship } from './game/Ship';
 import { TUNING } from './game/Tuning';
@@ -232,6 +232,7 @@ const contracts = new ContractTracker(scene, world, enemies, hud);
 /** Your ship's stats before a sortie: the defaults plus Rook's permanent upgrades. */
 function stationStats() {
   const st = defaultStats();
+  applyShipLoadout(st, save.ship); // each ship flies its own way (weapons, armor, speed)
   applyPerks(st, save); // permanent upgrades bought from the Quartermaster
   return st;
 }
@@ -646,6 +647,9 @@ ship.onMissile = (charge, heading) => {
       const spread = heading + (i - (count - 1) / 2) * 0.22;
       missiles.fire(p, spread, 0.12 + charge * 0.2, t);
     }
+  } else if (ship.stats.secondary === 'bomb') {
+    // Siege Bomb (Atlas): lobbed high onto the ground where you aim (or where the locked enemy is).
+    missiles.fire(p, heading, charge, missileLock(charge, heading), true);
   } else {
     missiles.fire(p, heading, charge, missileLock(charge, heading));
   }
@@ -677,12 +681,19 @@ pickups.onCollect = (heal) => {
   audio.play('heal');
 };
 
+/** Siege Bomb blast: this much wider and stronger than a missile's. */
+const SIEGE_BOMB_RADIUS = 1.7;
+const SIEGE_BOMB_DAMAGE = 1.5;
 missiles.onExplode = (pos, power) => {
   freeze(0.03 + power * 0.04);
   const st = ship.stats;
   const swarm = st.secondary === 'swarm';
-  const dmg = missileDamage(power) * st.missileDamageMul * (swarm ? 0.6 : 1);
-  enemies.damageAt(pos, missileBlastRadius(power) * st.missileRadiusMul, dmg, (t, amt) => combat.hit(t, amt, 'missile'));
+  const bomb = st.secondary === 'bomb';
+  // Siege Bombs (Atlas): a much bigger, harder blast.
+  const dmg = missileDamage(power) * st.missileDamageMul * (swarm ? 0.6 : bomb ? SIEGE_BOMB_DAMAGE : 1);
+  const radius = missileBlastRadius(power) * st.missileRadiusMul * (bomb ? SIEGE_BOMB_RADIUS : 1);
+  enemies.damageAt(pos, radius, dmg, (t, amt) => combat.hit(t, amt, 'missile'));
+  if (bomb) effects.burst(pos, radius, '#ffb648');
   // Cluster Bomb: the blast throws out 5 bomblets that go off a moment later.
   if (st.secondary === 'cluster') {
     const spreadR = missileBlastRadius(power) * st.missileRadiusMul * 1.7;
@@ -944,7 +955,7 @@ function simulate(dt: number): void {
       effects.spark(e.root.position, '#6ff7ff', 2);
     });
   }
-  missiles.radiusMul = ship.stats.missileRadiusMul;
+  missiles.radiusMul = ship.stats.missileRadiusMul * (ship.stats.secondary === 'bomb' ? SIEGE_BOMB_RADIUS : 1);
   combat.update(dt, ship.root.position);
   // Nova button.
   if (input.consumePress('special') && ship.alive && !paused && !menuPaused) {
