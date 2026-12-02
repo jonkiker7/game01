@@ -1,0 +1,520 @@
+# Star Rotor: Design Document
+
+The living record of what Star Rotor is, what it is trying to be, and **why** it is the way it
+is. The code says *what* the game does; this file says *why*, so the game keeps one consistent
+vision as it grows.
+
+**How to use this file**
+
+- **Before proposing new ideas, features or balance changes, read this file first.** Ideas should
+  fit the pillars and rules below. If an idea breaks one, say so plainly and explain the trade-off,
+  rather than quietly drifting from the vision.
+- **Update it in the same pull request as any change to design or balance,** with a dated line in the
+  Decision log saying what changed and why. Keep the sections describing the *current* game
+  accurate (replace outdated text, don't pile on).
+- The owner's own words are quoted where they set direction. Quotes are the strongest evidence of
+  intent; follow them over guesses.
+- Numbers here are the current tuning. Exact values live in the code (`src/game/Tuning.ts`,
+  `src/game/run/Run.ts`, `src/base/Save.ts` and the enemy files); if they disagree, the code
+  wins and this file should be corrected.
+- The progress tracker (a claude.ai artifact) holds the Codex (every enemy, mission, power-up and
+  upgrade with stats and pictures) plus test items. This file holds the reasons and the vision.
+
+---
+
+## 1. The vision
+
+> "A top-down helicopter game like Desert Strike or Jungle Strike for the Sega Genesis. Instead of a
+> military helicopter the ship would be more of a 'space' helicopter and the environment would be
+> alien planets. You should be able to boost, shoot machine guns, and shoot missiles. The graphics
+> and style should look similar to the game Hades." (the first design brief)
+
+> "I want this to be more like an arcade style shooter, where the fun part is unlocking new weapon
+> types, fighting different enemies, and getting more powerful … like a roguelike game similar to
+> Hades."
+
+**Star Rotor is a phone-first, arcade roguelite twin-stick shooter.** You fly a twin-rotor
+"space helicopter" over alien planets from a top-down camera, clear a run of short missions, fight
+each planet's boss, and come back to a retro-futuristic space station to spend salvage, talk to the
+crew and launch again.
+
+### Pillars (in priority order)
+
+1. **Feels great on a phone.** The left thumb moves the ship; the right thumb is free for the gun, missile,
+   boost, rolls and Nova. Sessions are short, it runs at 60 fps on a phone, it's readable on a small
+   screen and it plays in landscape. Every feature must work on a touch screen first.
+2. **Flying is the fun.** Movement, boosting, barrel rolls and weaving through attacks are the core skill.
+   Enemies and planets are designed to make you *fly well*, not to make you stand and trade hits.
+3. **Arcade clarity and fairness.** Every attack is telegraphed (red lanes, landing rings, glowing
+   tells). Enemies only shoot while on screen. Hits are judged by what the screen shows. Deaths should
+   feel like your mistake, not the game's.
+4. **Roguelite growth.** Each sortie you get stronger (power-ups, Armory weapons); between sorties
+   you get permanently stronger (Rook's upgrades, ships). "It feels like I'm building a more powerful
+   ship each time, instead of just changing what I have."
+5. **Every planet plays differently.** "I want them to each feel different. Not just the enemies
+   looking different, but also the way you play it based on their attacks and behavior."
+6. **Hades-inspired presentation.** A painted, high-contrast look with ink outlines, a hub full of
+   characters you talk to, and portraits with expressions.
+
+### Influences
+
+- **Desert Strike / Jungle Strike:** the top-down helicopter, mission objectives across a map, rescue and
+  escort jobs.
+- **Hades:** the run structure, home-base hub, NPC conversations, power-up choices, boons that
+  build on each other, Mirror of Night style permanent upgrades, and the dash as a dodge with
+  invulnerability, plus the art direction.
+- **Control (Remedy):** the huge on-screen title cards at the start of each mission.
+- **Diablo / Fallout 1–2:** the station's rectangular rooms seen from an isometric camera.
+- **Mass Effect + classic astronaut:** the pilot's look, "tactical but not too serious".
+- **Blade Runner:** the (prototype) cyberpunk planet's endless towers and flying cars.
+
+---
+
+## 2. Terminology (agreed 2026-11-25)
+
+Use these words on screen and when we discuss the game. In conversation the owner may use the casual
+alternatives; they mean the same thing.
+
+| Term | Meaning | Casual alternatives |
+|---|---|---|
+| **Sortie** | One whole run, from launch to death, return or victory | run |
+| **Mission** | Each stage of a sortie (including the boss and the bonus round) | round, encounter |
+| **Sector** | The player-facing name for the place a mission happens | arena, mini-level |
+| **Contract** | A job taken from BOLT's board at the station, done during a sortie | NPC mission, base mission |
+| **Upgrades** | Permanent improvements bought from Rook at the station | perks (old name) |
+| **Power-ups** | Picks offered during a sortie (from power orbs) | in-run upgrades |
+| **Power orb** | The reward that floats in after a cleared mission | reward orb (old name) |
+| **Gates** | The doors out of a sector that let you choose the next reward | |
+| **Salvage** | The currency (⬢), earned in sorties | scrap |
+| **Station** | The home base | base |
+| **Planet** | A biome with its own look, enemies and boss | level, biome |
+
+---
+
+## 3. Core loop
+
+1. **Station.** Walk the pilot around the station, talk to the crew, buy upgrades (Rook), ships (Pip),
+   suits and helmets (Juno), take a contract (BOLT), check the leaderboard, then launch from the hangar.
+2. **Sortie.** Fly through the three planets in order: Jungle, Desert, Ice. Each planet has
+   - (jungle only) 3 easy **warm-up** missions,
+   - 4–5 regular **missions** of different types, no type repeating within a sortie,
+   - its **boss**, then
+   - a **bonus round** (45 s: kill drones and swarmers for extra salvage).
+   After each cleared mission a **power orb** offers a power-up, repair, salvage or Armory weapon, and
+   **gates** let you pick what the next reward will be.
+3. **End.** Shot down, a failed mission, returning to base from the pause menu, or beating the Frost
+   Wyrm. Salvage earned is banked, the score goes on the leaderboard, and you go back to step 1 a
+   bit stronger.
+
+Failing a mission ends the sortie just like being shot down ("When you fail a mission it should be
+like dying"). The exception is the bonus round: dying there only costs its bonus, and you start
+the next planet with at least 75% armor.
+
+---
+
+## 4. Controls and feel
+
+- **Left stick:** move (on-screen joystick, left thumb).
+- **GUN:** hold to fire; drag the thumb off the button to aim (twin-stick). "I really like the feel of
+  the twin stick."
+- **MSL (missile):** hold to charge, drag to aim; an aim line grows with the charge (inspired by Hades'
+  bow). Short charge = close range, almost in front of the ship. 3 missiles carried, each
+  recharging in 5 s one after another, shown as pips around the button.
+- **BOOST:** a fast dash toward the stick with brief invulnerability. **Barrel rolls:** two crescent
+  buttons either side of BOOST, rolling *screen* left or right (not ship-relative), also briefly invulnerable.
+- **NOVA:** a big blast around the ship. 10 s cooldown after firing, shortened by dealing damage.
+- **Camera:** top-down at a fixed angle with the ship flying high (5× its original height). The default
+  camera distance is 1.25×.
+- The control layout was tuned by the owner in the dev panel's layout editor (buttons tilted along the
+  thumb's arc). The UI scales with the screen, and a UI SIZE slider is in the pause menu.
+- **Landscape only, by convention:** the browser can't force it, and the owner chose to keep it that
+  way (2026-11-30).
+
+**Rules that came from playtesting:**
+- **Hits are judged on screen.** Guns fire level at flying height; a bullet hits a ground enemy if it
+  crosses where that enemy *looks* on screen. Missiles hit anything in their on-screen path, and
+  enemy shots hit you when they cross the ship on screen. This lets the ship fly high while combat
+  still feels exact.
+- **Enemies only attack while on screen.** No off-screen damage. Rooted plants only *start* an attack
+  while visible.
+- **Every attack has a tell:** red lanes (Lancer, Vulture, Sandworm breath), landing rings (bombs), glowing or
+  swelling (swarmer dive, Thornbloom, Sporecap, Pulsar).
+
+---
+
+## 5. The world and story
+
+**Status: placeholder.** The owner wants to write the real story; the current text is a stand-in
+("I'd like to think of and define the story instead of locking it in now").
+
+- **Placeholder setting:** the space station *Halcyon* orbits a system overrun by an alien
+  infestation (placeholder name: "the Bloom"). The pilot's placeholder callsign is VESPER; players now
+  enter their own name with BOLT.
+
+### The Swarm (enemy fiction, set 2026-12-02)
+
+> "The drones are the primary 'alien life form' and the swarmers are the minions that attach
+> themselves to local flora and fauna. They should be a biomechanical alien. Not fully defined as
+> organic or mechanical, but the swarmers latch on and control/mutate the planetary life."
+
+- **Drones:** the Swarm itself, biomechanical and on every planet.
+- **Swarmers:** small minions that latch onto native plants and animals and mutate them. On every
+  planet.
+- **Hives:** Swarm nests that release swarmers. On every planet; they are the targets of the
+  "destroy the hives" missions.
+- **Infected natives:** each planet's own creatures, taken over by swarmers. Each planet has at least
+  one; they give the planet its identity.
+- **Killing an infected creature stops the infection spreading.** "Freeing" creatures is saved for the
+  bosses, eventually: beating a boss frees it, symbolising the planet being saved (not built yet).
+- **Visual rule:** infected creatures show lumpy Swarm growths with glowing nodes. Enemy colours are set
+  per planet so they always stand out against the terrain (orange in the jungle, purple in the
+  desert, crimson on ice).
+
+### The crew (station NPCs)
+
+| Name | Role | Where | Does |
+|---|---|---|---|
+| **BOLT** | Info-desk robot | Concourse | Directions (green guide arrow), contracts board, mission tutorials, flight training, pilot name, hard mode, game reset |
+| **Rook** | Quartermaster | Armory | Sells permanent upgrades |
+| **Juno** | Outfitter | Boutique | Sells pilot suits and helmets (try-on preview) |
+| **Pip** | Mechanic | Hangar Bay | Sells and swaps ships |
+
+Conversations are Hades-style, with portraits, moods and choices. The owner plans to supply portrait art
+(`public/portraits/<name>/<mood>.png`). Sealed rooms (Med Bay, Deck 4, Cargo Bay 2) are reserved
+for future crew or story.
+
+---
+
+## 6. Planets
+
+Each planet must play differently: different enemy behaviour, not just different colours.
+**Constant on every planet:** drones, swarmers and hives. **Unique per planet:** the native
+creatures, the boss, the look, and how hard it is.
+
+| | Jungle | Desert | Ice |
+|---|---|---|---|
+| Order | 1st (where you learn) | 2nd | 3rd (final) |
+| Missions | 3 warm-ups + 4, boss, bonus | 5, boss, bonus | 5, boss, bonus |
+| Enemy strength | ×1 | ×1.5 | ×2 |
+| Spawns | ×1.5 | ×1.5 | ×2 |
+| Wave enemies | drones, swarmers, Thornbloom + Pulsar or Sporecap | drones, swarmers, Vulture + 1 common type | drones, swarmers, Snow Owl + 2 common types |
+| Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl |
+| Boss | Jungle Titan | Sandworm | Frost Wyrm |
+| Enemy colours | orange `#fe8200` / red `#fe002f` | purple | crimson |
+| Look | green plateaus, purple canyon fog, palms, pink flowers | sandy mesas, cacti, basalt columns, lilac haze | snowfields, blue crevasses, pines, glow toned down |
+
+"Common types" are the Lancer, Crawler, Sniper, Mine Layer and Pulsar.
+
+### Jungle: learn to fly
+> "The enemies are more stationary since the infected ones are more static plants. That could help
+> the player learn to fly more at the start of the game."
+
+- No Lancers, Snipers, Mine Layers or Crawlers. The threats are rooted plants to weave between,
+  plus the constant Swarm.
+- **The garden** (2026-12-02): every jungle fight plants about one infected plant per 900 square units of
+  arena (20–60 plants; half in warm-ups). The owner asked for "3 or 5 times more" plants than waves
+  produced. Garden plants don't hold up waves, are not on the radar, only start attacks
+  on screen, and at most 4 rooted enemies attack at once. That makes a dense garden a maze, not a wall.
+- Jungle waves send drones twice as often as swarmer packs, because swarmers were crowding out the plants.
+- **Jungle Titan:** a rooted plant colossus; only its open, moving pod takes full damage.
+
+### Desert: keep moving (direction suggested, not final)
+- Carrion Vulture: circles, then dives down a red lane and wheels back for a second pass. It attacks
+  twice as often when you're below 40% armor, so it punishes a wounded pilot.
+- **Sandworm:** tunnels under a dust cloud and can only be hit above ground. Sweeping sand breath,
+  quicksand sinkholes. It has a fixed ring arena with a canyon-free middle.
+- A second native (Stingwing) is a liked candidate.
+
+### Ice: read the battlefield (direction suggested, not final)
+- Snow Owl: nearly invisible until it attacks (can't be targeted while hidden), then fans of ice
+  feathers.
+- **Frost Wyrm:** a flying ice serpent (the owner wanted a *flying* final boss after two ground bosses).
+  Frost breath slows you; an ice ring has 4 gaps to fly through; it shatters segment by segment and
+  splits in two below half health.
+- Other liked native ideas exist (all three of the original ice suggestions).
+
+### Neon City (prototype only, not in sorties)
+A cyberpunk night planet seen with `?city`: the ground is skyscraper rooftops, the canyons are streets
+far below with flying cars, and there's magenta and cyan neon. "I don't want to do anything further with
+this planet at the moment."
+
+**Adding planets:** the owner is considering several more. Each one only loads when it's played, so adding
+planets doesn't slow the game down; keep each planet's draw cost within the jungle's budget.
+
+---
+
+## 7. Enemies
+
+| Enemy | Role | Notes |
+|---|---|---|
+| Drone | Constant, air | The Swarm. Circles and fires single orbs |
+| Swarmer | Constant, air packs | Glows hot, then dives and explodes on contact. Softened after playtests (slower, longer tell, half damage) |
+| Hive (small) | Constant, objective | Releases swarmers (at most 4 of its own, 12 in all). Replaced the old turret towers |
+| Lancer | Common, air | Paints a wide red lane, then dashes down it |
+| Sniper | Common, air | Laser track → freeze → very fast shot. Made distinct from the Lancer (faster shot) |
+| Mine Layer | Common, air | Loops and drops proximity mines |
+| Shield Crawler | Common, ground | Front shield wears down and shatters; lobs bombs with landing rings (the bomb role moved here from towers) |
+| Pulsar | Jungle, rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
+| Thornbloom | Jungle native, rooted | Petals open (tell), fan of 5 thorns, every other volley a seed bomb |
+| Sporecap | Jungle native, rooted | Puffs drifting spore clouds that hang in the air: space to fly around, not bullets |
+| Carrion Vulture | Desert native, air | Lane dive and a second pass |
+| Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
+
+**Design rules for enemies**
+- **Flyers are the main enemy type** ("keeping in mind that the primary enemy types should be flying").
+  Ground and rooted enemies add texture.
+- New enemies should be built on what an existing enemy does, so each planet's roster is new but readable
+  (the Thornbloom builds on the tower/Pulsar, the Vulture on the Lancer).
+- Flying enemies are drawn 1.5× bigger for readability; their attacks are not scaled up.
+- A Lancer, Vulture or any other dasher must have a lane telegraph. Bombs must have a landing ring.
+
+**Mini-bosses (pinned):** the Skyreaver (flying gunship) and the Juggernaut (tank) were the original
+bosses. They're no longer used as planet bosses; the plan is to scale them down as mid-run mini-bosses.
+How that works is undecided.
+
+---
+
+## 8. Missions
+
+**Warm-ups** (the jungle only, always first). They exist because playtesters found the start too hard.
+"I need some easy missions to ease players in." Never more than 3 enemies at a time.
+- Eliminate the Threats (always the first mission: 2 drones, then 3)
+- Knock Out the Hives
+- Salvage Sweep
+- Rescue the Pilots
+- Swarm Hive (a central hive tower releasing swarmers)
+
+**Regular missions:**
+- Destroy the Hives (big arena, hunt them down)
+- Survive the Swarm
+- Rescue the Crew
+- Defend the Generator
+- Escort the Convoy (left-to-right corridor)
+- Sabotage the Fortress (pylons, then the fortress)
+- Hold the Zones
+- Deliver the Cargo (corridor; capacity depends on the ship)
+
+**Boss**, then **Bonus Round**.
+
+**Mission rules**
+- Arena size fits the mission: big for hunting hives, tight for swarms. The corridor map is used
+  only where it improves the mission (convoy, cargo); "the arena should make sense with the mission
+  type".
+- No mission type repeats within a sortie. Each planet has at least one hive mission.
+- Objectives (crew, cargo, hives) start at least ¾ of a screen away from where you arrive, so
+  they're never trivially under you.
+- Protect missions (generator, convoy) have health bars and a real failure.
+- Every sector is freshly generated: an organic arena edge, mesas and canyons, bridges that ground
+  enemies and the convoy know how to cross, and a dark tree (or mesa) border fading to black.
+- The mission title card is huge (85% of the screen, inspired by Control). The game is frozen while it's up,
+  and enemies arrive just as it fades.
+
+---
+
+## 9. Progression and economy
+
+### During a sortie
+- **Power-ups:** pick 1 of 3 after a cleared mission. The families are Gun, Missile, Boost, Hull, Nova,
+  Arc (lightning), Cryo (ice) and Plasma (fire), plus Duos that need two families (Hades' Duo boons).
+- **Armory weapons** replace a weapon and then *build on it*: once you take one, later offers enhance it
+  rather than offering to switch back. The options are:
+  - primary: Scatter Cannon or Rail Lance;
+  - secondary: Cluster Bomb or Swarm Rockets;
+  - boost charges: Frost, Flame or Arc Burst, released on every boost and roll, nearly Nova-sized.
+- **Rewards and gates:** a power-up, a weapon, a repair or salvage.
+
+### Ships (play styles, 2026-12-02)
+Each ship flies differently (`applyShipLoadout` in `src/game/run/Upgrades.ts`):
+
+| Ship | Style | Loadout |
+|---|---|---|
+| **Manta** (starter) | All-rounder | Machine gun and lock-on missiles, 100 armor, carries 2 cargo |
+| **Atlas** | Heavy hitter | Scatter Cannon and lobbed Siege Bombs (wide blast, no homing), 160 armor, 18% slower, slower boost, carries 4 |
+| **Valkyrie** | Speed | 15% faster, quick boost, Arc Burst and ramming on every boost and roll, lighter gun, 80 armor, carries 3 |
+| **Kestrel** | (Not designed yet) | Same as the Manta for now. Suggestion: precision ship (Rail Lance, Swarm Rockets, low armor) |
+
+### Rook's upgrades (permanent, 2026-12-02)
+These are a plain list, a Hades Mirror of Night *inspiration* without the A/B slot pairs. Every upgrade has
+several levels, and each level costs about **1.8× the last** (2.5× for the strongest: Second Wind
+and Twin Thrusters). Buying everything costs about 22,000 salvage. The owner asked for "more that you
+can spend salvage on" and "multiple levels that get exponentially more expensive".
+
+- **Hull:** Hull Plating, Reactive Armor, Field Repairs, Second Wind (Hades' Death Defiance)
+- **Weapons:** Gun Calibration, First Strike, Expanded Rack, Nova Capacitor
+- **Flight:** Tuned Thrusters, Twin Thrusters (extra boost charges; Hades' extra dash)
+- **Economy:** Scavenger Protocol, Tractor Beam, Requisition (reroll power-up offers)
+
+Prices are first guesses and need tuning against real salvage income.
+
+### Other unlocks
+- Juno sells suits and helmets (cosmetic).
+- **Contracts** from BOLT: Retrieve, Hunt (an elite "alpha") and Uplink, paying salvage. Bounty, Courier,
+  Specimen scan and Clean sweep are kept as possibilities.
+- **Hard mode:** after beating the Frost Wyrm, BOLT offers enemies ×1.75 for more points, with a badge
+  by the launch button.
+
+---
+
+## 10. Score and leaderboard
+
+- **Score:** damage dealt (1 point per damage) + mission clear (1,000; boss 2,500) + time left
+  (30 points per second) + protection bonus (health left on a generator or convoy).
+  It's balanced so that "you should still be more motivated to quickly complete the mission" than to
+  farm damage.
+- A score breakdown is shown after each mission and at the end.
+- **Shared online leaderboard** (Firebase), arcade-style top 10, on the wall in the Concourse,
+  tilted toward the camera so players can read it.
+
+---
+
+## 11. Art and audio direction
+
+- **Hades-inspired painted toon look:** rim lighting, ink outlines and a strong silhouette, with an alien palette
+  (from the owner's reference image: greens, blues, purples and pink flora).
+- **Terrain:** "the 'ground' is the top of large flat-ish rocks"; you see down into canyons for depth.
+  Trees and plants sit on top. The terrain is placeholder geometry for now; the owner plans Blender
+  models.
+- **Readability beats realism:** the enemy colour scheme is chosen per planet to contrast with the
+  terrain (after playtesters struggled to see enemies, they became orange). Glow was toned down on
+  ice because bloom hid enemies.
+- **Look settings live in the dev panel, per planet**, for anything artistic: sun, rim colour, fog, glow and
+  vignette. Anything about performance (shadows, glow quality) is global.
+- **Station:** retro-futuristic and huge. You see a few rooms of a vast station, with sliding sci-fi doors, a grand
+  Concourse, stairs, shafts in the floor and planets out the windows. Walls fade only when they hide the
+  pilot.
+- **Ships:** the Manta is the owner's own Blender model. Ships are white or blue with twin wing-mounted
+  rotors, and their engine flames grow with the throttle.
+- **Audio:** retro-future synthwave music. Player weapons sound mechanical ("more like actual guns than
+  lasers"); enemy weapons sound alien and electronic. Boss music is lower and darker, not faster
+  (like a Mario dungeon). The owner plans to supply custom sounds (slots are ready).
+
+---
+
+## 12. Technology and performance
+
+- **Stack:** three.js + TypeScript + Vite, deployed to GitHub Pages and installable as a Home Screen app
+  (it auto-updates to the latest build).
+- **Phone-first budget:** keep 60 fps on the owner's phone. Bloom is the biggest cost, so there are
+  quality modes (full bloom, light bloom, halos, off). Terrain shadows can be baked.
+- **Model budget** if moving to Blender models (rules of thumb for mid-range phones, 2026-12-01):
+  player ship 3–8k triangles, regular enemy 1–3k (swarmers under 1k), boss 10–25k, tree 300–1,500,
+  bush 50–300, rock 100–600, station NPC 3–6k. Keep the total on screen at 150–300k triangles and
+  under about 300 draw calls. Use instancing (a few shared models per planet), GLB with compressed
+  meshes, KTX2 textures, about 100 MB of textures in total, and a shared toon palette texture
+  rather than realistic texture sets. Today's code-built jungle plants are about 2–2.5k triangles each.
+- Far-off enemies are hidden; rooted ones far away also stop thinking.
+- **Dev tools:** `?dev` panel (look, tuning, control layout, skip to planet or boss, reset). URL
+  parameters for testing are documented in the README.
+- **Future:** a possible move to Unity for Steam or app-store release was discussed (2026-11-30) but is
+  not planned yet.
+
+---
+
+## 13. Lessons from playtesting
+
+These come up again and again; keep them in mind for every new enemy or mission.
+
+- **The start must be gentle.** New players struggled, which led to the warm-ups, flight training, BOLT's
+  tutorials and softer swarmers.
+- **Readability problems are the most common complaint:** enemies were hard to see (now orange and 1.5× bigger),
+  aiming wasn't obvious (now in the tutorial), and the ship-full state was unclear (now a SHIP FULL!
+  box).
+- **Difficulty overshoots easily.** The desert and ice went to ×2 and ×3 and then had to come back to
+  ×1.5 and ×2. Change difficulty in small steps.
+- **Tune bombs by speed before radius.** Tower bombs needed several tries: radius 20, then twice the
+  original speed.
+- **Stacked hazards kill instantly,** like several Pulsars on top of each other or a Pulsar firing as you
+  spawn. Dampen clusters and add grace periods.
+- **"Too similar" enemies feel like filler,** like the Sniper and Lancer. Every enemy needs its own
+  distinct answer from the player.
+
+---
+
+## 14. Open questions and parked ideas
+
+**Waiting on the owner**
+- The real story, callsign and dialogue; portrait art; custom sounds; room signs.
+- The Kestrel's play style.
+- The desert and ice identities beyond their natives (second natives such as the Stingwing).
+- Freeing bosses at the end of a planet (story beat).
+- How mini-bosses (Skyreaver, Juggernaut) slot into a sortie.
+- What's behind the sealed station rooms.
+
+**Parked ideas** (not committed)
+- Heat-style difficulty modifiers
+- Daily seeded sortie
+- Arena hazards (spore geysers, collapsing bridges, wind)
+- Elite enemy variants
+- Crew keepsakes
+- Branching sortie map
+- Achievements
+- Controller support
+- Photo mode
+- Settings and save backup
+- Fuel (shelved for the arcade feel)
+
+---
+
+## 15. Decision log
+
+Newest last. Each entry is what was decided and why.
+
+- **2026-11-18** three.js + TypeScript, phone-first, hosted on GitHub Pages. The owner wanted to play on
+  their phone easily.
+- **2026-11-18** Twin-stick aiming for the gun *and* the charged missile (Hades bow). It felt better than
+  fixed-forward fire.
+- **2026-11-18** Missiles hit whatever they cross on screen (and lock on). Charged shots kept missing.
+- **2026-11-18** Ship flies 5× higher; towers half-height, hit by screen position. To keep the camera view
+  and enemy readability while combat stays exact.
+- **2026-11-18** Manta chosen from 4 twin-rotor designs (bigger fans, a tail).
+- **2026-11-18** 3 missiles recharging one at a time (now 5 s). Pips around the button, no countdown ring.
+- **2026-11-18** No fuel; health only. Arcade feel first.
+- **2026-11-18** Roguelite structure with a Hades-style hub. "The most fun and the best for mobile."
+- **2026-11-19** The station was redesigned as rectangular rooms (Diablo/Fallout style) around a
+  Concourse with BOLT. It feels like one corner of a huge station.
+- **2026-11-19** See-through walls (not cutaways); later they only fade when they block the pilot.
+- **2026-11-19** Different ship stats deferred (ships cosmetic for now). Revisited 2026-12-02.
+- **2026-11-20** Six new enemy types, two random types per planet at first, to learn each pairing.
+- **2026-11-20** Barrel-roll buttons beside BOOST, as another dodge and flying mechanic.
+- **2026-11-22** Swarmers softened. They were too fast and too deadly.
+- **2026-11-24** Mesa-and-canyon terrain from the owner's references.
+- **2026-11-25** Terminology agreed (section 2).
+- **2026-11-25** A new generated sector every mission, with organic edges and a snaking corridor for
+  horizontal missions.
+- **2026-11-25** Nova gets a 10 s cooldown, shortened by damage dealt. It could be spammed.
+- **2026-11-25** Failing a mission ends the sortie, the same as dying.
+- **2026-11-25** Score system and shared leaderboard; mission clocks; Deliver the Cargo with ship cargo
+  capacity.
+- **2026-11-25** Pulsars weaker when clustered, with fewer arms. Stacked Pulsars were instant death.
+- **2026-11-26** First-launch flight tutorial, BOLT's flight training and mission tutorials. Playtesters
+  didn't know how to aim.
+- **2026-11-26** Enemies turned orange (`#fe8200` / `#fe002f`), and the palette made switchable per planet.
+  Enemies were hard to see.
+- **2026-11-27** Warm-up missions at the start of a sortie (Hades-style ramp). Playtesters found it too
+  hard.
+- **2026-11-28** Bonus round after each boss.
+- **2026-11-28** Three planets per sortie (Jungle → Desert → Ice), each with its own boss: Jungle Titan
+  stays the jungle's. The Skyreaver and Juggernaut were pinned as future mini-bosses.
+- **2026-11-28** Armory weapons build on what you have ("building a more powerful ship").
+- **2026-11-28** Boost charges (Frost, Flame, Arc), made nearly Nova-sized so they actually hit.
+- **2026-11-28** Look settings made per planet in the dev panel; performance settings stay global.
+- **2026-11-29** Planet difficulty eased to desert ×1.5 and ice ×2 after overshooting.
+- **2026-11-29** Shield Crawler's shield wears down and shatters. Players couldn't kill it.
+- **2026-11-29** Hard mode offered after beating the game.
+- **2026-11-30** Frost Wyrm as the ice boss (the owner wanted a flying final boss).
+- **2026-11-30** Split Shot bullets do 60% damage each (they had been doubling damage).
+- **2026-12-01** Objectives spawn at least ¾ of a screen away; busier jungle; tougher hives.
+- **2026-12-01** Neon City prototype built, then parked.
+- **2026-12-02** **The Swarm fiction:** drones are the alien, swarmers infect local life, and drones,
+  swarmers and hives are constant across planets. Each planet gets infected natives.
+- **2026-12-02** Towers became **hives** that release swarmers; the bombs moved to the Shield Crawler.
+  The towers' mortar role didn't fit the Swarm.
+- **2026-12-02** Natives: Thornbloom and Sporecap (jungle), Carrion Vulture (desert), Snow Owl (ice).
+- **2026-12-02** **Per-planet play identity:** the jungle is stationary plants, to teach flying.
+- **2026-12-02** Ships got play styles: Manta all-rounder, Atlas heavy hitter, Valkyrie speed.
+- **2026-12-02** Rook's upgrades expanded to 13 levelled upgrades with exponential prices (a plain list,
+  not Hades' A/B pairs).
+- **2026-12-02** **The jungle garden:** 20–60 planted plants per jungle arena; plants only attack on screen,
+  at most 4 at once; drones twice as common as swarmer packs. The jungle had felt full of swarmers
+  and empty of plants.
+- **2026-12-02** This design document was started, to keep the vision consistent across sessions.
