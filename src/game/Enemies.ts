@@ -266,6 +266,11 @@ const ROOTED_AHEAD = 58;
 /** The jungle's garden: plants at least this far apart, and from where you arrive. */
 const GARDEN_SPACING = 20;
 const GARDEN_CLEAR = 40;
+/** Enemies waiting on the map at the start sleep until you come this close (about the screen's edge), or shoot them. */
+const SLEEPER_WAKE = 75;
+/** Sleepers start at least this far from where you arrive, and this far apart. */
+const SLEEPER_CLEAR = 85;
+const SLEEPER_SPACING = 28;
 /** Rooted enemies and hives keep this far (beyond its leaves) from any tree, so none grows out of a canopy. */
 const CANOPY_CLEAR = 2.5;
 
@@ -345,6 +350,8 @@ export class EnemyManager {
   private arena: ArenaBounds = { x: 0, z: 0, r: 100 };
   private droneTimer = 2;
   private readonly rand = mulberry32(99);
+  /** Enemies waiting asleep on the map (see spawnSleepers). */
+  private readonly sleepers = new Set<Enemy>();
   private readonly tmp = new THREE.Vector3();
   private readonly tmp2 = new THREE.Vector3();
   /** Enemies further than this from the ship are hidden (grows when the camera pulls back). */
@@ -393,6 +400,7 @@ export class EnemyManager {
   reset(): void {
     for (const e of this.enemies) this.scene.remove(e.root);
     this.enemies.length = 0;
+    this.sleepers.clear();
     this.drones = null;
     ROOTED_ATTACKS.busy.length = 0;
   }
@@ -415,7 +423,14 @@ export class EnemyManager {
    * `species`, kept apart from each other and clear of `avoid` (where you arrive). They don't
    * count toward the wave budget.
    */
-  spawnGarden(count: number, species: Species[], avoid: { x: number; z: number }, extraAvoid: { x: number; z: number; r: number }[] = []): number {
+  spawnGarden(
+    count: number,
+    species: Species[],
+    avoid: { x: number; z: number },
+    extraAvoid: { x: number; z: number; r: number }[] = [],
+    clear = GARDEN_CLEAR,
+    spacing = GARDEN_SPACING,
+  ): number {
     const a = this.arena;
     const placed: { x: number; z: number }[] = [];
     for (let tries = 0; tries < count * 40 && placed.length < count; tries++) {
@@ -424,13 +439,41 @@ export class EnemyManager {
       if (!spot) continue;
       const { x, z } = spot;
       if (a.inside ? !a.inside(x, z, 8) : Math.hypot(x - a.x, z - a.z) > a.r - 8) continue;
-      if (Math.hypot(x - avoid.x, z - avoid.z) < GARDEN_CLEAR) continue;
+      if (Math.hypot(x - avoid.x, z - avoid.z) < clear) continue;
       if (extraAvoid.some((v) => Math.hypot(x - v.x, z - v.z) < v.r)) continue;
-      if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < GARDEN_SPACING)) continue;
+      if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < spacing)) continue;
       placed.push({ x, z });
       const e = createEnemy(species[Math.floor(this.rand() * species.length)], this.hpMul);
       e.planted = true;
       this.register(e, x, z);
+    }
+    return placed.length;
+  }
+
+  /**
+   * Enemies already waiting around the arena when you arrive (`count` picks from `species`; a
+   * swarmer pick is a pack). They sleep (hovering in place) until you come near or shoot them,
+   * don't count toward the wave budget, and aren't replaced once killed.
+   */
+  spawnSleepers(count: number, species: Species[], avoid: { x: number; z: number }): number {
+    const a = this.arena;
+    const placed: { x: number; z: number }[] = [];
+    for (let tries = 0; tries < count * 40 && placed.length < count; tries++) {
+      const x = a.x + (this.rand() * 2 - 1) * a.r;
+      const z = a.z + (this.rand() * 2 - 1) * a.r;
+      if (a.inside ? !a.inside(x, z, 10) : Math.hypot(x - a.x, z - a.z) > a.r - 10) continue;
+      if (Math.hypot(x - avoid.x, z - avoid.z) < SLEEPER_CLEAR) continue;
+      if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < SLEEPER_SPACING)) continue;
+      placed.push({ x, z });
+      const kind = species[Math.floor(this.rand() * species.length)];
+      const pack = kind === 'swarmer' ? 5 : 1;
+      for (let i = 0; i < pack; i++) {
+        const e = createEnemy(kind, this.hpMul);
+        e.planted = true;
+        this.register(e, x + (pack > 1 ? (this.rand() - 0.5) * 8 : 0), z + (pack > 1 ? (this.rand() - 0.5) * 8 : 0));
+        if (e.kind === 'drone') e.root.position.y += HOVER_HEIGHT;
+        this.sleepers.add(e);
+      }
     }
     return placed.length;
   }
@@ -505,14 +548,20 @@ export class EnemyManager {
       this.world.nav.setTarget(sp.x, sp.z);
     }
     for (const e of this.enemies) {
-      const far = Math.hypot(e.root.position.x - sp.x, e.root.position.z - sp.z) > this.cullDistance;
+      const d = Math.hypot(e.root.position.x - sp.x, e.root.position.z - sp.z);
+      const far = d > this.cullDistance;
       e.root.visible = !far;
+      if (this.sleepers.has(e)) {
+        if (d > SLEEPER_WAKE && e.healthLeft >= 1) continue;
+        this.sleepers.delete(e);
+      }
       if (e.alive && (!far || (e.kind !== 'turret' && !e.rooted))) e.update(ctx);
     }
     // Remove destroyed enemies.
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (!e.alive) {
+        this.sleepers.delete(e);
         this.scene.remove(e.root);
         this.enemies.splice(i, 1);
       }
