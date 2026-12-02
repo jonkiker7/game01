@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type Ctx, Enemy, ENEMY_COLORS, ENEMY_GLOW } from './EnemyBase';
+import { claimRootedAttack, type Ctx, Enemy, ENEMY_COLORS, ENEMY_GLOW } from './EnemyBase';
 import { TUNING } from './Tuning';
 import { addOutlines, GLOW, glow } from './materials';
 import { approachAngle } from './math';
@@ -628,7 +628,7 @@ export class Pulsar extends Enemy {
     return T.minDamage + (T.maxDamage - T.minDamage) * k;
   }
 
-  protected think({ ship, shots, world, dt }: Ctx): void {
+  protected think({ ship, shots, world, dt, onScreen }: Ctx): void {
     const p = this.root.position;
     p.y = world.heightAt(p.x, p.z);
     const dist = this.distanceTo(ship).dist;
@@ -640,7 +640,8 @@ export class Pulsar extends Enemy {
     const charging = this.phase === 'rest' && this.timer < 0.6 && awake;
     this.orb.color.set('#ff5fd2').multiplyScalar(GLOW * (this.phase === 'fire' ? 1.8 : charging ? 1.4 + Math.sin(this.time * 30) * 0.4 : 0.8));
     if (this.phase === 'rest') {
-      if (this.timer <= 0 && awake) {
+      // A spiral only starts while it's on screen (it can finish one you've flown away from).
+      if (this.timer <= 0 && awake && onScreen(this) && claimRootedAttack(3.8)) {
         this.phase = 'fire';
         this.timer = 3.2;
         this.volley = 0;

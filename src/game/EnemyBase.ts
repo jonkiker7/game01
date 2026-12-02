@@ -43,6 +43,20 @@ export const PLAYER_BONUS = {
   firstStrike: 0,
 };
 
+/**
+ * Only so many rooted enemies attack at once, so a garden of plants is a maze to fly through,
+ * not a wall of thorns. A plant claims a slot for the length of its attack; if none is free it
+ * waits and tries again. The manager advances `now` every frame.
+ */
+export const ROOTED_ATTACKS = { now: 0, max: 4, busy: [] as number[] };
+export function claimRootedAttack(seconds: number): boolean {
+  const r = ROOTED_ATTACKS;
+  r.busy = r.busy.filter((t) => t > r.now);
+  if (r.busy.length >= r.max) return false;
+  r.busy.push(r.now + seconds);
+  return true;
+}
+
 export interface Ctx {
   ship: Ship;
   shots: EnemyShots;
@@ -73,6 +87,8 @@ export abstract class Enemy implements Hittable {
   abstract readonly species: Species;
   /** Planted in one spot for good (plants, pylons): far-off ones don't use up the wave budget. */
   readonly rooted: boolean = false;
+  /** Placed when the arena was built (the jungle's garden of plants), not sent in a wave. */
+  planted = false;
   /** Salvage for destroying it. */
   salvage = 3;
   /** How much of a wave's enemy budget this takes (a swarm bug is a fraction, mines are free). */

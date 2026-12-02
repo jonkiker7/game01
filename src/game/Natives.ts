@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type Ctx, Enemy, ENEMY_COLORS, ENEMY_GLOW } from './EnemyBase';
+import { claimRootedAttack, type Ctx, Enemy, ENEMY_COLORS, ENEMY_GLOW } from './EnemyBase';
 import { addOutlines, GLOW, glow } from './materials';
 import { approachAngle } from './math';
 import { HOVER_HEIGHT } from './Ship';
@@ -139,7 +139,7 @@ export class Thornbloom extends Enemy {
   }
 
   protected think(ctx: Ctx): void {
-    const { ship, world, dt, mortars } = ctx;
+    const { ship, world, dt, mortars, onScreen } = ctx;
     const p = this.root.position;
     p.y = world.heightAt(p.x, p.z);
     const { dx, dz, dist } = this.distanceTo(ship);
@@ -151,7 +151,8 @@ export class Thornbloom extends Enemy {
     if (this.state === 'closed') {
       this.setOpen(Math.max(0, this.open - dt * 3));
       this.core.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 0.6);
-      if (this.timer <= 0 && awake) {
+      // Only opens up while you can see it: no thorns from off-screen.
+      if (this.timer <= 0 && awake && onScreen(this) && claimRootedAttack(1.6)) {
         this.state = 'opening';
         this.timer = 0.7;
       }
@@ -599,7 +600,7 @@ export class Sporecap extends Enemy {
     addOutlines(this.root);
   }
 
-  protected think({ ship, world, dt }: Ctx): void {
+  protected think({ ship, world, dt, onScreen }: Ctx): void {
     const p = this.root.position;
     p.y = world.heightAt(p.x, p.z);
     const s = ship.root.position;
@@ -623,7 +624,7 @@ export class Sporecap extends Enemy {
       this.cap.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 4));
       this.gills.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 0.6);
       this.timer -= dt;
-      if (this.timer <= 0 && awake && this.spores.length < 3) {
+      if (this.timer <= 0 && awake && this.spores.length < 3 && onScreen(this) && claimRootedAttack(1.2)) {
         this.timer = 3.6 + Math.random() * 1.2;
         this.puffing = 0.7;
       }
