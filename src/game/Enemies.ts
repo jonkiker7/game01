@@ -7,6 +7,7 @@ import {
   Enemy,
   ENEMY_COLORS, ENEMY_GLOW,
   FLYER_SCALE,
+  ROOTED_ATTACKS,
   type Species,
   TOWER_RANGE,
 } from './EnemyBase';
@@ -260,6 +261,11 @@ const CULL_DISTANCE = 130;
 /** Rooted enemies within this distance of the ship count toward the wave budget; at most this many of them. */
 const ROOTED_NEAR = 110;
 const ROOTED_MAX_NEAR = 6;
+/** New rooted enemies in a wave appear this far ahead of you: at the screen's edge, where you're heading. */
+const ROOTED_AHEAD = 58;
+/** The jungle's garden: plants at least this far apart, and from where you arrive. */
+const GARDEN_SPACING = 20;
+const GARDEN_CLEAR = 40;
 
 /** How enemies arrive during an encounter. */
 export interface DroneWaves {
@@ -309,6 +315,8 @@ export const ZONE_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'crawler',
 export const FLYING_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'sniper', 'minelayer', 'vulture', 'owl'];
 /** Each planet's own wildlife, taken over by the Swarm (see Natives.ts). */
 export const NATIVE_SPECIES: Species[] = ['thornbloom', 'sporecap', 'vulture', 'owl'];
+/** Enemies planted in one spot (they arrive ahead of you, and make up the jungle's garden). */
+export const NATIVE_ROOTED: Species[] = ['thornbloom', 'sporecap', 'pulsar'];
 
 /** A circular arena the fight is confined to. */
 export interface ArenaBounds {
@@ -345,6 +353,8 @@ export class EnemyManager {
   private readonly probe2 = new THREE.Vector3();
   private readonly camPos = new THREE.Vector3();
   private planeY = 0;
+  /** Where the ship was last frame (for effects judged by distance). */
+  private readonly lastShip = new THREE.Vector2();
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -382,6 +392,7 @@ export class EnemyManager {
     for (const e of this.enemies) this.scene.remove(e.root);
     this.enemies.length = 0;
     this.drones = null;
+    ROOTED_ATTACKS.busy.length = 0;
   }
 
   /** Blow up every remaining enemy (no drops), e.g. when an encounter ends. */
@@ -390,9 +401,34 @@ export class EnemyManager {
       if (!e.alive) continue;
       e.alive = false;
       const p = e.root.position;
+      // Garden plants far off just go (no pile of explosions you can't see).
+      if (e.planted && Math.hypot(p.x - this.lastShip.x, p.z - this.lastShip.y) > 70) continue;
       const ground = this.world.heightAt(p.x, p.z);
       this.effects.explosion(this.tmp.set(p.x, p.y + e.aimHeight, p.z), 3.5, ground);
     }
+  }
+
+  /**
+   * Plant a garden of rooted enemies across the arena (the jungle), `count` of them picked from
+   * `species`, kept apart from each other and clear of `avoid` (where you arrive). They don't
+   * count toward the wave budget.
+   */
+  spawnGarden(count: number, species: Species[], avoid: { x: number; z: number }, extraAvoid: { x: number; z: number; r: number }[] = []): number {
+    const a = this.arena;
+    const placed: { x: number; z: number }[] = [];
+    for (let tries = 0; tries < count * 40 && placed.length < count; tries++) {
+      const x = a.x + (this.rand() * 2 - 1) * a.r;
+      const z = a.z + (this.rand() * 2 - 1) * a.r;
+      if (a.inside ? !a.inside(x, z, 8) : Math.hypot(x - a.x, z - a.z) > a.r - 8) continue;
+      if (Math.hypot(x - avoid.x, z - avoid.z) < GARDEN_CLEAR) continue;
+      if (extraAvoid.some((v) => Math.hypot(x - v.x, z - v.z) < v.r)) continue;
+      if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < GARDEN_SPACING)) continue;
+      placed.push({ x, z });
+      const e = createEnemy(species[Math.floor(this.rand() * species.length)], this.hpMul);
+      e.planted = true;
+      this.register(e, x, z);
+    }
+    return placed.length;
   }
 
   /** One ordinary drone at (x, z): flight training's practice target. */
@@ -442,6 +478,8 @@ export class EnemyManager {
     const spawn = (e: Enemy, x: number, z: number) => this.register(e, x, z);
     const ctx: Ctx = { ship, shots, mortars, world: this.world, dt, onScreen, effects: this.effects, spawn, hud: this.hud };
     const sp = ship.root.position;
+    this.lastShip.set(sp.x, sp.z);
+    ROOTED_ATTACKS.now += dt;
     // Walking enemies find their way to the ship (re-aimed twice a second).
     this.navTimer -= dt;
     if (this.navTimer <= 0) {
@@ -451,7 +489,7 @@ export class EnemyManager {
     for (const e of this.enemies) {
       const far = Math.hypot(e.root.position.x - sp.x, e.root.position.z - sp.z) > this.cullDistance;
       e.root.visible = !far;
-      if (e.alive && (!far || e.kind !== 'turret')) e.update(ctx);
+      if (e.alive && (!far || (e.kind !== 'turret' && !e.rooted))) e.update(ctx);
     }
     // Remove destroyed enemies.
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -475,8 +513,8 @@ export class EnemyManager {
           if (!e.alive || e.elite) continue;
           const near = Math.hypot(e.root.position.x - sp.x, e.root.position.z - sp.z) < ROOTED_NEAR;
           if (e.rooted && !near) continue;
-          used += e.weight;
           if (e.rooted) rootedNear++;
+          if (!e.planted) used += e.weight; // the garden never holds up waves
         }
         if (used < this.drones.max) {
           let types = this.drones.types;
@@ -629,9 +667,13 @@ export class EnemyManager {
     const p = ship.root.position;
     let x = 0;
     let z = 0;
+    // Rooted ones come up at the screen's edge where you're heading, so you meet them.
+    const rooted = NATIVE_ROOTED.includes(species);
+    const v = ship.velocity;
+    const heading = v.length() > 3 ? Math.atan2(v.y, v.x) : Math.atan2(-Math.cos(ship.heading), -Math.sin(ship.heading));
     for (let tries = 0; tries < 8; tries++) {
-      const a = this.rand() * Math.PI * 2;
-      const r = 75 + this.rand() * 20;
+      const a = rooted ? heading + (this.rand() - 0.5) * 1.2 : this.rand() * Math.PI * 2;
+      const r = rooted ? ROOTED_AHEAD + this.rand() * 10 : 75 + this.rand() * 20;
       x = p.x + Math.cos(a) * r;
       z = p.z + Math.sin(a) * r;
       if (this.arena.inside ? this.arena.inside(x, z, 6) : Math.hypot(x - this.arena.x, z - this.arena.z) < this.arena.r - 4) break;

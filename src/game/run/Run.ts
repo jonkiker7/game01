@@ -125,6 +125,10 @@ const BONUS_TIME = 45;
 const BONUS_SALVAGE_PER_KILL = 5;
 /** After a planet's bonus round, the next planet starts with at least this much armor. */
 const NEXT_PLANET_ARMOR = 0.75;
+/** The jungle garden: one plant per this many square units of arena, at most GARDEN_MAX; warm-ups get a fraction. */
+const GARDEN_AREA = 900;
+const GARDEN_MAX = 60;
+const GARDEN_WARMUP = 0.5;
 /** The warm-ups (picked from these, no repeats). */
 const WARMUP_KINDS: EncounterKind[] = ['threats', 'relays', 'sweep', 'rescueLite', 'hive'];
 /** Warm-ups with a few drones about (3 at a time; the next 3 once they're shot down). */
@@ -532,7 +536,9 @@ export class Run {
     const away = { x: this.d.ship.root.position.x, z: this.d.ship.root.position.z, r: 75 };
     // This planet's waves: `spawn` × as many at once, arriving `spawn` × as often.
     const more = this.planet.spawn;
-    const waves = (max: number, interval: number) => ({ types, max: Math.round(max * more), interval: interval / more });
+    // The jungle sends drones twice as often as swarmer packs (its plants are the main event).
+    const waveTypes: Species[] = this.planet.id === 'jungle' ? [...types, ...types.filter((t) => t === 'drone')] : types;
+    const waves = (max: number, interval: number) => ({ types: waveTypes, max: Math.round(max * more), interval: interval / more });
     this.boss = null;
     if (this.kind === 'relays') {
       // Warm-up: a few small hives, nothing else.
@@ -569,6 +575,7 @@ export class Run {
       enemies.spawnTurrets(cx, cz, 6, 8, 20);
       enemies.spawnTurrets(cx, cz, 8, 32, 50);
     }
+    if (this.planet.id === 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus') this.plantGarden(warmup);
     // A few drones about in some warm-ups: 3 at a time, the next 3 once those are down.
     this.squad = SQUAD_WARMUPS.includes(this.kind) ? new DroneSquad(enemies, this.d.ship, cx, cz, R, [3], true) : null;
     this.squad?.update(0);
@@ -813,6 +820,30 @@ export class Run {
       ['THIS MISSION', mission],
       ['TOTAL SCORE', this.score],
     ]);
+  }
+
+  /**
+   * The jungle's garden: infected plants planted all across the arena, about one per
+   * GARDEN_AREA square units (fewer in warm-ups), for you to weave between. Thornblooms mostly,
+   * with this mission's other rooted plant (Sporecap or Pulsar) mixed in.
+   */
+  private plantGarden(warmup: boolean): void {
+    // How much flyable ground the arena has (sampled on a grid).
+    const sh = this.shape;
+    const R = this.radius + 40;
+    const step = 10;
+    let cells = 0;
+    for (let x = this.center.x - R; x <= this.center.x + R; x += step) {
+      for (let z = this.center.y - R; z <= this.center.y + R; z += step) if (sh.depth(x, z) > 8) cells++;
+    }
+    const area = cells * step * step;
+    const count = Math.round(Math.min(GARDEN_MAX, area / GARDEN_AREA) * (warmup ? GARDEN_WARMUP : 1));
+    const extra = this.pair.filter((t) => t === 'sporecap' || t === 'pulsar');
+    const species: Species[] = ['thornbloom', 'thornbloom', ...(extra.length ? extra : ['sporecap' as Species])];
+    const p = this.d.ship.root.position;
+    // Keep the middle clear when there's a generator to defend.
+    const keepClear = this.kind === 'defend' ? [{ x: this.center.x, z: this.center.y, r: 24 }] : [];
+    this.d.enemies.spawnGarden(count, species, { x: p.x, z: p.z }, keepClear);
   }
 
   /** Field Repairs (from Rook): patch up some armor after every cleared mission. */
@@ -1179,7 +1210,7 @@ export class Run {
     } else if (this.phase === 'fight') {
       for (const e of this.d.enemies.enemies) {
         if (!e.alive) continue;
-        if (!e.elite && e.species !== 'mine' && (e.kind === 'turret' || this.kind === 'survive' || this.kind === 'bonus')) out.push({ x: e.root.position.x, z: e.root.position.z, kind: 'target' });
+        if (!e.elite && !e.planted && e.species !== 'mine' && (e.kind === 'turret' || this.kind === 'survive' || this.kind === 'bonus')) out.push({ x: e.root.position.x, z: e.root.position.z, kind: 'target' });
       }
     } else if (this.phase === 'reward') {
       const r = this.d.arena.rewardPosition;
