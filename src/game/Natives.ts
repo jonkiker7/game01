@@ -62,6 +62,8 @@ const BLOOM_HEIGHT = 12;
 const BLOOM_RANGE = 65;
 /** Seconds closed between bombs (plus up to 1 more at random). */
 const BLOOM_REST = 1.6;
+/** Its seed bombs stay up at least this long, even point-blank (on a higher arc): time to dodge. */
+const BLOOM_BOMB_MIN_FLIGHT = 1.2;
 
 export class Thornbloom extends Enemy {
   readonly radius = 3.2;
@@ -168,7 +170,7 @@ export class Thornbloom extends Enemy {
         this.volleys++;
         this.tmp.set(p.x, p.y + BLOOM_HEIGHT + 1, p.z);
         // A seed bomb lobbed at where you're heading (red landing ring), like the old towers.
-        mortars.fire(this.tmp, ship);
+        mortars.fire(this.tmp, ship, BLOOM_BOMB_MIN_FLIGHT);
       }
     } else {
       this.setOpen(1);
