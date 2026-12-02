@@ -12,7 +12,7 @@ import type { World } from './World';
  *   Swarmer  packs of small bugs that line up and dive at you, exploding on contact
  *   Lancer   paints a red lane, pauses, then dashes down it
  *   Crawler  ground tank with a front energy shield (flank it, use missiles, or shoot the
- *            shield until it shatters)
+ *            shield until it shatters) that lobs plasma bombs
  *   Sniper   hangs back, tracks you with a laser, freezes it, then fires a fast shot
  *   Mine Layer  loops around you dropping proximity mines (which you can shoot)
  *   Pulsar   ground pylon spraying rotating spirals of slow shots
@@ -229,6 +229,8 @@ export class Lancer extends Enemy {
 
 // ---------------------------------------------------------------- Shield Crawler
 
+/** How far the Shield Crawler lobs its bombs. */
+const CRAWLER_BOMB_RANGE = 65;
 const CRAWLER_SHIELD_ARC = (65 * Math.PI) / 180; // shots from within this angle of its nose are blocked
 
 export class Crawler extends Enemy {
@@ -304,7 +306,7 @@ export class Crawler extends Enemy {
     super.damage(amount, blast);
   }
 
-  protected think({ ship, shots, world, dt, effects }: Ctx): void {
+  protected think({ ship, mortars, world, dt, effects }: Ctx): void {
     const p = this.root.position;
     this.shipPos.copy(ship.root.position);
     if (this.shieldBroke) {
@@ -342,16 +344,14 @@ export class Crawler extends Enemy {
     const flicker = health < 0.35 && Math.sin(this.time * 30) > 0.3 ? 0.4 : 1;
     this.shieldMat.opacity = (0.12 + 0.2 * health + (this.shieldFlash > 0 ? 0.5 : 0.08 * Math.sin(this.time * 5))) * flicker;
 
-    // Heavy shells: a slow three-shot spread.
+    // Lobs a plasma bomb at where you're heading (the red landing ring is the warning), the
+    // way the towers used to: they're Swarm hives now and release swarmers instead.
     this.cooldown -= dt;
     if (this.cooldown <= 0) {
-      this.cooldown = 2.8 + Math.random();
-      if (!ship.alive || dist > 60) return;
+      this.cooldown = 3.2 + Math.random();
+      if (!ship.alive || dist > CRAWLER_BOMB_RANGE) return;
       this.muzzle.getWorldPosition(this.tmp);
-      const base = Math.atan2(dz, dx);
-      for (const off of [-0.22, 0, 0.22]) {
-        shots.fire(this.tmp, Math.cos(base + off), Math.sin(base + off), 17, ship.root.position.y, Math.min(dist, 20), 10, 5);
-      }
+      mortars.fire(this.tmp, ship);
     }
   }
 }

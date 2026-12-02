@@ -140,11 +140,11 @@ const INTRO_TIME = 4.1;
 const BOSS_NAME_TIME = 2.4;
 
 const TITLES: Record<EncounterKind, string> = {
-  outpost: 'DESTROY THE OUTPOST',
+  outpost: 'DESTROY THE HIVES',
   survive: 'SURVIVE THE SWARM',
   stronghold: 'FINAL ASSAULT',
   boss: 'BOSS',
-  relays: 'KNOCK OUT THE RELAYS',
+  relays: 'KNOCK OUT THE HIVES',
   bonus: 'BONUS ROUND',
   ...MISSION_TITLES,
 };
@@ -511,7 +511,7 @@ export class Run {
     const waves = (max: number, interval: number) => ({ types, max: Math.round(max * more), interval: interval / more });
     this.boss = null;
     if (this.kind === 'relays') {
-      // Warm-up: a few towers, nothing else.
+      // Warm-up: a few small hives, nothing else.
       enemies.configure(bounds, hpMul, null);
       enemies.spawnTurrets(cx, cz, 3, 22, 62, away);
     } else if (this.kind === 'bonus') {
@@ -556,7 +556,7 @@ export class Run {
   }
 
   /**
-   * This zone's enemy types (2 on the jungle, 3 on the desert, 4 on the ice planet): the planet's native, the rest at random (towers don't count: they're the objective).
+   * This zone's enemy types (2 on the jungle, 3 on the desert, 4 on the ice planet): the planet's native, the rest at random (hives don't count: they're the objective).
    * For testing, `?enemies=swarmer,sniper` in the URL forces a pair (or a single type).
    */
   private pickPair(count: number): Species[] {
@@ -1106,7 +1106,7 @@ export class Run {
           return `${head}\n${Math.ceil(Math.max(0, this.timer))}s LEFT`;
         }
         if (this.d.enemies.turretsLeft === 0 && this.d.contracts.blocking) return `${head}\nDESTROY THE ALPHA`;
-        return `${head}\n${this.d.enemies.turretsLeft} TOWERS LEFT`;
+        return `${head}\n${this.d.enemies.turretsLeft} HIVES LEFT`;
       case 'reward':
         return `${head}\nCOLLECT ${REWARD_STYLE[this.reward].label.slice(2)}`;
       case 'choosing':

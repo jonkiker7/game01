@@ -27,7 +27,7 @@ export const SOUND_IDS = {
   heal: 'Healing orb collected',
   // ---- Enemies
   enemyShot: 'An enemy fires',
-  mortarLaunch: 'A tower lobs a plasma bomb',
+  mortarLaunch: 'A crawler or the fortress lobs a plasma bomb',
   mortarImpact: 'A plasma bomb lands',
   explosionSmall: 'Small enemy destroyed',
   explosionBig: 'Big explosion (towers, missiles, big enemies)',

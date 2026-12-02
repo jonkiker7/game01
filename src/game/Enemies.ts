@@ -11,7 +11,7 @@ import {
   TOWER_RANGE,
 } from './EnemyBase';
 import { addOutlines, GLOW, glow } from './materials';
-import { approachAngle, mulberry32, wrapAngle } from './math';
+import { mulberry32, wrapAngle } from './math';
 import type { Mortars } from './Mortars';
 import type { EnemyShots } from './Projectiles';
 import { HOVER_HEIGHT, type Ship } from './Ship';
@@ -24,95 +24,126 @@ import { SnowOwl, Thornbloom, Vulture } from './Natives';
 
 export { Enemy, type Species } from './EnemyBase';
 /**
- * Turret tower: a stone pillar with the gun on top, about halfway up to the ship.
- * Tracks you and fires a fan of three orbs.
+ * A Swarm hive (the objective "towers" of Destroy the Hives): a lumpy organic mound about
+ * halfway up to the ship, with glowing vents. Instead of firing, it releases swarmers from the
+ * mouth on top: the mouth swells and pulses red as the warning, then out they come. Each hive
+ * keeps only a few of its own swarmers alive at once (and all the hives together a few more).
  */
-const TOWER_HEIGHT = (HOVER_HEIGHT - 6.5) / 2; // platform top (13 units); the gun head sits just above it
+const TOWER_HEIGHT = (HOVER_HEIGHT - 6.5) / 2; // the mouth on top (13 units)
+/** Swarmers each hive releases at a time, most of its own alive at once, and all hives' together. */
+const HIVE_BROOD = 2;
+const HIVE_MAX_OWN = 4;
+const HIVE_MAX_ALL = 12;
 
 export class Turret extends Enemy {
-  readonly radius = 2.6;
+  readonly radius = 2.8;
   readonly kind = 'turret';
   readonly species = 'turret';
-  // Bullets hit the gun and platform on top (what looks like the tower's head on screen).
-  readonly hitBottom = TOWER_HEIGHT - 1.5;
-  readonly hitTop = TOWER_HEIGHT + 5;
-  readonly aimHeight = TOWER_HEIGHT + 2.6;
-  private readonly head = new THREE.Group();
+  // Bullets hit the top of the mound (what looks like the hive's head on screen).
+  readonly hitBottom = TOWER_HEIGHT - 3;
+  readonly hitTop = TOWER_HEIGHT + 3;
+  readonly aimHeight = TOWER_HEIGHT;
+  /** Swarmers out of every hive on the field (for the overall cap). */
+  private static readonly brood = new Set<Enemy>();
+  private readonly own: Enemy[] = [];
+  private readonly mouth = new THREE.Group();
   private readonly eye: THREE.MeshBasicMaterial;
-  private cooldown = 1 + Math.random() * 2;
-  private readonly muzzle = new THREE.Object3D();
+  private readonly ventMat = glow(ENEMY_GLOW);
+  private cooldown = 1.5 + Math.random() * 2;
+  private warning = 0; // seconds left of the release warning
   private readonly tmp = new THREE.Vector3();
 
-  constructor(hpMul = 1) {
+  constructor(private readonly hpMul = 1) {
     super(70 * hpMul);
     this.salvage = 6;
     this.weight = 0;
     this.dropChance = 0.35;
     const H = TOWER_HEIGHT;
     const stone = this.mat(ENEMY_COLORS.stone, false);
-    const armor = this.mat(ENEMY_COLORS.armor, false);
-
-    // Flared foot, tapering pillar, and buttress fins up the sides.
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.8, 2.2, 6), stone);
-    foot.position.y = 1.1;
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.4, H - 2.2, 6), stone);
-    pillar.position.y = 2.2 + (H - 2.2) / 2;
-    const parts: THREE.Object3D[] = [foot, pillar];
-    for (let i = 0; i < 3; i++) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.5, H * 0.55, 1.6), armor);
-      const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
-      fin.position.set(Math.cos(a) * 2.1, H * 0.3, Math.sin(a) * 2.1);
-      fin.rotation.y = -a;
-      parts.push(fin);
+    const dark = this.mat(ENEMY_COLORS.body, false);
+    const parts: THREE.Object3D[] = [];
+    // A stack of lumpy, tapering lobes, like a termite mound grown by the Swarm.
+    const lobes = [
+      [0, 4.2, 1.8],
+      [0.3, 3.5, 5.2],
+      [-0.2, 2.8, 8.3],
+      [0.2, 2.2, 11],
+    ];
+    for (const [i, [x, r, y]] of lobes.entries()) {
+      const lobe = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), i % 2 ? dark : stone);
+      lobe.position.set(x, y, 0);
+      lobe.scale.set(1, 0.85, 1);
+      lobe.rotation.set(i * 0.7, i * 1.3, 0);
+      parts.push(lobe);
+      // Glowing vents (the holes swarmers crawl out of) around each lobe.
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + i * 0.9;
+        const vent = new THREE.Mesh(new THREE.SphereGeometry(r * 0.22, 8, 6), this.ventMat);
+        vent.position.set(x + Math.cos(a) * r * 0.88, y + 0.2, Math.sin(a) * r * 0.88);
+        vent.scale.set(1, 0.6, 1);
+        vent.userData.noOutline = true;
+        parts.push(vent);
+      }
     }
-    // Glowing red rune bands that pulse with the eye.
-    for (const k of [0.3, 0.62, 0.9]) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(2.45 - k * 0.95, 2.5 - k * 0.95, 0.35, 6), this.bandMat);
-      band.position.y = H * k;
-      parts.push(band);
+    // Ridged roots spreading out at its foot.
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.3;
+      const root = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4.5, 5), dark);
+      root.rotation.set(0, -a, Math.PI / 2 - 0.25);
+      root.position.set(Math.cos(a) * 4.4, 0.7, Math.sin(a) * 4.4);
+      root.rotation.order = 'YZX';
+      parts.push(root);
     }
-    // Platform the gun sits on.
-    const platform = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 1.8, 1.3, 6), this.mat(ENEMY_COLORS.armor));
-    platform.position.y = H + 0.1;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.3, 0.8, 6), this.mat(ENEMY_COLORS.body));
-    base.position.y = H + 1.1;
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.9, 0.6, 6), this.mat(ENEMY_COLORS.armor));
-    collar.position.y = H + 1.75;
-    parts.push(platform, base, collar);
-
-    this.head.position.y = H + 2.2;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.35, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), this.mat(ENEMY_COLORS.armor));
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 2.2, 8), this.mat(ENEMY_COLORS.body));
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.5, -1.5);
+    // The mouth on top: a ring of armored lips around a glowing throat.
+    this.mouth.position.y = H + 0.6;
+    const lips = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.55, 6, 10), this.mat(ENEMY_COLORS.armor));
+    lips.rotation.x = Math.PI / 2;
     this.eye = glow(ENEMY_GLOW);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), this.eye);
-    eye.position.set(0, 0.75, -0.95);
-    this.muzzle.position.set(0, 0.5, -2.7);
-    this.head.add(dome, barrel, eye, this.muzzle);
-    this.root.add(...parts, this.head);
+    const throat = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 8), this.eye);
+    throat.scale.y = 0.6;
+    throat.userData.noOutline = true;
+    this.mouth.add(lips, throat);
+    this.root.add(...parts, this.mouth);
     addOutlines(this.root);
   }
 
-  private readonly bandMat = glow(ENEMY_GLOW);
-
-  protected think({ ship, mortars, dt }: Ctx): void {
-    const { dx, dz, dist } = this.distanceTo(ship);
+  protected think({ ship, dt, spawn }: Ctx): void {
+    const { dist } = this.distanceTo(ship);
     const awake = ship.alive && dist < TOWER_RANGE;
-    if (awake) {
-      this.head.rotation.y = approachAngle(this.head.rotation.y, Math.atan2(-dx, -dz), 2.2 * dt);
+    for (let i = this.own.length - 1; i >= 0; i--) {
+      if (!this.own[i].alive) {
+        Turret.brood.delete(this.own[i]);
+        this.own.splice(i, 1);
+      }
     }
-    // Eye glows brighter as the next volley gets close.
-    const warn = awake ? Math.max(0, 1 - this.cooldown / 0.6) : 0;
-    this.eye.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.6 + warn * 0.9));
-    this.bandMat.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.35 + warn * 0.5));
+    for (const e of Turret.brood) if (!e.alive) Turret.brood.delete(e);
+    // The mouth breathes; while it's about to release, it swells and pulses hot.
+    const w = this.warning > 0 ? 1 - this.warning / 0.9 : 0;
+    const swell = 1 + Math.sin(this.time * 2.5) * 0.05 + w * 0.35;
+    this.mouth.scale.set(swell, 1 + w * 0.5, swell);
+    const pulse = this.warning > 0 ? 1.4 + Math.sin(this.time * 28) * 0.6 : 0.7;
+    this.eye.color.set(ENEMY_GLOW).multiplyScalar(GLOW * pulse);
+    this.ventMat.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.35 + w * 0.6 + Math.sin(this.time * 3) * 0.1));
 
+    if (this.warning > 0) {
+      this.warning -= dt;
+      if (this.warning <= 0) {
+        // Out they come, from the mouth.
+        this.mouth.getWorldPosition(this.tmp);
+        for (let i = 0; i < HIVE_BROOD; i++) {
+          const s = new Swarmer(this.hpMul);
+          const a = Math.random() * Math.PI * 2;
+          spawn(s, this.tmp.x + Math.cos(a) * 2, this.tmp.z + Math.sin(a) * 2);
+          this.own.push(s);
+          Turret.brood.add(s);
+        }
+      }
+      return;
+    }
     this.cooldown -= dt;
     if (this.cooldown <= 0) {
-      this.cooldown = 3 + Math.random() * 1.2;
-      if (!awake) return;
-      this.muzzle.getWorldPosition(this.tmp);
-      mortars.fire(this.tmp, ship);
+      this.cooldown = 5 + Math.random() * 2;
+      if (awake && this.own.length + HIVE_BROOD <= HIVE_MAX_OWN && Turret.brood.size + HIVE_BROOD <= HIVE_MAX_ALL) this.warning = 0.9;
     }
   }
 }

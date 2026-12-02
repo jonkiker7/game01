@@ -151,10 +151,10 @@ export const CONVERSATIONS: Conversation[] = [
     when: (s) => s.runs >= 4,
     lines: [
       { who: 'rook', mood: 'neutral', text: "You keep coming back. Most don't. The last pilot did, for a while." },
-      { who: 'rook', mood: 'sad', text: "They used to sit right where you're standing. Talked about the towers like they were... listening." },
+      { who: 'rook', mood: 'sad', text: "They used to sit right where you're standing. Talked about the hives like they were... listening." },
       {
         choices: [
-          { text: 'Listening?', reply: [{ who: 'rook', mood: 'annoyed', text: "Forget I said it. Go break some towers." }] },
+          { text: 'Listening?', reply: [{ who: 'rook', mood: 'annoyed', text: "Forget I said it. Go break some hives." }] },
           { text: 'Sounds like a ghost story.', reply: [{ who: 'rook', mood: 'neutral', text: 'Out here, those tend to be true.' }] },
         ],
       },
@@ -183,7 +183,7 @@ export const CONVERSATIONS: Conversation[] = [
     priority: 60,
     when: (s) => s.runs >= 2,
     lines: [
-      { who: 'juno', mood: 'neutral', text: 'I used to run cargo through this system, you know. Before the Bloom. Before the towers.' },
+      { who: 'juno', mood: 'neutral', text: 'I used to run cargo through this system, you know. Before the Bloom. Before the hives.' },
       { who: 'juno', mood: 'sad', text: 'Whole cities down there, once. Now it grows jungle and guns.' },
       { who: 'juno', mood: 'happy', text: "Anyway! Enough gloom. Let's talk about your helmet." },
     ],
