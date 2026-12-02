@@ -528,3 +528,5 @@ Newest last. Each entry is what was decided and why.
   too hard, the Thornbloom's thorns plus bombs were too much, and the Sporecap felt like it was doing nothing.
 - **2026-12-02** Plants, Pulsars and hives are placed clear of tree canopies and other tall props. A
   Thornbloom had spawned in the middle of a giant tree.
+- **2026-12-02** The side-thruster flames are half as long during the hangar takeoff. They looked
+  about twice too long there. In-flight flames are unchanged.
