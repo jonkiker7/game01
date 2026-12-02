@@ -36,6 +36,7 @@ const CAM_FORWARD = new THREE.Vector2(-1, -1).normalize();
 const PAD = new THREE.Vector3(SPOTS.pad.x, heightAt(SPOTS.pad.x, SPOTS.pad.z), SPOTS.pad.z);
 const BAY_EXIT = new THREE.Vector3(SPOTS.bayExit.x, PAD.y + 30, SPOTS.bayExit.z);
 const DOOR_RANGE = 6; // doors slide open when you're this close
+const LAUNCH_SIDE_FLAME = 0.5; // side flames at half length during the takeoff, so they read as thrusters
 const SEE_THROUGH = 0.15; // how solid a wall stays when it's faded out of your way
 
 /** A wall piece's own materials (so it can fade alone) and its ink outlines. */
@@ -860,9 +861,10 @@ export class HomeBase {
 
   /**
    * The parked ship's engines, animated like the flying ship's (see Ship.updateVisuals): rear
-   * flames grow with `throttle`, and each side thruster fires with its own push (0..1).
+   * flames grow with `throttle`, and each side thruster fires with its own push (0..1);
+   * `sideLen` scales how long the side flames are.
    */
-  private animateShip(dt: number, throttle: number, left: number, right: number): void {
+  private animateShip(dt: number, throttle: number, left: number, right: number, sideLen = 1): void {
     const parts = this.shipParts;
     if (!parts) return;
     this.flameLen = dt ? damp(this.flameLen, throttle, throttle > this.flameLen ? 10 : 6, dt) : throttle;
@@ -878,7 +880,7 @@ export class HomeBase {
       const k = this.thrust[i];
       th.obj.visible = k > 0.03;
       const flicker = 0.85 + Math.sin(this.time * 55 + i * 2) * 0.15;
-      th.obj.scale.set(0.6 + k * 0.6, Math.max(0.01, k * flicker * 1.4), 0.6 + k * 0.6);
+      th.obj.scale.set(0.6 + k * 0.6, Math.max(0.01, k * flicker * 1.4 * sideLen), 0.6 + k * 0.6);
     }
   }
 
@@ -933,7 +935,7 @@ export class HomeBase {
     // Side thrusters: both push it up while lifting; while turning, the outside one fires harder.
     const turnRate = dt > 0 ? (ship.rotation.y - before) / dt : 0;
     const turnPush = Math.min(1, Math.abs(turnRate) / 1.5);
-    this.animateShip(dt, throttle, lift + (turnRate < 0 ? turnPush : 0), lift + (turnRate > 0 ? turnPush : 0));
+    this.animateShip(dt, throttle, lift + (turnRate < 0 ? turnPush : 0), lift + (turnRate > 0 ? turnPush : 0), LAUNCH_SIDE_FLAME);
     this.engineMat.color.set('#6ff7ff').multiplyScalar(1.8 * (t > 1.3 ? 1.6 : 1) * (t > 3.1 ? 1.3 : 1));
 
     // Camera: drift from the pilot to the ship, pulling back as it leaves.
