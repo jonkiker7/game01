@@ -54,8 +54,10 @@ interface PlanetSpec {
  * and a few enemies of its own.
  */
 export const CONSTANT_SPECIES: Species[] = ['drone', 'swarmer'];
-/** The jungle teaches you to fly: rooted plants to weave between (Sporecaps and Pulsars). */
-const JUNGLE_POOL: Species[] = ['pulsar', 'sporecap'];
+/** The jungle teaches you to fly: its own plants to weave between (Thornblooms and Sporecaps; no Pulsars). */
+const JUNGLE_POOL: Species[] = ['sporecap'];
+/** How often each type comes in the jungle's waves: mostly flyers, each plant just 1 spawn in 10. */
+const JUNGLE_WAVES: Partial<Record<Species, number>> = { drone: 5, swarmer: 3, thornbloom: 1, sporecap: 1 };
 /** Desert and ice (for now): the rest of the common enemies. */
 const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.includes(s));
 
@@ -126,7 +128,7 @@ const BONUS_SALVAGE_PER_KILL = 5;
 /** After a planet's bonus round, the next planet starts with at least this much armor. */
 const NEXT_PLANET_ARMOR = 0.75;
 /** The jungle garden: one plant per this many square units of arena, at most GARDEN_MAX. */
-const GARDEN_AREA = 1800;
+const GARDEN_AREA = 2500;
 const GARDEN_MAX = 30;
 /** Warm-ups get just a few plants (this many, picked at random), however big the arena. */
 const GARDEN_WARMUP = [3, 5];
@@ -537,8 +539,8 @@ export class Run {
     const away = { x: this.d.ship.root.position.x, z: this.d.ship.root.position.z, r: 75 };
     // This planet's waves: `spawn` × as many at once, arriving `spawn` × as often.
     const more = this.planet.spawn;
-    // The jungle sends drones twice as often as swarmer packs (its plants are the main event).
-    const waveTypes: Species[] = this.planet.id === 'jungle' ? [...types, ...types.filter((t) => t === 'drone')] : types;
+    // The jungle's waves are mostly flyers (its garden is where the plants are).
+    const waveTypes: Species[] = this.planet.id === 'jungle' ? types.flatMap((t) => Array<Species>(JUNGLE_WAVES[t] ?? 1).fill(t)) : types;
     const waves = (max: number, interval: number) => ({ types: waveTypes, max: Math.round(max * more), interval: interval / more });
     this.boss = null;
     if (this.kind === 'relays') {
@@ -827,7 +829,7 @@ export class Run {
   /**
    * The jungle's garden: infected plants planted all across the arena, about one per
    * GARDEN_AREA square units (just 3–5 in warm-ups), for you to weave between. Thornblooms mostly,
-   * with this mission's other rooted plant (Sporecap or Pulsar) mixed in.
+   * with Sporecaps mixed in.
    */
   private plantGarden(warmup: boolean): void {
     // How much flyable ground the arena has (sampled on a grid).

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type Ctx, Enemy, ENEMY_COLORS, ENEMY_GLOW } from './EnemyBase';
-import { Crawler, Pulsar, Swarmer } from './EnemyTypes';
+import { Crawler, Swarmer } from './EnemyTypes';
+import { Thornbloom } from './Natives';
 import { addOutlines, GLOW, glow, rimToon, toon } from './materials';
 import { approachAngle } from './math';
 import type { Blip } from './Radar';
@@ -867,7 +868,7 @@ export class JungleTitan extends Boss {
       this.summonTimer = this.phase2 ? 11 : 15;
       if (this.adds.length < (this.phase2 ? 9 : 5)) {
         for (let i = 0; i < 4; i++) this.summon(ctx, new Swarmer(1), 28);
-        if (this.phase2 && !this.adds.some((a) => a.species === 'pulsar')) this.summon(ctx, new Pulsar(1), 40);
+        if (this.phase2 && !this.adds.some((a) => a.species === 'thornbloom')) this.summon(ctx, new Thornbloom(1), 40); // (no Pulsars in the jungle)
       }
     }
 
