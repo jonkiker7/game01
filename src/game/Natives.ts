@@ -1,0 +1,513 @@
+import * as THREE from 'three';
+import { type Ctx, Enemy, ENEMY_COLORS, ENEMY_GLOW } from './EnemyBase';
+import { addOutlines, GLOW, glow } from './materials';
+import { approachAngle } from './math';
+import { HOVER_HEIGHT } from './Ship';
+import type { World } from './World';
+
+/*
+ * Native creatures: each planet's own wildlife, taken over by the Swarm. Every one carries the
+ * same signs of infection (lumpy growths in the planet's enemy colour, with glowing red nodes),
+ * so you can tell at a glance it's hostile even the first time you meet it.
+ *   Thornbloom      (jungle)  a rooted flower that opens up and sprays a fan of thorns, and
+ *                             every other time also lobs a seed bomb (like a tower)
+ *   Carrion Vulture (desert)  circles high, marks a lane, dives down it, then wheels round and
+ *                             dives back the other way; it attacks more often when you're hurt
+ *   Snow Owl        (ice)     almost invisible against the snow (only its eyes show) and can't
+ *                             be locked on to; it shows itself to throw fans of ice feathers
+ */
+
+const flyY = (world: World, x: number, z: number) => world.heightAt(x, z) + HOVER_HEIGHT;
+const facing = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+
+/** Ease a velocity toward a target velocity. */
+function steer(v: THREE.Vector2, tx: number, tz: number, max: number, accel: number, dt: number): void {
+  const len = Math.hypot(tx, tz);
+  if (len > max) {
+    tx = (tx / len) * max;
+    tz = (tz / len) * max;
+  }
+  const k = 1 - Math.exp(-accel * dt);
+  v.x += (tx - v.x) * k;
+  v.y += (tz - v.y) * k;
+}
+
+/** A native's infection: lumpy growths at the given spots ([x, y, z, size]), each with a glowing node. */
+function infest(onto: THREE.Object3D, spots: number[][], growth: THREE.Material, node: THREE.Material): void {
+  for (const [x, y, z, s] of spots) {
+    const lump = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), growth);
+    lump.position.set(x, y, z);
+    lump.rotation.set(x * 3, y * 5, z * 7);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(s * 0.45, 8, 6), node);
+    dot.position.set(x, y + s * 0.7, z);
+    dot.userData.noOutline = true;
+    onto.add(lump, dot);
+  }
+}
+
+/** A fan of `count` shots spread over `spread` radians, centred on the direction `aim`. */
+function fan(ctx: Ctx, from: THREE.Vector3, aim: number, count: number, spread: number, speed: number, damage: number, travel: number): void {
+  for (let i = 0; i < count; i++) {
+    const a = aim + (count > 1 ? (i / (count - 1) - 0.5) * spread : 0);
+    ctx.shots.fire(from, -Math.sin(a), -Math.cos(a), speed, ctx.ship.root.position.y, travel, damage, 3.5);
+  }
+}
+
+// ---------------------------------------------------------------- Thornbloom (jungle)
+
+/** As tall as a tower, so its bulb stands up above the jungle's canopy. */
+const BLOOM_HEIGHT = 12;
+const BLOOM_RANGE = 65;
+
+export class Thornbloom extends Enemy {
+  readonly radius = 3.2;
+  readonly kind = 'ground';
+  readonly species = 'thornbloom';
+  readonly hitBottom = BLOOM_HEIGHT - 3;
+  readonly hitTop = BLOOM_HEIGHT + 3;
+  readonly aimHeight = BLOOM_HEIGHT;
+  private state: 'closed' | 'opening' | 'open' = 'closed';
+  private timer = 2.5 + Math.random() * 1.5; // a grace period after it sprouts
+  private volleys = 0;
+  private open = 0; // 0 closed .. 1 fully open
+  private readonly head = new THREE.Group();
+  private readonly petals: THREE.Object3D[] = [];
+  private readonly core = glow(ENEMY_GLOW, {}, 1.4);
+  private readonly node = glow(ENEMY_GLOW, {}, 1.3);
+  private readonly tmp = new THREE.Vector3();
+
+  constructor(hpMul = 1) {
+    super(80 * hpMul);
+    this.salvage = 6;
+    this.weight = 1.5;
+    this.dropChance = 0.35;
+    const stem = this.mat('#2f7d3a', false);
+    const leaf = this.mat('#3f9b45', false);
+    const petal = this.mat(ENEMY_COLORS.armor);
+    // A thick, slightly curved stalk with big leaves at its foot.
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.6, BLOOM_HEIGHT, 7), stem);
+    stalk.position.y = BLOOM_HEIGHT / 2;
+    stalk.rotation.z = 0.06;
+    for (let i = 0; i < 4; i++) {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), leaf);
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      l.scale.set(2.6, 0.25, 1.1);
+      l.position.set(Math.cos(a) * 2.2, 0.6, Math.sin(a) * 2.2);
+      l.rotation.set(0, -a, 0.35);
+      this.root.add(l);
+    }
+    // The bulb: a glowing core inside five petals that open out.
+    this.head.position.y = BLOOM_HEIGHT;
+    this.head.scale.setScalar(1.6);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), this.core);
+    core.position.y = 0.6;
+    core.userData.noOutline = true;
+    this.head.add(core);
+    for (let i = 0; i < 5; i++) {
+      const pivot = new THREE.Group();
+      pivot.rotation.y = (i / 5) * Math.PI * 2;
+      const tilt = new THREE.Group();
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), petal);
+      m.scale.set(1.1, 2.2, 0.45);
+      m.position.set(0, 1.9, 0.9);
+      tilt.add(m);
+      pivot.add(tilt);
+      this.petals.push(tilt);
+      this.head.add(pivot);
+    }
+    for (let i = 0; i < 7; i++) {
+      const thorn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.1, 4), this.mat('#d9e8a0', false));
+      const a = i * 2.4;
+      const y = 2 + i * 1.3;
+      thorn.position.set(Math.cos(a) * 1.05, y, Math.sin(a) * 1.05);
+      thorn.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
+      this.root.add(thorn);
+    }
+    this.root.add(stalk, this.head);
+    // The Swarm's growths, up the stalk and on the bulb.
+    infest(this.root, [[1.1, 4, 0.4, 0.8], [-1.0, 7.5, -0.3, 0.65], [0.4, 2, -1.3, 0.7], [0.6, 10, 0.7, 0.55]], this.mat(ENEMY_COLORS.body, false), this.node);
+    this.setOpen(0);
+    addOutlines(this.root);
+  }
+
+  private setOpen(k: number): void {
+    this.open = k;
+    for (const t of this.petals) t.rotation.x = 0.25 + k * 1.05;
+  }
+
+  protected think(ctx: Ctx): void {
+    const { ship, world, dt, mortars } = ctx;
+    const p = this.root.position;
+    p.y = world.heightAt(p.x, p.z);
+    const { dx, dz, dist } = this.distanceTo(ship);
+    const awake = ship.alive && dist < BLOOM_RANGE;
+    // It sways a little, and turns its bulb to follow you.
+    this.head.rotation.z = Math.sin(this.time * 1.3) * 0.06;
+    if (awake) this.head.rotation.y = approachAngle(this.head.rotation.y, facing(dx, dz), 1.5 * dt);
+    this.timer -= dt;
+    if (this.state === 'closed') {
+      this.setOpen(Math.max(0, this.open - dt * 3));
+      this.core.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 0.6);
+      if (this.timer <= 0 && awake) {
+        this.state = 'opening';
+        this.timer = 0.7;
+      }
+    } else if (this.state === 'opening') {
+      // The tell: the petals peel open and the core flares.
+      this.setOpen(Math.min(1, this.open + dt * 1.6));
+      this.core.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (1.3 + Math.sin(this.time * 30) * 0.5));
+      if (this.timer <= 0) {
+        this.state = 'open';
+        this.timer = 0.9;
+        this.volleys++;
+        this.tmp.set(p.x, p.y + BLOOM_HEIGHT + 1, p.z);
+        // A fan of thorns at you...
+        fan(ctx, this.tmp, facing(dx, dz), 5, 0.9, 22, 6, 9);
+        // ...and every other time a seed bomb too.
+        if (this.volleys % 2 === 0) mortars.fire(this.tmp, ship);
+      }
+    } else {
+      this.setOpen(1);
+      this.core.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 1.6);
+      if (this.timer <= 0) {
+        this.state = 'closed';
+        this.timer = 2.4 + Math.random() * 1;
+      }
+    }
+    this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.8 + Math.sin(this.time * 4) * 0.3));
+  }
+}
+
+// ---------------------------------------------------------------- Carrion Vulture (desert)
+
+const VULTURE_LANE_WIDTH = 4.6;
+const VULTURE_DIVE_SPEED = 95;
+
+export class Vulture extends Enemy {
+  readonly radius = 2;
+  readonly kind = 'drone';
+  readonly species = 'vulture';
+  readonly hitBottom = -2;
+  readonly hitTop = 2.2;
+  readonly aimHeight = 0;
+  private state: 'circle' | 'aim' | 'dive' | 'turn' = 'circle';
+  private timer = 2.5 + Math.random() * 2;
+  private pass = 0; // 1 = diving out, 2 = diving back
+  private readonly vel = new THREE.Vector2();
+  private readonly dir = new THREE.Vector2();
+  private diveLeft = 0;
+  private hitDone = false;
+  private readonly orbitDir = Math.random() < 0.5 ? 1 : -1;
+  private readonly wings: THREE.Object3D[] = [];
+  private readonly body = new THREE.Group();
+  private readonly lane: THREE.Mesh;
+  private readonly laneMat = glow('#ff3d3d', { transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }, 1.4);
+  private readonly eye = glow(ENEMY_GLOW, {}, 1.8);
+  private readonly node = glow(ENEMY_GLOW, {}, 1.3);
+
+  constructor(hpMul = 1) {
+    super(40 * hpMul);
+    this.salvage = 4;
+    // Dark feathers (they stand out against the pale sand), a bare pinkish head and neck.
+    const feathers = this.mat('#2c1d26');
+    const skin = this.mat('#d8a99a');
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), feathers);
+    torso.scale.set(1, 0.8, 1.7);
+    const ruff = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.32, 6, 12), this.mat('#e8ddd0'));
+    ruff.position.set(0, 0.2, -1.4);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 1.2, 6), skin);
+    neck.rotation.x = Math.PI / 2 - 0.3;
+    neck.position.set(0, 0.35, -2);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), skin);
+    head.position.set(0, 0.55, -2.6);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.9, 5), this.mat('#f2d38a'));
+    beak.rotation.x = -Math.PI / 2 - 0.4;
+    beak.position.set(0, 0.4, -3.2);
+    for (const s of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 4), this.eye);
+      e.position.set(s * 0.3, 0.7, -2.85);
+      e.userData.noOutline = true;
+      this.body.add(e);
+    }
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.6, 4), feathers);
+    tail.rotation.x = Math.PI / 2;
+    tail.scale.set(1.4, 1, 0.25);
+    tail.position.z = 2.1;
+    this.body.add(torso, ruff, neck, head, beak, tail);
+    // Long broad wings with fingered tips.
+    for (const s of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(s * 0.8, 0.3, -0.2);
+      const wing = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), feathers);
+      wing.scale.set(2.6, 0.16, 1.05);
+      wing.position.set(s * 2.4, 0, 0.1);
+      const covert = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), this.mat('#4a3340'));
+      covert.scale.set(1.5, 0.2, 0.7);
+      covert.position.set(s * 1.6, 0.06, -0.3);
+      pivot.add(wing, covert);
+      for (let f = 0; f < 3; f++) {
+        const finger = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 0.3), feathers);
+        finger.position.set(s * 5.2, 0, -0.45 + f * 0.45);
+        finger.rotation.y = s * (0.15 - f * 0.15);
+        pivot.add(finger);
+      }
+      // The Swarm has grown into its wings.
+      infest(pivot, [[s * 1.8, 0.15, 0.2, 0.45], [s * 3.4, 0.15, -0.2, 0.38]], this.mat(ENEMY_COLORS.armor), this.node);
+      pivot.userData.side = s;
+      this.wings.push(pivot);
+      this.body.add(pivot);
+    }
+    infest(this.body, [[0, 0.75, 0.3, 0.55]], this.mat(ENEMY_COLORS.armor), this.node);
+    this.root.add(this.body);
+    this.lane = new THREE.Mesh(new THREE.BoxGeometry(VULTURE_LANE_WIDTH, 0.1, 1), this.laneMat);
+    this.lane.visible = false;
+    this.lane.userData.noOutline = true;
+    this.lane.userData.keepSize = true;
+    this.root.add(this.lane);
+    addOutlines(this.body);
+  }
+
+  /** Point the dive lane along `dir` for `len` units (it lies in world space, not turning with the bird). */
+  private showLane(len: number): void {
+    this.lane.scale.z = len;
+    this.lane.rotation.y = facing(this.dir.x, this.dir.y) - this.root.rotation.y;
+    const a = this.lane.rotation.y;
+    this.lane.position.set(-Math.sin(a) * (len / 2), -1.2, -Math.cos(a) * (len / 2));
+    this.lane.visible = true;
+  }
+
+  protected think({ ship, world, dt, onScreen }: Ctx): void {
+    const p = this.root.position;
+    const { dx, dz, dist } = this.distanceTo(ship);
+    const nx = dist > 0.01 ? dx / dist : 0;
+    const nz = dist > 0.01 ? dz / dist : 0;
+    const flap = this.state === 'dive' ? 0 : this.state === 'circle' ? Math.sin(this.time * 3.2) * 0.35 : Math.sin(this.time * 9) * 0.5;
+    for (const w of this.wings) w.rotation.z = w.userData.side * (flap + (this.state === 'dive' ? -0.5 : 0.05));
+    this.timer -= dt;
+    if (this.state === 'circle') {
+      // Wheel around you in a wide circle, waiting for an opening (sooner when you're hurt).
+      const radial = (dist - 32) * 0.9;
+      steer(this.vel, nx * radial - nz * this.orbitDir * 24, nz * radial + nx * this.orbitDir * 24, 26, 1.6, dt);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(this.vel.x, this.vel.y), 3 * dt);
+      this.body.rotation.z = -this.orbitDir * 0.35; // banking into the turn
+      if (this.timer <= 0 && ship.alive && dist < 60 && onScreen(this)) {
+        this.state = 'aim';
+        this.timer = 0.85;
+        this.pass = 1;
+        this.dir.set(nx, nz);
+        this.diveLeft = dist + 24;
+        this.root.rotation.y = facing(nx, nz);
+        this.showLane(this.diveLeft);
+      }
+    } else if (this.state === 'aim' || this.state === 'turn') {
+      // The tell: it hangs in the air, wings beating, over the lane it's about to dive down.
+      steer(this.vel, 0, 0, 26, 9, dt);
+      this.body.rotation.z *= 1 - Math.min(1, dt * 8);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(this.dir.x, this.dir.y), 10 * dt);
+      this.showLane(this.diveLeft);
+      this.laneMat.opacity = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(this.time * 30));
+      if (this.timer <= 0) {
+        this.state = 'dive';
+        this.lane.visible = false;
+        this.hitDone = false;
+        this.vel.copy(this.dir).multiplyScalar(VULTURE_DIVE_SPEED);
+      }
+    } else {
+      this.diveLeft -= VULTURE_DIVE_SPEED * dt;
+      if (!this.hitDone && ship.alive && ship.invulnerable <= 0 && dist < VULTURE_LANE_WIDTH) {
+        ship.damage(14);
+        this.hitDone = true;
+      }
+      if (this.diveLeft <= 0) {
+        if (this.pass === 1) {
+          // Wheel round and come back down the same lane.
+          this.pass = 2;
+          this.state = 'turn';
+          this.timer = 0.6;
+          this.dir.multiplyScalar(-1);
+          this.diveLeft = Math.hypot(ship.root.position.x - p.x, ship.root.position.z - p.z) + 24;
+          this.vel.multiplyScalar(0.2);
+        } else {
+          this.state = 'circle';
+          const hurt = ship.armor < ship.stats.maxArmor * 0.4;
+          this.timer = (3.4 + Math.random() * 1.6) * (hurt ? 0.5 : 1);
+          this.vel.multiplyScalar(0.2);
+        }
+      }
+    }
+    p.x += this.vel.x * dt;
+    p.z += this.vel.y * dt;
+    p.y = flyY(world, p.x, p.z) + (this.state === 'dive' ? 0 : 1 + Math.sin(this.time * 1.6) * 0.5);
+    this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.8 + Math.sin(this.time * 4) * 0.3));
+    this.eye.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (this.state === 'aim' || this.state === 'turn' ? 2.4 : 1.2));
+  }
+}
+
+// ---------------------------------------------------------------- Snow Owl (ice)
+
+/** How see-through the owl is while hidden (0 = invisible). */
+const OWL_HIDDEN = 0.13;
+
+export class SnowOwl extends Enemy {
+  readonly radius = 1.9;
+  readonly kind = 'drone';
+  readonly species = 'owl';
+  readonly hitBottom = -2;
+  readonly hitTop = 2.2;
+  readonly aimHeight = 0;
+  private state: 'stalk' | 'reveal' | 'volley' | 'fade' = 'stalk';
+  private timer = 2.5 + Math.random() * 2;
+  private shown = OWL_HIDDEN; // current opacity
+  private shimmer = 0; // a hit makes it flicker into view for a moment
+  private volleys = 0;
+  private orbit = Math.random() * Math.PI * 2;
+  private readonly orbitDir = Math.random() < 0.5 ? 1 : -1;
+  private readonly vel = new THREE.Vector2();
+  private readonly wings: THREE.Object3D[] = [];
+  private readonly body = new THREE.Group();
+  private readonly fading: THREE.MeshToonMaterial[] = [];
+  private readonly outlines: THREE.Object3D[] = [];
+  private readonly eye = glow(ENEMY_GLOW, {}, 2);
+  private readonly node = glow(ENEMY_GLOW, { transparent: true }, 1.3);
+  private readonly tmp = new THREE.Vector3();
+
+  constructor(hpMul = 1) {
+    super(38 * hpMul);
+    this.salvage = 4;
+    const white = this.fade('#f2f7ff');
+    const grey = this.fade('#c9d6e8');
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 10), white);
+    torso.scale.set(1, 0.85, 1.3);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), white);
+    face.position.set(0, 0.55, -1.05);
+    for (const s of [-1, 1]) {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 4), grey);
+      tuft.position.set(s * 0.55, 1.35, -1.0);
+      tuft.rotation.z = -s * 0.35;
+      // The eyes always show: two red points drifting over the snow.
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), this.eye);
+      e.position.set(s * 0.38, 0.75, -1.85);
+      e.userData.noOutline = true;
+      this.body.add(tuft, e);
+    }
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 4), grey);
+    beak.rotation.x = -Math.PI / 2 - 0.6;
+    beak.position.set(0, 0.45, -1.95);
+    this.body.add(torso, face, beak);
+    // Broad rounded wings, flecked grey.
+    for (const s of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(s * 0.9, 0.3, 0);
+      const wing = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), white);
+      wing.scale.set(2.4, 0.18, 1.2);
+      wing.position.x = s * 2.2;
+      const fleck = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 4), grey);
+      fleck.scale.set(1.1, 0.2, 0.6);
+      fleck.position.set(s * 3.2, 0.05, 0.35);
+      pivot.add(wing, fleck);
+      infest(pivot, [[s * 1.6, 0.18, -0.2, 0.42]], this.fade(ENEMY_COLORS.armor), this.node);
+      pivot.userData.side = s;
+      this.wings.push(pivot);
+      this.body.add(pivot);
+    }
+    infest(this.body, [[0, 1.0, 0.5, 0.5]], this.fade(ENEMY_COLORS.armor), this.node);
+    this.root.add(this.body);
+    addOutlines(this.body);
+    this.body.traverse((o) => {
+      if (o.userData.isOutline) this.outlines.push(o);
+    });
+    this.applyShown();
+  }
+
+  /** A body material that can fade out (the camouflage). */
+  private fade(color: string): THREE.MeshToonMaterial {
+    const m = this.mat(color);
+    m.transparent = true;
+    this.fading.push(m);
+    return m;
+  }
+
+  private applyShown(): void {
+    const k = Math.max(this.shown, this.shimmer > 0 ? 0.55 : 0);
+    for (const m of this.fading) m.opacity = k;
+    for (const o of this.outlines) o.visible = k > 0.6;
+  }
+
+  /** Hidden, it can't be picked by aim assist or missile lock-on. */
+  get aimable(): boolean {
+    return this.shown > 0.5;
+  }
+
+  damage(amount: number, blast = false): void {
+    super.damage(amount, blast);
+    this.shimmer = 0.5;
+  }
+
+  protected think(ctx: Ctx): void {
+    const { ship, world, dt, onScreen } = ctx;
+    const p = this.root.position;
+    const { dx, dz, dist } = this.distanceTo(ship);
+    this.timer -= dt;
+    this.shimmer = Math.max(0, this.shimmer - dt);
+    const spread = this.state === 'reveal' || this.state === 'volley';
+    for (const w of this.wings) w.rotation.z = w.userData.side * (spread ? 0.25 + Math.sin(this.time * 14) * 0.15 : Math.sin(this.time * 4) * 0.2);
+    if (this.state === 'stalk') {
+      // Glide around you, almost invisible against the snow.
+      this.orbit += this.orbitDir * dt * 0.5;
+      const tx = ship.root.position.x + Math.cos(this.orbit) * 26 - p.x;
+      const tz = ship.root.position.z + Math.sin(this.orbit) * 26 - p.z;
+      steer(this.vel, tx * 1.5, tz * 1.5, 18, 2, dt);
+      this.shown = Math.max(OWL_HIDDEN, this.shown - dt * 2);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(this.vel.x, this.vel.y), 3 * dt);
+      if (this.timer <= 0 && ship.alive && dist < 55 && onScreen(this)) {
+        this.state = 'reveal';
+        this.timer = 0.7;
+      }
+    } else if (this.state === 'reveal') {
+      // The tell: it fades into view, wings spread, eyes flaring.
+      steer(this.vel, 0, 0, 18, 6, dt);
+      this.shown = Math.min(1, this.shown + dt * 2.5);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(dx, dz), 8 * dt);
+      if (this.timer <= 0) {
+        this.state = 'volley';
+        this.timer = 0.4;
+        this.volleys = 0;
+      }
+    } else if (this.state === 'volley') {
+      // Two fans of ice feathers, the second filling the gaps of the first.
+      steer(this.vel, 0, 0, 18, 6, dt);
+      this.shown = 1;
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(dx, dz), 6 * dt);
+      if (this.timer <= 0) {
+        this.tmp.set(p.x, p.y, p.z);
+        const aim = facing(dx, dz) + (this.volleys === 1 ? 0.12 : 0);
+        fan(ctx, this.tmp, aim, 5, 0.95, 24, 7, 1);
+        this.volleys++;
+        this.timer = 0.4;
+        if (this.volleys >= 2) {
+          this.state = 'fade';
+          this.timer = 0.9;
+          // Swoop off to the other side of you while it fades away.
+          this.orbit += Math.PI * (0.6 + Math.random() * 0.5) * this.orbitDir;
+        }
+      }
+    } else {
+      const tx = ship.root.position.x + Math.cos(this.orbit) * 26 - p.x;
+      const tz = ship.root.position.z + Math.sin(this.orbit) * 26 - p.z;
+      steer(this.vel, tx * 3, tz * 3, 40, 3, dt);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(this.vel.x, this.vel.y), 6 * dt);
+      this.shown = Math.max(OWL_HIDDEN, this.shown - dt * 1.4);
+      if (this.timer <= 0) {
+        this.state = 'stalk';
+        this.timer = 3 + Math.random() * 1.6;
+      }
+    }
+    p.x += this.vel.x * dt;
+    p.z += this.vel.y * dt;
+    p.y = flyY(world, p.x, p.z) + Math.sin(this.time * 2) * 0.4;
+    this.applyShown();
+    this.eye.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (this.state === 'reveal' ? 2.6 + Math.sin(this.time * 30) * 0.6 : 1.4));
+    this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 1.1);
+    this.node.opacity = Math.max(this.shown, this.shimmer > 0 ? 0.55 : 0); // the growths hide with it
+  }
+}

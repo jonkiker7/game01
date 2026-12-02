@@ -20,6 +20,7 @@ import type { World } from './World';
 import { type Boss, type BossId, createBoss, setDroneFactory } from './Bosses';
 import { castShadows } from './Shadows';
 import { Crawler, Lancer, Mine, MineLayer, Pulsar, Sniper, Swarmer } from './EnemyTypes';
+import { SnowOwl, Thornbloom, Vulture } from './Natives';
 
 export { Enemy, type Species } from './EnemyBase';
 /**
@@ -249,6 +250,12 @@ export function createEnemy(species: Species, hpMul: number): Enemy {
       return new MineLayer(hpMul);
     case 'pulsar':
       return new Pulsar(hpMul);
+    case 'thornbloom':
+      return new Thornbloom(hpMul);
+    case 'vulture':
+      return new Vulture(hpMul);
+    case 'owl':
+      return new SnowOwl(hpMul);
     case 'mine':
       return new Mine();
     case 'turret':
@@ -262,6 +269,10 @@ setDroneFactory(() => new Drone(1));
 
 /** The mobile species a zone can draw its pair from. */
 export const ZONE_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'crawler', 'sniper', 'minelayer', 'pulsar'];
+/** The flying ones (every zone gets at least one: the game is mostly about air combat). */
+export const FLYING_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'sniper', 'minelayer', 'vulture', 'owl'];
+/** Each planet's own wildlife, taken over by the Swarm (see Natives.ts). */
+export const NATIVE_SPECIES: Species[] = ['thornbloom', 'vulture', 'owl'];
 
 /** A circular arena the fight is confined to. */
 export interface ArenaBounds {

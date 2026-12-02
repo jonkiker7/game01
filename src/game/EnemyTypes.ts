@@ -675,4 +675,7 @@ export const SPECIES_NAMES: Record<string, string> = {
   sniper: 'SNIPERS',
   minelayer: 'MINE LAYERS',
   pulsar: 'PULSARS',
+  thornbloom: 'THORNBLOOMS',
+  vulture: 'VULTURES',
+  owl: 'SNOW OWLS',
 };

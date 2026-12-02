@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Contract } from '../../base/Save';
-import { type Enemy, type EnemyManager, type Species, ZONE_SPECIES } from '../Enemies';
+import { type Enemy, type EnemyManager, FLYING_SPECIES, NATIVE_SPECIES, type Species, ZONE_SPECIES } from '../Enemies';
 import { type Boss, BOSS_NAMES, type BossId, Sandworm } from '../Bosses';
 import { type EnemyPalette, setEnemyPalette } from '../EnemyBase';
 import type { Hud } from '../Hud';
@@ -31,8 +31,10 @@ interface PlanetSpec {
   missions: number;
   /** Enemies' armor and damage, × the jungle's (the desert's 1.5×, the ice planet's 2×). */
   power: number;
-  /** How many enemy types each mission's waves mix. */
+  /** How many enemy types each mission's waves mix (the planet's native creature is always one). */
   types: number;
+  /** This planet's own wildlife, taken over by the Swarm: in every mission's waves here. */
+  native: Species;
   /** How many more enemies the waves bring, × the jungle's (more at once, arriving faster). */
   spawn: number;
   /** Enemy colours, picked to stand out against the planet. */
@@ -42,9 +44,9 @@ interface PlanetSpec {
 }
 /** The planets of a sortie, in order: each ends with its own boss and a bonus round. */
 export const PLANETS: PlanetSpec[] = [
-  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 2, spawn: 1.5, palette: 'orange', boss: 'titan' },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm' },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 4, spawn: 2, palette: 'crimson', boss: 'wyrm' },
+  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 2, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom' },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm', native: 'vulture' },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 4, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl' },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -554,18 +556,24 @@ export class Run {
   }
 
   /**
-   * This zone's enemy types (2 on the jungle, 3 on the desert, 4 on the ice planet), at random (towers don't count: they're the objective).
+   * This zone's enemy types (2 on the jungle, 3 on the desert, 4 on the ice planet): the planet's native, the rest at random (towers don't count: they're the objective).
    * For testing, `?enemies=swarmer,sniper` in the URL forces a pair (or a single type).
    */
   private pickPair(count: number): Species[] {
     const forced = new URLSearchParams(location.search).get('enemies');
     if (forced) {
-      const list = forced.split(',').filter((x): x is Species => ZONE_SPECIES.includes(x as Species));
+      const list = forced.split(',').filter((x): x is Species => ZONE_SPECIES.includes(x as Species) || NATIVE_SPECIES.includes(x as Species));
       if (list.length > 0) return list;
     }
+    // The planet's native creature, then the rest at random from the common enemies...
     const pool = [...ZONE_SPECIES];
-    const out: Species[] = [];
+    const out: Species[] = [this.planet.native];
     while (out.length < count && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    // ...always with something flying (the jungle's native is rooted to the ground).
+    if (!out.some((s) => FLYING_SPECIES.includes(s))) {
+      const flyers = pool.filter((s) => FLYING_SPECIES.includes(s));
+      out[out.length - 1] = flyers[Math.floor(Math.random() * flyers.length)];
+    }
     return out;
   }
 
