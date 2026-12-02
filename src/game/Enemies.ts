@@ -266,6 +266,8 @@ const ROOTED_AHEAD = 58;
 /** The jungle's garden: plants at least this far apart, and from where you arrive. */
 const GARDEN_SPACING = 20;
 const GARDEN_CLEAR = 40;
+/** Rooted enemies and hives keep this far (beyond its leaves) from any tree, so none grows out of a canopy. */
+const CANOPY_CLEAR = 2.5;
 
 /** How enemies arrive during an encounter. */
 export interface DroneWaves {
@@ -417,8 +419,10 @@ export class EnemyManager {
     const a = this.arena;
     const placed: { x: number; z: number }[] = [];
     for (let tries = 0; tries < count * 40 && placed.length < count; tries++) {
-      const x = a.x + (this.rand() * 2 - 1) * a.r;
-      const z = a.z + (this.rand() * 2 - 1) * a.r;
+      // Where it would really stand (on rock, off canyon edges), out from under the trees.
+      const spot = this.clearSpot(a.x + (this.rand() * 2 - 1) * a.r, a.z + (this.rand() * 2 - 1) * a.r);
+      if (!spot) continue;
+      const { x, z } = spot;
       if (a.inside ? !a.inside(x, z, 8) : Math.hypot(x - a.x, z - a.z) > a.r - 8) continue;
       if (Math.hypot(x - avoid.x, z - avoid.z) < GARDEN_CLEAR) continue;
       if (extraAvoid.some((v) => Math.hypot(x - v.x, z - v.z) < v.r)) continue;
@@ -429,6 +433,16 @@ export class EnemyManager {
       this.register(e, x, z);
     }
     return placed.length;
+  }
+
+  /**
+   * Whether a planted enemy at (x, z) would stand clear of tree canopies, checked where it will
+   * really stand (register moves ground enemies onto the nearest rock top, off canyon edges).
+   */
+  private clearSpot(x: number, z: number): { x: number; z: number } | null {
+    // A margin wider than any planted enemy, so register leaves it where it is.
+    const r = this.world.nearestRock(x, z, 4.5);
+    return this.world.clearOfProps(r.x, r.z, CANOPY_CLEAR) ? r : null;
   }
 
   /** One ordinary drone at (x, z): flight training's practice target. */
@@ -448,16 +462,20 @@ export class EnemyManager {
     for (let i = 0; i < count; i++) {
       let x = cx;
       let z = cz;
-      let bestD = -1;
-      for (let tries = 0; tries < (avoid ? 30 : 1); tries++) {
+      let bestD = -Infinity;
+      for (let tries = 0; tries < 30; tries++) {
         // Its own direction first; after a few tries, anywhere around.
         const a = tries > 5 ? this.rand() * Math.PI * 2 : start + (i / count) * Math.PI * 2 + (this.rand() - 0.5) * (tries ? 2.4 : 0.5);
         const r = count === 1 ? 0 : minR + this.rand() * (maxR - minR);
         const px = cx + Math.cos(a) * r;
         const pz = cz + Math.sin(a) * r;
-        const d = avoid ? Math.hypot(px - avoid.x, pz - avoid.z) : 0;
-        if (d > bestD) [x, z, bestD] = [px, pz, d];
-        if (!avoid || d >= avoid.r) break;
+        // Out from under the trees (a spot under a canopy only if nothing better turns up).
+        const spot = this.clearSpot(px, pz);
+        const [sx, sz] = spot ? [spot.x, spot.z] : [px, pz];
+        const clear = spot !== null;
+        const d = (avoid ? Math.hypot(sx - avoid.x, sz - avoid.z) : 1) - (clear ? 0 : 1000);
+        if (d > bestD) [x, z, bestD] = [sx, sz, d];
+        if (clear && (!avoid || d >= avoid.r)) break;
       }
       this.register(new Turret(this.hpMul), x, z);
     }
@@ -671,12 +689,20 @@ export class EnemyManager {
     const rooted = NATIVE_ROOTED.includes(species);
     const v = ship.velocity;
     const heading = v.length() > 3 ? Math.atan2(v.y, v.x) : Math.atan2(-Math.cos(ship.heading), -Math.sin(ship.heading));
-    for (let tries = 0; tries < 8; tries++) {
-      const a = rooted ? heading + (this.rand() - 0.5) * 1.2 : this.rand() * Math.PI * 2;
+    for (let tries = 0; tries < (rooted ? 24 : 8); tries++) {
+      const a = rooted ? heading + (this.rand() - 0.5) * (tries < 12 ? 1.2 : 2.4) : this.rand() * Math.PI * 2;
       const r = rooted ? ROOTED_AHEAD + this.rand() * 10 : 75 + this.rand() * 20;
       x = p.x + Math.cos(a) * r;
       z = p.z + Math.sin(a) * r;
-      if (this.arena.inside ? this.arena.inside(x, z, 6) : Math.hypot(x - this.arena.x, z - this.arena.z) < this.arena.r - 4) break;
+      const inside = this.arena.inside ? this.arena.inside(x, z, 6) : Math.hypot(x - this.arena.x, z - this.arena.z) < this.arena.r - 4;
+      // Plants keep out from under tree canopies.
+      if (!inside) continue;
+      if (!rooted) break;
+      const spot = this.clearSpot(x, z);
+      if (spot) {
+        [x, z] = [spot.x, spot.z];
+        break;
+      }
     }
     // Still outside after a few tries: pull it in to the arena's edge.
     const dx = x - this.arena.x;
