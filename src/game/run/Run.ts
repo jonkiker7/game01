@@ -125,10 +125,11 @@ const BONUS_TIME = 45;
 const BONUS_SALVAGE_PER_KILL = 5;
 /** After a planet's bonus round, the next planet starts with at least this much armor. */
 const NEXT_PLANET_ARMOR = 0.75;
-/** The jungle garden: one plant per this many square units of arena, at most GARDEN_MAX; warm-ups get a fraction. */
-const GARDEN_AREA = 900;
-const GARDEN_MAX = 60;
-const GARDEN_WARMUP = 0.5;
+/** The jungle garden: one plant per this many square units of arena, at most GARDEN_MAX. */
+const GARDEN_AREA = 1800;
+const GARDEN_MAX = 30;
+/** Warm-ups get just a few plants (this many, picked at random), however big the arena. */
+const GARDEN_WARMUP = [3, 5];
 /** The warm-ups (picked from these, no repeats). */
 const WARMUP_KINDS: EncounterKind[] = ['threats', 'relays', 'sweep', 'rescueLite', 'hive'];
 /** Warm-ups with a few drones about (3 at a time; the next 3 once they're shot down). */
@@ -824,7 +825,7 @@ export class Run {
 
   /**
    * The jungle's garden: infected plants planted all across the arena, about one per
-   * GARDEN_AREA square units (fewer in warm-ups), for you to weave between. Thornblooms mostly,
+   * GARDEN_AREA square units (just 3–5 in warm-ups), for you to weave between. Thornblooms mostly,
    * with this mission's other rooted plant (Sporecap or Pulsar) mixed in.
    */
   private plantGarden(warmup: boolean): void {
@@ -837,7 +838,8 @@ export class Run {
       for (let z = this.center.y - R; z <= this.center.y + R; z += step) if (sh.depth(x, z) > 8) cells++;
     }
     const area = cells * step * step;
-    const count = Math.round(Math.min(GARDEN_MAX, area / GARDEN_AREA) * (warmup ? GARDEN_WARMUP : 1));
+    const [lo, hi] = GARDEN_WARMUP;
+    const count = warmup ? lo + Math.floor(Math.random() * (hi - lo + 1)) : Math.round(Math.min(GARDEN_MAX, area / GARDEN_AREA));
     const extra = this.pair.filter((t) => t === 'sporecap' || t === 'pulsar');
     const species: Species[] = ['thornbloom', 'thornbloom', ...(extra.length ? extra : ['sporecap' as Species])];
     const p = this.d.ship.root.position;
