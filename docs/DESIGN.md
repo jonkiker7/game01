@@ -262,7 +262,7 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
 | Mine Layer | Common, air | Loops and drops proximity mines |
 | Shield Crawler | Common, ground | Front shield wears down and shatters; lobs bombs with landing rings (the bomb role moved here from towers) |
 | Pulsar | Common (desert, ice), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
-| Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. No thorns |
+| Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. Bombs stay up 1.2–2 s (close shots arc higher). No thorns |
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
 | Carrion Vulture | Desert native, air | Lane dive and a second pass |
 | Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
@@ -540,3 +540,6 @@ Newest last. Each entry is what was decided and why.
   are enough. Garden thinned to one plant per 2,500 square units. Jungle waves are now drones 5 :
   swarmers 3 : Thornbloom 1 : Sporecap 1, down from 2 plants in 5. Plants felt dense everywhere,
   most of all on Deliver the Cargo's narrow corridor.
+- **2026-12-02** Thornbloom bombs stay in the air at least 1.2 s (was 0.65 s), so point-blank shots
+  can be dodged; short shots arc higher instead of drifting. The 2 s maximum, and other mortars
+  (Shield Crawler, bosses), are unchanged.
