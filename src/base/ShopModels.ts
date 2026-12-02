@@ -87,6 +87,90 @@ export function upgradeModel(id: string): THREE.Group {
       g.add(housing, nozzle, band, flame);
       break;
     }
+    case 'reactive': {
+      // A curved hexagon shield plate with a glowing rim.
+      const plate = mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.35, 6), toon(CREAM));
+      plate.rotation.x = Math.PI / 2;
+      const inner = mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.45, 6), toon(ORANGE));
+      inner.rotation.x = Math.PI / 2;
+      const rim = mesh(new THREE.TorusGeometry(1.95, 0.08, 6, 6), glow('#7dff9a'));
+      rim.rotation.z = Math.PI / 6;
+      g.add(plate, inner, rim);
+      g.rotation.y = 0.5;
+      break;
+    }
+    case 'repairs': {
+      // A wrench crossed over a glowing green repair cross.
+      const handle = mesh(new THREE.BoxGeometry(0.4, 3.4, 0.25), toon(CREAM));
+      const jaw = mesh(new THREE.TorusGeometry(0.55, 0.22, 6, 12, Math.PI * 1.5), toon(CREAM), 0, 1.9, 0);
+      jaw.rotation.z = -Math.PI * 0.25;
+      const wrench = new THREE.Group();
+      wrench.add(handle, jaw);
+      wrench.rotation.z = 0.6;
+      const crossH = mesh(new THREE.BoxGeometry(1.5, 0.5, 0.3), glow('#7dff9a'), 0.9, -0.6, 0.4);
+      const crossV = mesh(new THREE.BoxGeometry(0.5, 1.5, 0.3), glow('#7dff9a'), 0.9, -0.6, 0.4);
+      g.add(wrench, crossH, crossV);
+      break;
+    }
+    case 'secondwind': {
+      // A green heart-shaped core caught in a rising ring of light.
+      const lobe = (x: number) => mesh(new THREE.SphereGeometry(0.75, 16, 12), glow('#7dff9a'), x, 0.35, 0);
+      const tip = mesh(new THREE.ConeGeometry(1.05, 1.5, 16), glow('#7dff9a'), 0, -0.75, 0);
+      tip.rotation.z = Math.PI;
+      const ring = mesh(new THREE.TorusGeometry(1.9, 0.1, 6, 36), toon(ORANGE), 0, -0.2, 0);
+      ring.rotation.x = Math.PI / 2 - 0.3;
+      g.add(lobe(-0.55), lobe(0.55), tip, ring);
+      break;
+    }
+    case 'firststrike': {
+      // A targeting reticle around a red arrowhead.
+      const ring = mesh(new THREE.TorusGeometry(1.7, 0.1, 6, 36), toon(CREAM));
+      for (let i = 0; i < 4; i++) {
+        const tick = mesh(new THREE.BoxGeometry(0.15, 0.7, 0.15), toon(ORANGE), Math.cos((i * Math.PI) / 2) * 1.7, Math.sin((i * Math.PI) / 2) * 1.7, 0);
+        tick.rotation.z = (i * Math.PI) / 2 + Math.PI / 2;
+        g.add(tick);
+      }
+      const arrow = mesh(new THREE.ConeGeometry(0.6, 1.6, 4), glow('#ff6b6b'));
+      arrow.rotation.z = -Math.PI / 4;
+      g.add(ring, arrow);
+      break;
+    }
+    case 'twin': {
+      // Two thruster nozzles side by side, both lit.
+      for (const x of [-0.95, 0.95]) {
+        const housing = mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.1, 14), toon(CREAM), x, 0, -0.7);
+        housing.rotation.x = Math.PI / 2;
+        const nozzle = mesh(new THREE.CylinderGeometry(0.42, 0.8, 1, 14, 1, true), toon(DARK), x, 0, 0.35);
+        nozzle.rotation.x = Math.PI / 2;
+        const flame = mesh(new THREE.ConeGeometry(0.55, 2, 14), glow('#6ff7ff', { transparent: true, opacity: 0.85 }), x, 0, 1.85);
+        flame.rotation.x = Math.PI / 2;
+        g.add(housing, nozzle, flame);
+      }
+      g.add(mesh(new THREE.BoxGeometry(2.6, 0.35, 0.5), toon(ORANGE), 0, 0, -0.7));
+      break;
+    }
+    case 'tractor': {
+      // A horseshoe magnet pulling a green healing orb.
+      const arc = mesh(new THREE.TorusGeometry(1.1, 0.38, 10, 24, Math.PI), toon('#d8453f'), 0, 0.4, 0);
+      const legL = mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.1, 10), toon('#d8453f'), -1.1, -0.15, 0);
+      const legR = mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.1, 10), toon('#d8453f'), 1.1, -0.15, 0);
+      const capL = mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.4, 10), toon(CREAM), -1.1, -0.85, 0);
+      const capR = mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.4, 10), toon(CREAM), 1.1, -0.85, 0);
+      const orb = mesh(new THREE.SphereGeometry(0.45, 14, 10), glow('#7dff9a'), 0, -2, 0);
+      g.add(arc, legL, legR, capL, capR, orb);
+      break;
+    }
+    case 'requisition': {
+      // A clipboard of orders with a gold reroll arrow.
+      g.add(mesh(new THREE.BoxGeometry(2.4, 3, 0.2), toon(NAVY)));
+      g.add(mesh(new THREE.BoxGeometry(2.1, 2.6, 0.08), toon(CREAM), 0, -0.1, 0.13));
+      g.add(mesh(new THREE.BoxGeometry(1, 0.35, 0.3), toon(ORANGE), 0, 1.45, 0.1));
+      for (let i = 0; i < 3; i++) g.add(mesh(new THREE.BoxGeometry(1.5, 0.1, 0.05), toon(DARK), 0, 0.6 - i * 0.5, 0.2));
+      const loop = mesh(new THREE.TorusGeometry(0.75, 0.13, 6, 28, Math.PI * 1.6), glow('#ffd36b'), 0.6, -0.8, 0.45);
+      const head = mesh(new THREE.ConeGeometry(0.3, 0.5, 8), glow('#ffd36b'), 1.35, -0.8, 0.45);
+      g.add(loop, head);
+      break;
+    }
     default: {
       // Scavenger: an open crate overflowing with glowing salvage crystals (the ⬢ currency).
       g.add(mesh(new THREE.BoxGeometry(2.4, 1.2, 1.8), toon(TEAL), 0, -0.5, 0));

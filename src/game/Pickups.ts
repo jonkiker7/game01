@@ -96,7 +96,7 @@ export class Pickups {
         const dx = sp.x - p.to.x;
         const dz = sp.z - p.to.z;
         const d = Math.hypot(dx, dz);
-        if (ship.alive && d < MAGNET_RADIUS) {
+        if (ship.alive && d < MAGNET_RADIUS * ship.stats.magnetMul) {
           const pull = Math.min(1, dt * 6);
           p.to.x += dx * pull;
           p.to.z += dz * pull;

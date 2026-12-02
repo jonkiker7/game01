@@ -59,8 +59,20 @@ export class RunUI {
   }
 
   /** Show three upgrade cards; calls `pick` with the chosen one. */
-  chooseUpgrade(options: Upgrade[], levels: Map<string, number>, pick: (u: Upgrade) => void, title = 'CHOOSE A POWER-UP'): void {
+  /** `rerolls` > 0 adds a button that swaps the offer for a new one (Rook's Requisition upgrade). */
+  chooseUpgrade(options: Upgrade[], levels: Map<string, number>, pick: (u: Upgrade) => void, title = 'CHOOSE A POWER-UP', rerolls = 0, reroll?: () => void): void {
     (this.cardsEl.querySelector('h2') as HTMLElement).textContent = title;
+    this.cardsEl.querySelector('.reroll')?.remove();
+    if (rerolls > 0 && reroll) {
+      const b = document.createElement('button');
+      b.className = 'reroll';
+      b.textContent = `↻ REROLL (${rerolls} left)`;
+      b.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        reroll();
+      });
+      this.cardsEl.appendChild(b);
+    }
     const list = this.cardsEl.querySelector('.cards') as HTMLElement;
     list.replaceChildren();
     for (const u of options) {

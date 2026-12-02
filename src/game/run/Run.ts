@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Contract } from '../../base/Save';
 import { type Enemy, type EnemyManager, NATIVE_SPECIES, type Species, ZONE_SPECIES } from '../Enemies';
 import { type Boss, BOSS_NAMES, type BossId, Sandworm } from '../Bosses';
-import { type EnemyPalette, setEnemyPalette } from '../EnemyBase';
+import { type EnemyPalette, PLAYER_BONUS, setEnemyPalette } from '../EnemyBase';
 import type { Hud } from '../Hud';
 import type { Blip } from '../Radar';
 import type { Ship } from '../Ship';
@@ -207,6 +207,8 @@ export class Run {
   sector = 1;
   phase: Phase = 'fight';
   kills = 0;
+  /** Requisition: power-up offers you can still reroll this sortie. */
+  private rerollsLeft = 0;
   salvage = 0;
   /** How many times each upgrade has been taken this run. */
   readonly levels = new Map<string, number>();
@@ -292,6 +294,7 @@ export class Run {
     world.setBiome('jungle');
     setEnemyPalette('orange');
     ship.incomingMul = 1;
+    ship.secondWinds = 0;
     this.shape = blobArena(TRAINING_RADIUS, this.seed * 10 + 1);
     world.ringCanyon = null;
     world.generate(this.shape, this.seed * 10 + 1);
@@ -392,6 +395,9 @@ export class Run {
     this.kind = this.pickKind();
     this.buildArena();
     ship.reset(world, this.shape.entry.x, this.shape.entry.z, this.stats);
+    ship.secondWinds = this.stats.secondWinds;
+    this.rerollsLeft = this.stats.rerolls;
+    PLAYER_BONUS.firstStrike = this.stats.firstStrike;
     this.d.snapCamera();
     this.enter();
   }
@@ -809,6 +815,14 @@ export class Run {
     ]);
   }
 
+  /** Field Repairs (from Rook): patch up some armor after every cleared mission. */
+  private fieldRepair(): void {
+    const { ship, hud } = this.d;
+    if (this.stats.fieldRepair <= 0 || !ship.alive || ship.armor >= this.stats.maxArmor) return;
+    ship.heal(this.stats.maxArmor * this.stats.fieldRepair);
+    hud.flashHeal();
+  }
+
   private clearEncounter(): void {
     const { enemies, hud } = this.d;
     if (this.mission) this.salvage += Math.round(this.mission.bonusSalvage * this.stats.salvageMul);
@@ -828,6 +842,7 @@ export class Run {
     }
     hud.show('SECTOR CLEARED', 2.2);
     audio.play('sectorClear');
+    this.fieldRepair();
     // The reward floats in the middle of the arena at flying height. In the left-to-right
     // corridor it goes three-quarters of the way along instead, on the way to the gates.
     const y = this.d.ship.root.position.y;
@@ -879,7 +894,16 @@ export class Run {
         this.phase = 'choosing';
         this.d.setPaused(true);
         this.d.releaseInput();
-        ui.chooseUpgrade(options, this.levels, (u) => {
+        const title = isWeapon ? 'ARMORY · CHOOSE A WEAPON' : 'CHOOSE A POWER-UP';
+        // Requisition (from Rook): swap the whole offer for a new one, a few times per sortie.
+        const reroll = () => {
+          if (this.rerollsLeft <= 0) return;
+          this.rerollsLeft--;
+          audio.play('powerOrb');
+          show(isWeapon ? this.weaponOptions() : rollUpgrades(this.levels, this.stats));
+        };
+        const show = (opts: Upgrade[]) => ui.chooseUpgrade(opts, this.levels, take, title, this.rerollsLeft, reroll);
+        const take = (u: Upgrade) => {
           this.levels.set(u.id, (this.levels.get(u.id) ?? 0) + 1);
           this.takenNames.push(isWeapon ? `⚔ ${u.name}` : u.name);
           u.apply(this.stats);
@@ -891,7 +915,8 @@ export class Run {
           hud.show(u.name.toUpperCase(), 1.6);
           audio.play('powerUp');
           this.openGates();
-        }, isWeapon ? 'ARMORY · CHOOSE A WEAPON' : 'CHOOSE A POWER-UP');
+        };
+        show(options);
         return;
       }
     } else if (this.reward === 'repair') {

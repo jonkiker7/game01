@@ -663,6 +663,17 @@ ship.onHit = () => {
   input.vibrate(40);
   audio.play('playerHit');
 };
+ship.onSecondWind = () => {
+  // Rook's Second Wind: a flash and a shockwave instead of going down.
+  freeze(0.25);
+  const p = ship.root.position;
+  effects.burst(p, 14, '#7dff9a');
+  rig.kick(2, 1);
+  input.vibrate(120);
+  audio.play('repair');
+  hud.flashHeal();
+  hud.show('SECOND WIND', 2);
+};
 ship.onDeath = () => {
   freeze(0.18);
   const p = ship.root.position;
@@ -901,6 +912,9 @@ let perfTime = 0;
 let perfFrames = 0;
 let elapsed = 0;
 const boostBtn = $('btn-boost');
+const boostCharges = document.createElement('span');
+boostCharges.className = 'charges';
+boostBtn.appendChild(boostCharges);
 const rollBtns = [$('btn-roll-l'), $('btn-roll-r')];
 const specialBtn = $('btn-special');
 const aimLead = new THREE.Vector2();
@@ -1038,7 +1052,10 @@ renderer.setAnimationLoop((now: number) => {
   rig.update(dt, run.cameraTarget(ship.root.position, camTarget), ship.velocity, aimLead);
   sunShadows.follow(rig.lookTarget.x, rig.lookTarget.z);
 
-  boostBtn.style.setProperty('--cd', String(ship.boostCooldown / ship.stats.boostCooldown));
+  // The sweep shows the next charge coming back only once every boost charge is spent.
+  boostBtn.style.setProperty('--cd', String(ship.boostStock > 0 ? 0 : ship.boostCooldown / ship.stats.boostCooldown));
+  const pips = ship.stats.boostCharges > 1 ? '●'.repeat(ship.boostStock) + '○'.repeat(ship.stats.boostCharges - ship.boostStock) : '';
+  if (boostCharges.textContent !== pips) boostCharges.textContent = pips;
   for (const b of rollBtns) b.style.setProperty('--cd', String(ship.rollCooldown / TUNING.ship.rollCooldown));
   hud.setArmor(ship.armor, ship.stats.maxArmor);
   hud.setMissiles(ship.missiles, ship.missileRecharge, ship.stats.missileMax);

@@ -33,6 +33,14 @@ export interface Stats {
   healMul: number; // healing orb strength
   dropBonus: number; // added to healing orb drop chance
   salvageMul: number;
+  // Rook's permanent upgrades (the Quartermaster)
+  boostCharges: number; // boosts you can hold at once
+  damageTakenMul: number; // incoming damage
+  secondWinds: number; // times per sortie to come back from being shot down
+  fieldRepair: number; // fraction of max armor repaired after each cleared mission
+  rerolls: number; // power-up choices you can reroll per sortie
+  firstStrike: number; // extra damage (fraction) to enemies still at full health
+  magnetMul: number; // how far away healing orbs are pulled in
   // Special ability (Nova)
   specialChargeMul: number; // how fast it charges from damage dealt
   novaRadiusMul: number;
@@ -77,6 +85,13 @@ export function defaultStats(): Stats {
     healMul: 1,
     dropBonus: 0,
     salvageMul: 1,
+    boostCharges: 1,
+    damageTakenMul: 1,
+    secondWinds: 0,
+    fieldRepair: 0,
+    rerolls: 0,
+    firstStrike: 0,
+    magnetMul: 1,
     specialChargeMul: 1,
     novaRadiusMul: 1,
     arcRounds: 0,

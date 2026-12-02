@@ -37,6 +37,12 @@ export const ATTACK_RANGE = 36;
 /** Towers lob mortars from much farther away (the landing ring warns you where they'll hit). */
 export const TOWER_RANGE = 75;
 
+/** The pilot's bonuses against enemies (set from Rook's upgrades when a sortie starts). */
+export const PLAYER_BONUS = {
+  /** First Strike: extra damage (fraction) to an enemy that hasn't been hurt yet. */
+  firstStrike: 0,
+};
+
 export interface Ctx {
   ship: Ship;
   shots: EnemyShots;
@@ -108,6 +114,7 @@ export abstract class Enemy implements Hittable {
   /** `blast` is true for missiles and explosions (they get past shields). */
   damage(amount: number, _blast = false): void {
     if (!this.alive) return;
+    if (this.hp >= this.maxHp) amount *= 1 + PLAYER_BONUS.firstStrike;
     this.hp -= amount;
     this.flash = 0.08;
     if (this.hp <= 0) {

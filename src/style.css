@@ -2342,3 +2342,28 @@ body.in-convo #hard-badge,
 body.layout-edit #hard-badge {
   display: none !important;
 }
+
+/* Requisition (Rook's upgrade): swap a power-up offer for a new one. */
+.overlay .reroll {
+  padding: 8px 18px;
+  border-radius: 20px;
+  border: 2px solid var(--gold);
+  background: rgba(40, 20, 50, 0.9);
+  color: var(--gold);
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+/* Twin Thrusters: dots under BOOST, one per boost charge ready. */
+#btn-boost .charges {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  line-height: 1;
+  z-index: 1;
+}
