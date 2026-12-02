@@ -211,9 +211,10 @@ creatures, the boss, the look, and how hard it is.
 
 - No Lancers, Snipers, Mine Layers or Crawlers. The threats are rooted plants to weave between,
   plus the constant Swarm.
-- **The garden** (2026-12-02): every jungle fight plants about one infected plant per 900 square units of
-  arena (20–60 plants; half in warm-ups). The owner asked for "3 or 5 times more" plants than waves
-  produced. Garden plants don't hold up waves, are not on the radar, only start attacks
+- **The garden**: every jungle mission plants about one infected plant per 1,800 square units of arena
+  (about 10–30 plants), and warm-ups get just 3–5. It started at 20–60 after the owner asked for "3 or 5
+  times more" plants than waves produced, then was halved because that was too many, especially
+  in warm-ups. Garden plants don't hold up waves, are not on the radar, only start attacks
   on screen, and at most 4 rooted enemies attack at once. That makes a dense garden a maze, not a wall.
 - Jungle waves send drones twice as often as swarmer packs, because swarmers were crowding out the plants.
 - **Jungle Titan:** a rooted plant colossus; only its open, moving pod takes full damage.
@@ -518,3 +519,5 @@ Newest last. Each entry is what was decided and why.
   at most 4 at once; drones twice as common as swarmer packs. The jungle had felt full of swarmers
   and empty of plants.
 - **2026-12-02** This design document was started, to keep the vision consistent across sessions.
+- **2026-12-02** Jungle garden halved (one plant per 1,800 square units, at most 30) and warm-ups cut to
+  3–5 plants. 20–60 was too many, especially in the warm-ups, which should stay easy.
