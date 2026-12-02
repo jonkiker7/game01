@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Contract } from '../../base/Save';
-import { type Enemy, type EnemyManager, FLYING_SPECIES, NATIVE_SPECIES, type Species, ZONE_SPECIES } from '../Enemies';
+import { type Enemy, type EnemyManager, NATIVE_SPECIES, type Species, ZONE_SPECIES } from '../Enemies';
 import { type Boss, BOSS_NAMES, type BossId, Sandworm } from '../Bosses';
 import { type EnemyPalette, setEnemyPalette } from '../EnemyBase';
 import type { Hud } from '../Hud';
@@ -31,11 +31,14 @@ interface PlanetSpec {
   missions: number;
   /** Enemies' armor and damage, × the jungle's (the desert's 1.5×, the ice planet's 2×). */
   power: number;
-  /** How many enemy types each mission's waves mix (the planet's native creature is always one). */
+  /**
+   * How many of the planet's own enemy types (from `pool`) each mission adds to the constants:
+   * drones, swarmers and the planet's native creature are in every mission's waves.
+   */
   types: number;
   /** This planet's own wildlife, taken over by the Swarm: in every mission's waves here. */
   native: Species;
-  /** The other enemies its missions draw from (each planet plays differently). */
+  /** The planet's own enemies, on top of the constants (each planet plays differently). */
   pool: Species[];
   /** How many more enemies the waves bring, × the jungle's (more at once, arriving faster). */
   spawn: number;
@@ -46,15 +49,20 @@ interface PlanetSpec {
 }
 /** The planets of a sortie, in order: each ends with its own boss and a bonus round. */
 /**
- * The jungle teaches you to fly: mostly rooted plants (Thornblooms, Sporecaps, Pulsars) to
- * weave between, with drones and swarmers as the only flyers.
+ * The Swarm is everywhere: drones and swarmers are in every mission's waves on every planet
+ * (and every planet has at least one mission with hives). Each planet adds its native creature
+ * and a few enemies of its own.
  */
-const JUNGLE_POOL: Species[] = ['drone', 'swarmer', 'pulsar', 'sporecap'];
+export const CONSTANT_SPECIES: Species[] = ['drone', 'swarmer'];
+/** The jungle teaches you to fly: rooted plants to weave between (Sporecaps and Pulsars). */
+const JUNGLE_POOL: Species[] = ['pulsar', 'sporecap'];
+/** Desert and ice (for now): the rest of the common enemies. */
+const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.includes(s));
 
 export const PLANETS: PlanetSpec[] = [
-  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 3, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: ZONE_SPECIES },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 4, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: ZONE_SPECIES },
+  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 1, spawn: 1.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: COMMON_POOL },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 2, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -122,6 +130,8 @@ const WARMUP_KINDS: EncounterKind[] = ['threats', 'relays', 'sweep', 'rescueLite
 /** Warm-ups with a few drones about (3 at a time; the next 3 once they're shot down). */
 const SQUAD_WARMUPS: EncounterKind[] = ['relays', 'sweep', 'rescueLite'];
 /** Encounters the rounds before the boss can be. */
+/** Missions with Swarm hives in them (every planet gets at least one). */
+const HIVE_KINDS: EncounterKind[] = ['relays', 'hive', 'outpost', 'survive'];
 const ROUND_KINDS: EncounterKind[] = ['outpost', 'survive', 'rescue', 'defend', 'escort', 'sabotage', 'hold', 'cargo'];
 type Phase = 'intro' | 'fight' | 'failed' | 'reward' | 'choosing' | 'gates' | 'transition' | 'victory' | 'travel' | 'over';
 
@@ -564,7 +574,7 @@ export class Run {
   }
 
   /**
-   * This zone's enemy types (3 on the jungle, 3 on the desert, 4 on the ice planet): the planet's native, the rest at random (hives don't count: they're the objective).
+   * This zone's enemy types (drones, swarmers and the planet's native, plus 1 of the planet's own on the jungle and desert, 2 on the ice planet) (hives don't count: they're the objective).
    * For testing, `?enemies=swarmer,sniper` in the URL forces a pair (or a single type).
    */
   private pickPair(count: number): Species[] {
@@ -573,15 +583,11 @@ export class Run {
       const list = forced.split(',').filter((x): x is Species => ZONE_SPECIES.includes(x as Species) || NATIVE_SPECIES.includes(x as Species));
       if (list.length > 0) return list;
     }
-    // The planet's native creature, then the rest at random from the common enemies...
+    // The constants (drones, swarmers and the planet's native creature), then `count` of the
+    // planet's own enemies at random.
     const pool = [...this.planet.pool];
-    const out: Species[] = [this.planet.native];
-    while (out.length < count && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-    // ...always with something flying (the jungle's plants are rooted to the ground).
-    if (!out.some((s) => FLYING_SPECIES.includes(s))) {
-      const flyers = pool.filter((s) => FLYING_SPECIES.includes(s));
-      out[out.length - 1] = flyers[Math.floor(Math.random() * flyers.length)];
-    }
+    const out: Species[] = [...CONSTANT_SPECIES, this.planet.native];
+    for (let i = 0; i < count && pool.length; i++) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return out;
   }
 
@@ -592,6 +598,12 @@ export class Run {
   private randomRoundKind(): EncounterKind {
     const pool = this.stage.kind === 'warmup' ? WARMUP_KINDS : ROUND_KINDS;
     let options = pool.filter((k) => !this.usedKinds.has(k));
+    // Every planet has hives somewhere: if none have come up by its last regular mission, it's one.
+    const last = this.stage.kind === 'mission' && this.stage.level === this.planet.missions;
+    if (last && !HIVE_KINDS.some((k) => this.usedKinds.has(k))) {
+      const hives = options.filter((k) => HIVE_KINDS.includes(k));
+      if (hives.length) options = hives;
+    }
     if (!options.length) options = pool.filter((k) => k !== this.lastRoundKind); // (more missions than types)
     const kind = options[Math.floor(Math.random() * options.length)];
     this.lastRoundKind = kind;
