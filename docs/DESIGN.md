@@ -197,7 +197,7 @@ creatures, the boss, the look, and how hard it is.
 | Missions | 3 warm-ups + 4, boss, bonus | 5, boss, bonus | 5, boss, bonus |
 | Enemy strength | ×1 | ×1.5 | ×2 |
 | Spawns | ×1.5 | ×1.5 | ×2 |
-| Wave enemies | drones, swarmers, Thornbloom + Pulsar or Sporecap | drones, swarmers, Vulture + 1 common type | drones, swarmers, Snow Owl + 2 common types |
+| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type | drones, swarmers, Snow Owl + 2 common types |
 | Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl |
 | Boss | Jungle Titan | Sandworm | Frost Wyrm |
 | Enemy colours | orange `#fe8200` / red `#fe002f` | purple | crimson |
@@ -209,15 +209,21 @@ creatures, the boss, the look, and how hard it is.
 > "The enemies are more stationary since the infected ones are more static plants. That could help
 > the player learn to fly more at the start of the game."
 
-- No Lancers, Snipers, Mine Layers or Crawlers. The threats are rooted plants to weave between,
-  plus the constant Swarm.
-- **The garden**: every jungle mission plants about one infected plant per 1,800 square units of arena
-  (about 10–30 plants), warm-ups get just 3–5, and the very first mission of a sortie gets none. It started at 20–60 after the owner asked for "3 or 5
-  times more" plants than waves produced, then was halved because that was too many, especially
-  in warm-ups. Garden plants don't hold up waves, are not on the radar, only start attacks
+- No Lancers, Snipers, Mine Layers, Crawlers or Pulsars. The threats are its own two plants
+  (Thornbloom and Sporecap) to weave between, plus the constant Swarm. Pulsars were dropped
+  because two jungle plants are enough, and a third rooted type made the maps feel crowded.
+- **The garden**: every jungle mission plants about one infected plant per 2,500 square units of arena
+  (about 7 on the corridor maps, up to about 21 on the big ones), warm-ups get just 3–5, and the very
+  first mission of a sortie gets none. Before the garden, plants came only from waves (and felt too
+  sparse). The garden started at one per 900 (20–60 plants) after the owner asked for "3 or 5 times
+  more", was halved to one per 1,800 because that was too many, especially in warm-ups, then thinned
+  to one per 2,500 because it still felt dense. Garden plants don't hold up waves, are not on the radar, only start attacks
   on screen, and at most 4 rooted enemies attack at once. That makes a dense garden a maze, not a wall.
-- Jungle waves send drones twice as often as swarmer packs, because swarmers were crowding out the plants.
-- **Jungle Titan:** a rooted plant colossus; only its open, moving pod takes full damage.
+- Jungle waves are mostly flyers: drones 5, swarmers 3, Thornbloom 1, Sporecap 1 (each plant 1 wave
+  spawn in 10). Plants in waves appear ahead of you and never leave, so at 2 in 5 they piled up,
+  worst on the corridor maps, where Cargo has you fly the same path several times.
+- **Jungle Titan:** a rooted plant colossus; only its open, moving pod takes full damage. In its second
+  phase it summons a Thornbloom (it used to be a Pulsar).
 
 ### Desert: keep moving (direction suggested, not final)
 - Carrion Vulture: circles, then dives down a red lane and wheels back for a second pass. It attacks
@@ -255,7 +261,7 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
 | Sniper | Common, air | Laser track → freeze → very fast shot. Made distinct from the Lancer (faster shot) |
 | Mine Layer | Common, air | Loops and drops proximity mines |
 | Shield Crawler | Common, ground | Front shield wears down and shatters; lobs bombs with landing rings (the bomb role moved here from towers) |
-| Pulsar | Jungle, rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
+| Pulsar | Common (desert, ice), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
 | Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. No thorns |
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
 | Carrion Vulture | Desert native, air | Lane dive and a second pass |
@@ -530,3 +536,7 @@ Newest last. Each entry is what was decided and why.
   Thornbloom had spawned in the middle of a giant tree.
 - **2026-12-02** The side-thruster flames are half as long during the hangar takeoff. They looked
   about twice too long there. In-flight flames are unchanged.
+- **2026-12-02** No Pulsars on the jungle (waves, garden or the Titan's summons): its own two plants
+  are enough. Garden thinned to one plant per 2,500 square units. Jungle waves are now drones 5 :
+  swarmers 3 : Thornbloom 1 : Sporecap 1, down from 2 plants in 5. Plants felt dense everywhere,
+  most of all on Deliver the Cargo's narrow corridor.
