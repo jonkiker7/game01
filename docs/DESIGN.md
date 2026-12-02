@@ -212,7 +212,7 @@ creatures, the boss, the look, and how hard it is.
 - No Lancers, Snipers, Mine Layers or Crawlers. The threats are rooted plants to weave between,
   plus the constant Swarm.
 - **The garden**: every jungle mission plants about one infected plant per 1,800 square units of arena
-  (about 10–30 plants), and warm-ups get just 3–5. It started at 20–60 after the owner asked for "3 or 5
+  (about 10–30 plants), warm-ups get just 3–5, and the very first mission of a sortie gets none. It started at 20–60 after the owner asked for "3 or 5
   times more" plants than waves produced, then was halved because that was too many, especially
   in warm-ups. Garden plants don't hold up waves, are not on the radar, only start attacks
   on screen, and at most 4 rooted enemies attack at once. That makes a dense garden a maze, not a wall.
@@ -256,8 +256,8 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
 | Mine Layer | Common, air | Loops and drops proximity mines |
 | Shield Crawler | Common, ground | Front shield wears down and shatters; lobs bombs with landing rings (the bomb role moved here from towers) |
 | Pulsar | Jungle, rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
-| Thornbloom | Jungle native, rooted | Petals open (tell), fan of 5 thorns, every other volley a seed bomb |
-| Sporecap | Jungle native, rooted | Puffs drifting spore clouds that hang in the air: space to fly around, not bullets |
+| Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. No thorns |
+| Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
 | Carrion Vulture | Desert native, air | Lane dive and a second pass |
 | Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
 
@@ -279,7 +279,7 @@ How that works is undecided.
 
 **Warm-ups** (the jungle only, always first). They exist because playtesters found the start too hard.
 "I need some easy missions to ease players in." Never more than 3 enemies at a time.
-- Eliminate the Threats (always the first mission: 2 drones, then 3)
+- Eliminate the Threats (always the first mission: 2 drones, then 3, and no plants)
 - Knock Out the Hives
 - Salvage Sweep
 - Rescue the Pilots
@@ -521,3 +521,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-02** This design document was started, to keep the vision consistent across sessions.
 - **2026-12-02** Jungle garden halved (one plant per 1,800 square units, at most 30) and warm-ups cut to
   3–5 plants. 20–60 was too many, especially in the warm-ups, which should stay easy.
+- **2026-12-02** No garden in the first mission; the Thornbloom drops its thorns and lobs a seed bomb
+  every 3–4 s; the Sporecap puffs 3 bigger clouds at different distances. The first mission still felt
+  too hard, the Thornbloom's thorns plus bombs were too much, and the Sporecap felt like it was doing nothing.
