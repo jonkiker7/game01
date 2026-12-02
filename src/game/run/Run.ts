@@ -35,6 +35,8 @@ interface PlanetSpec {
   types: number;
   /** This planet's own wildlife, taken over by the Swarm: in every mission's waves here. */
   native: Species;
+  /** The other enemies its missions draw from (each planet plays differently). */
+  pool: Species[];
   /** How many more enemies the waves bring, × the jungle's (more at once, arriving faster). */
   spawn: number;
   /** Enemy colours, picked to stand out against the planet. */
@@ -43,10 +45,16 @@ interface PlanetSpec {
   boss: BossId;
 }
 /** The planets of a sortie, in order: each ends with its own boss and a bonus round. */
+/**
+ * The jungle teaches you to fly: mostly rooted plants (Thornblooms, Sporecaps, Pulsars) to
+ * weave between, with drones and swarmers as the only flyers.
+ */
+const JUNGLE_POOL: Species[] = ['drone', 'swarmer', 'pulsar', 'sporecap'];
+
 export const PLANETS: PlanetSpec[] = [
-  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 2, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom' },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm', native: 'vulture' },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 4, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl' },
+  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 3, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: ZONE_SPECIES },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 4, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: ZONE_SPECIES },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -556,7 +564,7 @@ export class Run {
   }
 
   /**
-   * This zone's enemy types (2 on the jungle, 3 on the desert, 4 on the ice planet): the planet's native, the rest at random (hives don't count: they're the objective).
+   * This zone's enemy types (3 on the jungle, 3 on the desert, 4 on the ice planet): the planet's native, the rest at random (hives don't count: they're the objective).
    * For testing, `?enemies=swarmer,sniper` in the URL forces a pair (or a single type).
    */
   private pickPair(count: number): Species[] {
@@ -566,10 +574,10 @@ export class Run {
       if (list.length > 0) return list;
     }
     // The planet's native creature, then the rest at random from the common enemies...
-    const pool = [...ZONE_SPECIES];
+    const pool = [...this.planet.pool];
     const out: Species[] = [this.planet.native];
     while (out.length < count && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-    // ...always with something flying (the jungle's native is rooted to the ground).
+    // ...always with something flying (the jungle's plants are rooted to the ground).
     if (!out.some((s) => FLYING_SPECIES.includes(s))) {
       const flyers = pool.filter((s) => FLYING_SPECIES.includes(s));
       out[out.length - 1] = flyers[Math.floor(Math.random() * flyers.length)];

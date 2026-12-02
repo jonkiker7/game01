@@ -20,7 +20,7 @@ import type { World } from './World';
 import { type Boss, type BossId, createBoss, setDroneFactory } from './Bosses';
 import { castShadows } from './Shadows';
 import { Crawler, Lancer, Mine, MineLayer, Pulsar, Sniper, Swarmer } from './EnemyTypes';
-import { SnowOwl, Thornbloom, Vulture } from './Natives';
+import { SnowOwl, Sporecap, Thornbloom, Vulture } from './Natives';
 
 export { Enemy, type Species } from './EnemyBase';
 /**
@@ -257,6 +257,9 @@ export class Drone extends Enemy {
 }
 
 const CULL_DISTANCE = 130;
+/** Rooted enemies within this distance of the ship count toward the wave budget; at most this many of them. */
+const ROOTED_NEAR = 110;
+const ROOTED_MAX_NEAR = 6;
 
 /** How enemies arrive during an encounter. */
 export interface DroneWaves {
@@ -283,6 +286,8 @@ export function createEnemy(species: Species, hpMul: number): Enemy {
       return new Pulsar(hpMul);
     case 'thornbloom':
       return new Thornbloom(hpMul);
+    case 'sporecap':
+      return new Sporecap(hpMul);
     case 'vulture':
       return new Vulture(hpMul);
     case 'owl':
@@ -303,7 +308,7 @@ export const ZONE_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'crawler',
 /** The flying ones (every zone gets at least one: the game is mostly about air combat). */
 export const FLYING_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'sniper', 'minelayer', 'vulture', 'owl'];
 /** Each planet's own wildlife, taken over by the Swarm (see Natives.ts). */
-export const NATIVE_SPECIES: Species[] = ['thornbloom', 'vulture', 'owl'];
+export const NATIVE_SPECIES: Species[] = ['thornbloom', 'sporecap', 'vulture', 'owl'];
 
 /** A circular arena the fight is confined to. */
 export interface ArenaBounds {
@@ -462,10 +467,23 @@ export class EnemyManager {
       this.droneTimer -= dt;
       if (this.droneTimer <= 0) {
         this.droneTimer = this.drones.interval;
+        // Rooted enemies far behind you don't count (you've flown past them), so planets full of
+        // plants keep sending more; but only so many rooted ones nearby: then flyers come instead.
         let used = 0;
-        for (const e of this.enemies) if (e.alive && !e.elite) used += e.weight;
+        let rootedNear = 0;
+        for (const e of this.enemies) {
+          if (!e.alive || e.elite) continue;
+          const near = Math.hypot(e.root.position.x - sp.x, e.root.position.z - sp.z) < ROOTED_NEAR;
+          if (e.rooted && !near) continue;
+          used += e.weight;
+          if (e.rooted) rootedNear++;
+        }
         if (used < this.drones.max) {
-          const types = this.drones.types;
+          let types = this.drones.types;
+          if (rootedNear >= ROOTED_MAX_NEAR) {
+            const flyers = types.filter((t) => FLYING_SPECIES.includes(t));
+            if (flyers.length) types = flyers;
+          }
           this.spawnWave(ship, types[Math.floor(this.rand() * types.length)]);
         }
       }

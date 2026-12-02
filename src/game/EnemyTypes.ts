@@ -573,6 +573,7 @@ export class Pulsar extends Enemy {
   readonly radius = 2.4;
   readonly kind = 'ground';
   readonly species = 'pulsar';
+  readonly rooted = true;
   readonly hitBottom = PULSAR_HEIGHT - 4;
   readonly hitTop = PULSAR_HEIGHT + 3;
   readonly aimHeight = PULSAR_HEIGHT;
@@ -678,4 +679,5 @@ export const SPECIES_NAMES: Record<string, string> = {
   thornbloom: 'THORNBLOOMS',
   vulture: 'VULTURES',
   owl: 'SNOW OWLS',
+  sporecap: 'SPORECAPS',
 };

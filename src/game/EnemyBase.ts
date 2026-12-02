@@ -53,7 +53,7 @@ export interface Ctx {
 }
 
 /** Every enemy species (see EnemyTypes.ts for the newer ones). */
-export type Species = 'turret' | 'drone' | 'swarmer' | 'lancer' | 'crawler' | 'sniper' | 'minelayer' | 'pulsar' | 'thornbloom' | 'vulture' | 'owl' | 'mine' | 'boss' | 'bosspart' | 'saboteur' | 'pylon' | 'fortress';
+export type Species = 'turret' | 'drone' | 'swarmer' | 'lancer' | 'crawler' | 'sniper' | 'minelayer' | 'pulsar' | 'thornbloom' | 'sporecap' | 'vulture' | 'owl' | 'mine' | 'boss' | 'bosspart' | 'saboteur' | 'pylon' | 'fortress';
 
 export abstract class Enemy implements Hittable {
   readonly root = new THREE.Group();
@@ -65,6 +65,8 @@ export abstract class Enemy implements Hittable {
   abstract readonly kind: 'turret' | 'drone' | 'ground';
   /** Which kind of enemy this is (for spawning, names and tuning). */
   abstract readonly species: Species;
+  /** Planted in one spot for good (plants, pylons): far-off ones don't use up the wave budget. */
+  readonly rooted: boolean = false;
   /** Salvage for destroying it. */
   salvage = 3;
   /** How much of a wave's enemy budget this takes (a swarm bug is a fraction, mines are free). */

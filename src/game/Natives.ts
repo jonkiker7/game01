@@ -13,6 +13,8 @@ import type { World } from './World';
  *                             every other time also lobs a seed bomb (like a tower)
  *   Carrion Vulture (desert)  circles high, marks a lane, dives down it, then wheels round and
  *                             dives back the other way; it attacks more often when you're hurt
+ *   Sporecap        (jungle)  a mushroom that puffs drifting spore clouds that hang in the air
+ *                             and sting: places to fly around, not shots to dodge
  *   Snow Owl        (ice)     almost invisible against the snow (only its eyes show) and can't
  *                             be locked on to; it shows itself to throw fans of ice feathers
  */
@@ -63,6 +65,7 @@ export class Thornbloom extends Enemy {
   readonly radius = 3.2;
   readonly kind = 'ground';
   readonly species = 'thornbloom';
+  readonly rooted = true;
   readonly hitBottom = BLOOM_HEIGHT - 3;
   readonly hitTop = BLOOM_HEIGHT + 3;
   readonly aimHeight = BLOOM_HEIGHT;
@@ -509,5 +512,167 @@ export class SnowOwl extends Enemy {
     this.eye.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (this.state === 'reveal' ? 2.6 + Math.sin(this.time * 30) * 0.6 : 1.4));
     this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 1.1);
     this.node.opacity = Math.max(this.shown, this.shimmer > 0 ? 0.55 : 0); // the growths hide with it
+  }
+}
+
+// ---------------------------------------------------------------- Sporecap (jungle)
+
+const SPORE_RANGE = 60;
+/** Tall enough that the cap stands above the jungle's canopy. */
+const SPORE_STEM = 11;
+/** Each spore cloud: how wide, how long it hangs in the air, how fast it drifts, and its sting. */
+const SPORE_RADIUS = 7;
+const SPORE_LIFE = 5;
+const SPORE_DRIFT = 18;
+const SPORE_DAMAGE = 3; // per tick, every 0.5 s you're inside one
+
+interface Spore {
+  mesh: THREE.Group;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  age: number;
+}
+
+/**
+ * A squat mushroom that puffs clouds of spores. The clouds drift toward where you are and hang
+ * in the air for a few seconds, stinging while you're inside them: it doesn't shoot at you, it
+ * fills the sky with places you have to fly around. Destroying it clears its clouds.
+ */
+export class Sporecap extends Enemy {
+  readonly radius = 3;
+  readonly kind = 'ground';
+  readonly species = 'sporecap';
+  readonly rooted = true;
+  readonly hitBottom = SPORE_STEM - 2;
+  readonly hitTop = SPORE_STEM + 4;
+  readonly aimHeight = SPORE_STEM + 1;
+  private timer = 2 + Math.random() * 2;
+  private puffing = 0; // seconds left of the warning swell
+  private tick = 0;
+  private readonly cap = new THREE.Group();
+  private readonly spores: Spore[] = [];
+  private readonly sporeMat = glow('#ff9a4a', { transparent: true, opacity: 0.32, depthWrite: false }, 1.1);
+  private readonly sporeCore = glow('#ffcf6a', { transparent: true, opacity: 0.5, depthWrite: false }, 1.3);
+  private readonly gills = glow(ENEMY_GLOW, {}, 1.2);
+  private readonly node = glow(ENEMY_GLOW, {}, 1.3);
+  private readonly puffGeo = new THREE.SphereGeometry(1, 10, 8);
+
+  constructor(hpMul = 1) {
+    super(60 * hpMul);
+    this.salvage = 5;
+    this.weight = 1.2;
+    this.dropChance = 0.3;
+    const stemMat = this.mat('#efe3c4', false);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2, SPORE_STEM, 8), stemMat);
+    stem.position.y = SPORE_STEM / 2;
+    // A broad spotted cap in the planet's enemy colour (the infection has taken it over).
+    this.cap.position.y = SPORE_STEM + 0.2;
+    const top = new THREE.Mesh(new THREE.SphereGeometry(3.6, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), this.mat(ENEMY_COLORS.armor));
+    top.scale.y = 0.7;
+    const under = new THREE.Mesh(new THREE.CircleGeometry(3.5, 14), this.gills);
+    under.rotation.x = Math.PI / 2;
+    under.position.y = 0.02;
+    under.userData.noOutline = true;
+    this.cap.add(top, under);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const r = i % 2 ? 2.2 : 1.2;
+      const spot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), this.mat('#fff1d6', false));
+      spot.position.set(Math.cos(a) * r, Math.sqrt(Math.max(0, 1 - (r / 3.6) ** 2)) * 3.6 * 0.7 - 0.05, Math.sin(a) * r);
+      spot.scale.y = 0.4;
+      this.cap.add(spot);
+    }
+    // Smaller caps around its foot.
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 1;
+      const baby = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), this.mat(ENEMY_COLORS.armor, false));
+      baby.position.set(Math.cos(a) * 3, 1.2, Math.sin(a) * 3);
+      baby.scale.set(1, 0.7, 1);
+      const bstem = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 1.2, 6), stemMat);
+      bstem.position.set(Math.cos(a) * 3, 0.6, Math.sin(a) * 3);
+      this.root.add(baby, bstem);
+    }
+    this.root.add(stem, this.cap);
+    infest(this.root, [[1.4, 4, 0.6, 0.7], [-1.2, 7.5, -0.8, 0.6], [0.9, 2, -1.2, 0.6]], this.mat(ENEMY_COLORS.body, false), this.node);
+    addOutlines(this.root);
+  }
+
+  protected think({ ship, world, dt }: Ctx): void {
+    const p = this.root.position;
+    p.y = world.heightAt(p.x, p.z);
+    const s = ship.root.position;
+    const { dist } = this.distanceTo(ship);
+    const awake = ship.alive && dist < SPORE_RANGE;
+    // The warning: the cap swells and its gills glow, then it puffs.
+    if (this.puffing > 0) {
+      this.puffing -= dt;
+      const k = 1 - this.puffing / 0.7;
+      this.cap.scale.set(1 + k * 0.25, 1 - k * 0.2, 1 + k * 0.25);
+      this.gills.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (1.2 + Math.sin(this.time * 30) * 0.6));
+      if (this.puffing <= 0) {
+        this.cap.scale.set(0.85, 1.25, 0.85);
+        // A cloud heading for where you are (and where you're going).
+        const tx = s.x + ship.velocity.x * 0.8 - p.x;
+        const tz = s.z + ship.velocity.y * 0.8 - p.z;
+        const len = Math.max(0.01, Math.hypot(tx, tz));
+        this.addSpore(p.x, p.z, (tx / len) * SPORE_DRIFT, (tz / len) * SPORE_DRIFT);
+      }
+    } else {
+      this.cap.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 4));
+      this.gills.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 0.6);
+      this.timer -= dt;
+      if (this.timer <= 0 && awake && this.spores.length < 3) {
+        this.timer = 3.6 + Math.random() * 1.2;
+        this.puffing = 0.7;
+      }
+    }
+    // The clouds: drift (slowing down), swell, then fade. They sting while you're inside.
+    this.tick -= dt;
+    let inside = false;
+    for (let i = this.spores.length - 1; i >= 0; i--) {
+      const c = this.spores[i];
+      c.age += dt;
+      const slow = Math.exp(-c.age * 0.4); // drifts about 45 units, slowing down
+      c.x += c.vx * slow * dt;
+      c.z += c.vz * slow * dt;
+      const grow = Math.min(1, c.age / 0.6);
+      const fade = c.age > SPORE_LIFE - 1 ? SPORE_LIFE - c.age : 1;
+      c.mesh.position.set(c.x - p.x, s.y - 1 - p.y, c.z - p.z);
+      c.mesh.scale.setScalar(SPORE_RADIUS * (0.4 + grow * 0.6) * (0.6 + 0.4 * Math.max(0, fade)));
+      c.mesh.rotation.y += dt * 0.4;
+      c.mesh.visible = fade > 0;
+      if (grow >= 1 && Math.hypot(s.x - c.x, s.z - c.z) < SPORE_RADIUS * 0.9) inside = true;
+      if (c.age >= SPORE_LIFE) {
+        this.root.remove(c.mesh);
+        this.spores.splice(i, 1);
+      }
+    }
+    if (inside && this.tick <= 0 && ship.alive && ship.invulnerable <= 0) {
+      ship.damage(SPORE_DAMAGE);
+      this.tick = 0.5;
+    }
+    this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.8 + Math.sin(this.time * 4) * 0.3));
+  }
+
+  private addSpore(x: number, z: number, vx: number, vz: number): void {
+    const mesh = new THREE.Group();
+    // A lumpy cloud: a few overlapping puffs around a brighter middle.
+    for (let i = 0; i < 5; i++) {
+      const puff = new THREE.Mesh(this.puffGeo, this.sporeMat);
+      const a = (i / 5) * Math.PI * 2;
+      puff.position.set(Math.cos(a) * 0.45, Math.sin(i * 2.1) * 0.15, Math.sin(a) * 0.45);
+      puff.scale.setScalar(0.55 + (i % 2) * 0.15);
+      puff.userData.noOutline = true;
+      mesh.add(puff);
+    }
+    const core = new THREE.Mesh(this.puffGeo, this.sporeCore);
+    core.scale.setScalar(0.35);
+    core.userData.noOutline = true;
+    mesh.add(core);
+    mesh.userData.keepSize = true; // the danger zone is its real size
+    this.root.add(mesh);
+    this.spores.push({ mesh, x, z, vx, vz, age: 0 });
   }
 }
