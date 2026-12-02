@@ -60,6 +60,8 @@ function fan(ctx: Ctx, from: THREE.Vector3, aim: number, count: number, spread: 
 /** As tall as a tower, so its bulb stands up above the jungle's canopy. */
 const BLOOM_HEIGHT = 12;
 const BLOOM_RANGE = 65;
+/** Seconds closed between bombs (plus up to 1 more at random). */
+const BLOOM_REST = 1.6;
 
 export class Thornbloom extends Enemy {
   readonly radius = 3.2;
@@ -165,17 +167,16 @@ export class Thornbloom extends Enemy {
         this.timer = 0.9;
         this.volleys++;
         this.tmp.set(p.x, p.y + BLOOM_HEIGHT + 1, p.z);
-        // A fan of thorns at you...
-        fan(ctx, this.tmp, facing(dx, dz), 5, 0.9, 22, 6, 9);
-        // ...and every other time a seed bomb too.
-        if (this.volleys % 2 === 0) mortars.fire(this.tmp, ship);
+        // A seed bomb lobbed at where you're heading (red landing ring), like the old towers.
+        mortars.fire(this.tmp, ship);
       }
     } else {
       this.setOpen(1);
       this.core.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 1.6);
       if (this.timer <= 0) {
         this.state = 'closed';
-        this.timer = 2.4 + Math.random() * 1;
+        // About one bomb every 3–4 s, the old towers' pace.
+        this.timer = BLOOM_REST + Math.random() * 1;
       }
     }
     this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.8 + Math.sin(this.time * 4) * 0.3));
@@ -522,9 +523,15 @@ const SPORE_RANGE = 60;
 /** Tall enough that the cap stands above the jungle's canopy. */
 const SPORE_STEM = 11;
 /** Each spore cloud: how wide, how long it hangs in the air, how fast it drifts, and its sting. */
-const SPORE_RADIUS = 7;
+const SPORE_RADIUS = 9.5;
 const SPORE_LIFE = 5;
-const SPORE_DRIFT = 18;
+/**
+ * Each puff throws 3 clouds in a spread toward you, drifting different distances (about 17, 35
+ * and 55 units: a cloud drifts 2.5× its starting speed before it stops).
+ */
+const SPORE_DRIFTS = [7, 14, 22];
+const SPORE_SPREAD = 0.45; // radians between the clouds
+const SPORE_MAX = 6; // clouds hanging in the air at once
 const SPORE_DAMAGE = 3; // per tick, every 0.5 s you're inside one
 
 interface Spore {
@@ -614,17 +621,20 @@ export class Sporecap extends Enemy {
       this.gills.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (1.2 + Math.sin(this.time * 30) * 0.6));
       if (this.puffing <= 0) {
         this.cap.scale.set(0.85, 1.25, 0.85);
-        // A cloud heading for where you are (and where you're going).
-        const tx = s.x + ship.velocity.x * 0.8 - p.x;
-        const tz = s.z + ship.velocity.y * 0.8 - p.z;
-        const len = Math.max(0.01, Math.hypot(tx, tz));
-        this.addSpore(p.x, p.z, (tx / len) * SPORE_DRIFT, (tz / len) * SPORE_DRIFT);
+        // Three clouds fanned toward where you are (and where you're going), landing near, middle
+        // and far in a random order, so the whole lane fills up.
+        const aim = Math.atan2(s.z + ship.velocity.y * 0.8 - p.z, s.x + ship.velocity.x * 0.8 - p.x);
+        const drifts = [...SPORE_DRIFTS].sort(() => Math.random() - 0.5);
+        for (let i = 0; i < 3; i++) {
+          const a = aim + (i - 1) * SPORE_SPREAD;
+          this.addSpore(p.x, p.z, Math.cos(a) * drifts[i], Math.sin(a) * drifts[i]);
+        }
       }
     } else {
       this.cap.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 4));
       this.gills.color.set(ENEMY_GLOW).multiplyScalar(GLOW * 0.6);
       this.timer -= dt;
-      if (this.timer <= 0 && awake && this.spores.length < 3 && onScreen(this) && claimRootedAttack(1.2)) {
+      if (this.timer <= 0 && awake && this.spores.length <= SPORE_MAX - 3 && onScreen(this) && claimRootedAttack(1.2)) {
         this.timer = 3.6 + Math.random() * 1.2;
         this.puffing = 0.7;
       }
@@ -635,7 +645,7 @@ export class Sporecap extends Enemy {
     for (let i = this.spores.length - 1; i >= 0; i--) {
       const c = this.spores[i];
       c.age += dt;
-      const slow = Math.exp(-c.age * 0.4); // drifts about 45 units, slowing down
+      const slow = Math.exp(-c.age * 0.4); // drifts 2.5× its starting speed, slowing down
       c.x += c.vx * slow * dt;
       c.z += c.vz * slow * dt;
       const grow = Math.min(1, c.age / 0.6);

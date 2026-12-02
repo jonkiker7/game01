@@ -576,7 +576,8 @@ export class Run {
       enemies.spawnTurrets(cx, cz, 6, 8, 20);
       enemies.spawnTurrets(cx, cz, 8, 32, 50);
     }
-    if (this.planet.id === 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus') this.plantGarden(warmup);
+    // No garden in the very first mission of a sortie: it has to be easy.
+    if (this.planet.id === 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus' && !this.stage.first) this.plantGarden(warmup);
     // A few drones about in some warm-ups: 3 at a time, the next 3 once those are down.
     this.squad = SQUAD_WARMUPS.includes(this.kind) ? new DroneSquad(enemies, this.d.ship, cx, cz, R, [3], true) : null;
     this.squad?.update(0);
