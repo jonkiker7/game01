@@ -128,10 +128,10 @@ const BONUS_SALVAGE_PER_KILL = 5;
 /** After a planet's bonus round, the next planet starts with at least this much armor. */
 const NEXT_PLANET_ARMOR = 0.75;
 /** The jungle garden: one plant per this many square units of arena, at most GARDEN_MAX. */
-const GARDEN_AREA = 2500;
+const GARDEN_AREA = 5000;
 const GARDEN_MAX = 30;
 /** Warm-ups get just a few plants (this many, picked at random), however big the arena. */
-const GARDEN_WARMUP = [3, 5];
+const GARDEN_WARMUP = [1, 3];
 /** The warm-ups (picked from these, no repeats). */
 const WARMUP_KINDS: EncounterKind[] = ['threats', 'relays', 'sweep', 'rescueLite', 'hive'];
 /** Warm-ups with a few drones about (3 at a time; the next 3 once they're shot down). */
@@ -828,7 +828,7 @@ export class Run {
 
   /**
    * The jungle's garden: infected plants planted all across the arena, about one per
-   * GARDEN_AREA square units (just 3–5 in warm-ups), for you to weave between. Thornblooms mostly,
+   * GARDEN_AREA square units (just 1–3 in warm-ups), for you to weave between. Thornblooms mostly,
    * with Sporecaps mixed in.
    */
   private plantGarden(warmup: boolean): void {

@@ -212,12 +212,13 @@ creatures, the boss, the look, and how hard it is.
 - No Lancers, Snipers, Mine Layers, Crawlers or Pulsars. The threats are its own two plants
   (Thornbloom and Sporecap) to weave between, plus the constant Swarm. Pulsars were dropped
   because two jungle plants are enough, and a third rooted type made the maps feel crowded.
-- **The garden**: every jungle mission plants about one infected plant per 2,500 square units of arena
-  (about 7 on the corridor maps, up to about 21 on the big ones), warm-ups get just 3–5, and the very
+- **The garden**: every jungle mission plants about one infected plant per 5,000 square units of arena
+  (about 3 on the corridor maps, up to about 11 on the big ones), warm-ups get just 1–3, and the very
   first mission of a sortie gets none. Before the garden, plants came only from waves (and felt too
   sparse). The garden started at one per 900 (20–60 plants) after the owner asked for "3 or 5 times
   more", was halved to one per 1,800 because that was too many, especially in warm-ups, then thinned
-  to one per 2,500 because it still felt dense. Garden plants don't hold up waves, are not on the radar, only start attacks
+  to one per 2,500 because it still felt dense, then halved again to one per 5,000 (warm-ups 1–3)
+  because the start was still too hard. Garden plants don't hold up waves, are not on the radar, only start attacks
   on screen, and at most 4 rooted enemies attack at once. That makes a dense garden a maze, not a wall.
 - Jungle waves are mostly flyers: drones 5, swarmers 3, Thornbloom 1, Sporecap 1 (each plant 1 wave
   spawn in 10). Plants in waves appear ahead of you and never leave, so at 2 in 5 they piled up,
@@ -543,3 +544,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-02** Thornbloom bombs stay in the air at least 1.2 s (was 0.65 s), so point-blank shots
   can be dodged; short shots arc higher instead of drifting. The 2 s maximum, and other mortars
   (Shield Crawler, bosses), are unchanged.
+- **2026-12-02** Jungle garden halved again: one plant per 5,000 square units (about 3–11 per mission),
+  and 1–3 in warm-ups (was 3–5). The plants, especially early on, still made the jungle too hard.
