@@ -179,6 +179,37 @@ export class World {
   private canyon: CanyonColors = CANYON;
   biome: Biome = 'jungle';
 
+  /**
+   * Tall props (trees, pines, cacti, hoodoos) as circles on the ground, kept in a grid so enemies
+   * planted in one spot (plants, Pulsars, hives) can be kept out from under their canopies.
+   */
+  private readonly blockers = new Map<string, { x: number; z: number; r: number }[]>();
+  private static readonly BLOCK_CELL = 16;
+
+  /** Record a tall prop covering a circle of radius `r` at (x, z). */
+  addBlocker(x: number, z: number, r: number): void {
+    const c = World.BLOCK_CELL;
+    const key = `${Math.floor(x / c)},${Math.floor(z / c)}`;
+    let list = this.blockers.get(key);
+    if (!list) this.blockers.set(key, (list = []));
+    list.push({ x, z, r });
+  }
+
+  /** Whether a circle of radius `r` at (x, z) is clear of every tree canopy and tall prop. */
+  clearOfProps(x: number, z: number, r: number): boolean {
+    const c = World.BLOCK_CELL;
+    const cx = Math.floor(x / c);
+    const cz = Math.floor(z / c);
+    // The biggest canopies are about 13 units across the middle, so look 2 cells around.
+    for (let i = cx - 2; i <= cx + 2; i++) {
+      for (let j = cz - 2; j <= cz + 2; j++) {
+        const list = this.blockers.get(`${i},${j}`);
+        if (list) for (const b of list) if (Math.hypot(x - b.x, z - b.z) < b.r + r) return false;
+      }
+    }
+    return true;
+  }
+
   /** Which planet the next generate() builds (jungle, desert or ice). */
   setBiome(b: Biome): void {
     if (b === this.biome) return;
@@ -230,6 +261,7 @@ export class World {
    */
   generate(shape: ArenaShape, seed: number): void {
     this.clear();
+    this.blockers.clear();
     this.shape = shape;
     const rand = mulberry32(seed * 977 + 3);
     this.ox = (rand() - 0.5) * 9000;
@@ -720,6 +752,7 @@ export class World {
     for (let i = 0; i < count; i++) {
       const { x, z } = place(rand);
       const s = 0.7 + rand() * 0.5;
+      this.addBlocker(x, z, TREE_CANOPY * s);
       matrices.push(this.matrix(x, this.heightAt(x, z) - 0.2, z, rand() * Math.PI * 2, s, s * (0.85 + rand() * 0.25), s, (rand() - 0.5) * 0.15));
     }
     this.instanced(
@@ -742,6 +775,7 @@ export class World {
     for (let i = 0; i < count; i++) {
       const { x, z } = place(rand);
       const s = 2.6 + rand() * 1.4;
+      this.addBlocker(x, z, TREE_CANOPY * s);
       matrices.push(this.matrix(x, this.heightAt(x, z) - 0.5, z, rand() * Math.PI * 2, s, s * (0.95 + rand() * 0.2), s, (rand() - 0.5) * 0.1));
     }
     this.instanced(
@@ -898,6 +932,7 @@ declare module './World' {
 
 type WorldInternals = {
   seed: number;
+  addBlocker(x: number, z: number, r: number): void;
   palette: Palette;
   shape: ArenaShape;
   heightAt(x: number, z: number): number;
@@ -913,6 +948,7 @@ W.buildCacti = function (this: WorldInternals, place: Placer, count: number): vo
   for (let i = 0; i < count; i++) {
     const { x, z } = place(rand);
     const s = 0.8 + rand() * 0.6;
+    this.addBlocker(x, z, 1.6 * s);
     m.push(this.matrix(x, this.heightAt(x, z) - 0.2, z, rand() * Math.PI * 2, s, s * (0.85 + rand() * 0.35), s, (rand() - 0.5) * 0.08));
   }
   this.instanced([{ geo: saguaro(), mat: toon('#ffffff'), colors: this.palette.trunk }], m, 132);
@@ -945,6 +981,7 @@ W.buildHoodoos = function (this: WorldInternals, place: Placer, count: number): 
   for (let i = 0; i < count; i++) {
     const { x, z } = place(rand);
     const s = 1.2 + rand() * 1.1;
+    this.addBlocker(x, z, 1.8 * s);
     m.push(this.matrix(x, this.heightAt(x, z) - 0.4, z, rand() * Math.PI * 2, s, s * (0.8 + rand() * 0.5), s));
   }
   this.instanced([{ geo: hoodoo(), mat: faceted(toon('#ffffff')), colors: this.palette.leaves }], m, 152);
@@ -988,6 +1025,7 @@ W.buildPines = function (this: WorldInternals, place: Placer, count: number): vo
   for (let i = 0; i < count; i++) {
     const { x, z } = place(rand);
     const s = 0.7 + rand() * 0.6;
+    this.addBlocker(x, z, 2.6 * s);
     m.push(this.matrix(x, this.heightAt(x, z) - 0.2, z, rand() * Math.PI * 2, s, s * (0.85 + rand() * 0.3), s, (rand() - 0.5) * 0.08));
   }
   const { trunk, needles, snow } = pine();
@@ -1154,6 +1192,9 @@ function jungleDensity(x: number, z: number): number {
 }
 
 /** Tapered, slightly flared trunk with three roots. About 4.2 units tall. */
+/** How far a jungle tree's leaves reach from its trunk, at scale 1. */
+const TREE_CANOPY = 3.3;
+
 function treeTrunk(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const trunk = new THREE.CylinderGeometry(0.32, 0.55, 4.2, 7);

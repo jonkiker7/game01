@@ -267,6 +267,8 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
 - New enemies should be built on what an existing enemy does, so each planet's roster is new but readable
   (the Thornbloom builds on the tower/Pulsar, the Vulture on the Lancer).
 - Flying enemies are drawn 1.5× bigger for readability; their attacks are not scaled up.
+- Rooted enemies and hives never stand under a tree canopy (or a pine, cactus or hoodoo). They're
+  placed in the open so you can see and shoot them.
 - A Lancer, Vulture or any other dasher must have a lane telegraph. Bombs must have a landing ring.
 
 **Mini-bosses (pinned):** the Skyreaver (flying gunship) and the Juggernaut (tank) were the original
@@ -524,3 +526,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-02** No garden in the first mission; the Thornbloom drops its thorns and lobs a seed bomb
   every 3–4 s; the Sporecap puffs 3 bigger clouds at different distances. The first mission still felt
   too hard, the Thornbloom's thorns plus bombs were too much, and the Sporecap felt like it was doing nothing.
+- **2026-12-02** Plants, Pulsars and hives are placed clear of tree canopies and other tall props. A
+  Thornbloom had spawned in the middle of a giant tree.
