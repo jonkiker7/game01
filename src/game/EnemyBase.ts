@@ -37,6 +37,12 @@ export const ATTACK_RANGE = 36;
 /** Towers lob mortars from much farther away (the landing ring warns you where they'll hit). */
 export const TOWER_RANGE = 75;
 
+/** The pilot's bonuses against enemies (set from Rook's upgrades when a sortie starts). */
+export const PLAYER_BONUS = {
+  /** First Strike: extra damage (fraction) to an enemy that hasn't been hurt yet. */
+  firstStrike: 0,
+};
+
 export interface Ctx {
   ship: Ship;
   shots: EnemyShots;
@@ -53,7 +59,7 @@ export interface Ctx {
 }
 
 /** Every enemy species (see EnemyTypes.ts for the newer ones). */
-export type Species = 'turret' | 'drone' | 'swarmer' | 'lancer' | 'crawler' | 'sniper' | 'minelayer' | 'pulsar' | 'mine' | 'boss' | 'bosspart' | 'saboteur' | 'pylon' | 'fortress';
+export type Species = 'turret' | 'drone' | 'swarmer' | 'lancer' | 'crawler' | 'sniper' | 'minelayer' | 'pulsar' | 'thornbloom' | 'sporecap' | 'vulture' | 'owl' | 'mine' | 'boss' | 'bosspart' | 'saboteur' | 'pylon' | 'fortress';
 
 export abstract class Enemy implements Hittable {
   readonly root = new THREE.Group();
@@ -65,6 +71,8 @@ export abstract class Enemy implements Hittable {
   abstract readonly kind: 'turret' | 'drone' | 'ground';
   /** Which kind of enemy this is (for spawning, names and tuning). */
   abstract readonly species: Species;
+  /** Planted in one spot for good (plants, pylons): far-off ones don't use up the wave budget. */
+  readonly rooted: boolean = false;
   /** Salvage for destroying it. */
   salvage = 3;
   /** How much of a wave's enemy budget this takes (a swarm bug is a fraction, mines are free). */
@@ -106,6 +114,7 @@ export abstract class Enemy implements Hittable {
   /** `blast` is true for missiles and explosions (they get past shields). */
   damage(amount: number, _blast = false): void {
     if (!this.alive) return;
+    if (this.hp >= this.maxHp) amount *= 1 + PLAYER_BONUS.firstStrike;
     this.hp -= amount;
     this.flash = 0.08;
     if (this.hp <= 0) {

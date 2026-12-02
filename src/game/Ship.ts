@@ -27,6 +27,10 @@ const CHARGING_SPEED = 0.5; // fly at half speed while charging a missile
 // ---- Armor ----
 const SPAWN_INVULNERABLE = 2;
 
+/** Second Wind brings the ship back with this much of its max armor, briefly untouchable. */
+const SECOND_WIND_ARMOR = 0.4;
+const SECOND_WIND_INVULNERABLE = 2.5;
+
 /**
  * The player's space helicopter. Built from simple shapes for now; it can be
  * swapped for a Blender model later without changing the flight code.
@@ -37,7 +41,14 @@ export class Ship {
   readonly root = new THREE.Group(); // position + heading
   readonly velocity = new THREE.Vector2(); // (x, z) world units/second
   heading = 0;
+  /** Seconds until the next boost charge is back (Twin Thrusters lets you hold more than one). */
   boostCooldown = 0;
+  /** Boosts ready to use right now (stats.boostCharges at most). */
+  boostStock = 1;
+  /** Second Wind: times left this sortie to come back from being shot down. */
+  secondWinds = 0;
+  /** Called when Second Wind saves the ship. */
+  onSecondWind?: () => void;
   rollCooldown = 0;
   private rollTimer = 0;
   private rollDir = 0; // -1 left, +1 right
@@ -143,10 +154,18 @@ export class Ship {
 
   damage(amount: number): void {
     if (!this.alive || this.invulnerable > 0) return;
-    amount *= this.incomingMul;
+    amount *= this.incomingMul * this.stats.damageTakenMul;
     this.armor = Math.max(0, this.armor - amount);
     this.hitFlash = 0.18;
     this.onHit?.(amount);
+    if (this.armor <= 0 && this.secondWinds > 0) {
+      // Second Wind: back from the brink instead of going down.
+      this.secondWinds--;
+      this.armor = this.stats.maxArmor * SECOND_WIND_ARMOR;
+      this.invulnerable = Math.max(this.invulnerable, SECOND_WIND_INVULNERABLE);
+      this.onSecondWind?.();
+      return;
+    }
     if (this.armor <= 0) {
       this.alive = false;
       this.isFiring = false;
@@ -181,8 +200,16 @@ export class Ship {
     this.throttle = Math.min(1, mag);
 
     // --- Boost: a short dash toward the stick (or straight ahead if centered) ---
-    this.boostCooldown = Math.max(0, this.boostCooldown - dt);
-    if (input.consumePress('boost') && this.boostCooldown <= 0) {
+    // Boost charges come back one at a time.
+    const maxStock = this.stats.boostCharges;
+    if (this.boostStock < maxStock) {
+      this.boostCooldown -= dt;
+      if (this.boostCooldown <= 0) {
+        this.boostStock++;
+        this.boostCooldown = this.boostStock < maxStock ? this.stats.boostCooldown : 0;
+      }
+    } else this.boostCooldown = 0;
+    if (input.consumePress('boost') && this.boostStock > 0) {
       let bx = -Math.sin(this.heading);
       let bz = -Math.cos(this.heading);
       if (mag > 0.2) {
@@ -191,7 +218,8 @@ export class Ship {
       }
       this.velocity.set(bx * TUNING.ship.boostSpeed, bz * TUNING.ship.boostSpeed);
       this.boostTimer = BOOST_TIME;
-      this.boostCooldown = this.stats.boostCooldown;
+      if (this.boostStock === maxStock) this.boostCooldown = this.stats.boostCooldown;
+      this.boostStock--;
       this.invulnerable = Math.max(this.invulnerable, BOOST_INVULNERABLE);
       this.onBoost?.();
     }
@@ -327,6 +355,7 @@ export class Ship {
     this.missiles = stats.missileMax;
     this.missileRecharge = 0;
     this.boostCooldown = 0;
+    this.boostStock = stats.boostCharges;
     this.rollCooldown = 0;
     this.rollTimer = 0;
     this.isCharging = false;

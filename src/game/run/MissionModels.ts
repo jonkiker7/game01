@@ -115,18 +115,18 @@ export const BRIEFINGS: Briefing[] = [
     summary: 'The first three missions of every sortie: short and easy, to get you going.',
     slides: [
       { caption: 'ELIMINATE THE THREATS (always first): shoot down two drones, then three more.', model: () => new Drone(1).root },
-      { caption: 'KNOCK OUT THE RELAYS: destroy three towers while a few drones buzz around.', model: () => new Turret(1).root },
+      { caption: 'KNOCK OUT THE HIVES: destroy three small Swarm hives while a few drones buzz around. Each one releases swarmers!', model: () => new Turret(1).root },
       { caption: 'SALVAGE SWEEP: fly through the gold crystals (each one is salvage!) and dodge the drones.', model: crystal },
       { caption: 'RESCUE THE PILOTS: two pilots at the far edges. Fly them back to the green beam.', model: pod },
-      { caption: 'SWARM HIVE: destroy the hive tower in the middle. Swarmers keep pouring out of it!', model: () => new Fortress(1).root },
+      { caption: 'SWARM HIVE: destroy the great hive in the middle. Swarmers keep pouring out of it!', model: () => new Fortress(1).root },
     ],
   },
   {
     id: 'outpost',
-    name: 'Destroy the Outpost',
-    summary: 'Find and destroy every tower before the clock runs out.',
+    name: 'Destroy the Hives',
+    summary: 'Find and destroy every Swarm hive before the clock runs out.',
     slides: [
-      { caption: 'These are towers. Destroy every one of them. Watch for red rings: a bomb is about to land there.', model: () => new Turret(1).root },
+      { caption: 'These are Swarm hives. Destroy every one of them. When a hive\'s mouth pulses red, swarmers are about to crawl out.', model: () => new Turret(1).root },
     ],
   },
   {

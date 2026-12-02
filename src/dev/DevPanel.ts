@@ -61,7 +61,7 @@ type Planets = Record<Biome, PlanetLook>;
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const TUNING_DEFAULTS = clone(TUNING);
-const BIOMES: Biome[] = ['jungle', 'desert', 'ice'];
+const BIOMES: Biome[] = ['jungle', 'desert', 'ice', 'city'];
 
 export function openDevPanel(h: DevHooks): void {
   const look: Look = { ...LOOK_DEFAULTS, shadowMode: h.getShadowMode() };

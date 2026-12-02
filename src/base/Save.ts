@@ -191,49 +191,114 @@ export interface Perk {
   apply(stats: Stats, level: number): void;
 }
 
+/**
+ * Each level costs about `growth` times the last, rounded to a tidy number (10s, or 50s past
+ * 1,000), so the first levels are cheap and the last ones are a real saving-up goal.
+ */
+function levelCosts(base: number, levels: number, growth = 1.8): number[] {
+  return Array.from({ length: levels }, (_, i) => {
+    const c = base * Math.pow(growth, i);
+    const step = c >= 1000 ? 50 : 10;
+    return Math.round(c / step) * step;
+  });
+}
+
 /** Permanent upgrades: bought with salvage, applied at the start of every sortie. */
 export const PERKS: Perk[] = [
+  // ---- Hull: staying alive
   {
     id: 'plating',
     name: 'Hull Plating',
     text: '+15 max armor per level.',
-    costs: [120, 220, 350, 520, 750],
+    costs: levelCosts(100, 5),
     apply: (s, n) => (s.maxArmor += 15 * n),
   },
+  {
+    id: 'reactive',
+    name: 'Reactive Armor',
+    text: 'Take 5% less damage per level.',
+    costs: levelCosts(200, 4),
+    apply: (s, n) => (s.damageTakenMul *= 1 - 0.05 * n),
+  },
+  {
+    id: 'repairs',
+    name: 'Field Repairs',
+    text: 'Repair 6% of your max armor per level after every mission you clear.',
+    costs: levelCosts(150, 3),
+    apply: (s, n) => (s.fieldRepair += 0.06 * n),
+  },
+  {
+    id: 'secondwind',
+    name: 'Second Wind',
+    text: 'Once per sortie per level, when you would be shot down, come back with 40% armor instead.',
+    costs: levelCosts(600, 3, 2.5),
+    apply: (s, n) => (s.secondWinds += n),
+  },
+  // ---- Weapons
   {
     id: 'calibration',
     name: 'Gun Calibration',
     text: '+8% gun damage per level.',
-    costs: [100, 180, 300, 450, 650],
+    costs: levelCosts(100, 5),
     apply: (s, n) => (s.gunDamage *= 1 + 0.08 * n),
+  },
+  {
+    id: 'firststrike',
+    name: 'First Strike',
+    text: '+15% damage per level to enemies you haven\'t hit yet.',
+    costs: levelCosts(180, 3),
+    apply: (s, n) => (s.firstStrike += 0.15 * n),
   },
   {
     id: 'rack',
     name: 'Expanded Rack',
-    text: 'Start every sortie with +1 missile capacity.',
-    costs: [400],
+    text: 'Carry +1 missile (or bomb) per level.',
+    costs: levelCosts(400, 2),
     apply: (s, n) => (s.missileMax += n),
   },
   {
     id: 'capacitor',
     name: 'Nova Capacitor',
     text: 'Nova charges 15% faster per level.',
-    costs: [150, 300, 500],
+    costs: levelCosts(150, 3),
     apply: (s, n) => (s.specialChargeMul *= 1 + 0.15 * n),
   },
+  // ---- Flight
   {
     id: 'thrusters',
     name: 'Tuned Thrusters',
     text: 'Boost recharges 10% faster per level.',
-    costs: [140, 260, 420],
+    costs: levelCosts(140, 3),
     apply: (s, n) => (s.boostCooldown *= Math.pow(0.9, n)),
   },
+  {
+    id: 'twin',
+    name: 'Twin Thrusters',
+    text: 'Hold +1 boost charge per level, to boost again straight away.',
+    costs: levelCosts(500, 2, 2.5),
+    apply: (s, n) => (s.boostCharges += n),
+  },
+  // ---- Salvage and luck
   {
     id: 'scavenger',
     name: 'Scavenger Protocol',
     text: '+15% salvage earned per level.',
-    costs: [200, 400, 700],
+    costs: levelCosts(200, 3),
     apply: (s, n) => (s.salvageMul *= 1 + 0.15 * n),
+  },
+  {
+    id: 'tractor',
+    name: 'Tractor Beam',
+    text: 'Healing orbs fly to you from 50% farther away per level.',
+    costs: levelCosts(120, 2),
+    apply: (s, n) => (s.magnetMul *= 1 + 0.5 * n),
+  },
+  {
+    id: 'requisition',
+    name: 'Requisition',
+    text: 'Reroll a power-up offer once per sortie per level.',
+    costs: levelCosts(250, 3),
+    apply: (s, n) => (s.rerolls += n),
   },
 ];
 

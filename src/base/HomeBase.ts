@@ -1,4 +1,5 @@
 import { HARD_MODE } from '../game/run/Run';
+import { SHIP_STYLES } from '../game/run/Upgrades';
 import * as THREE from 'three';
 import { audio } from '../audio/Audio';
 import type { Input } from '../game/Input';
@@ -1039,7 +1040,7 @@ export class HomeBase {
               selected: pv.current === d.id,
               preview: () => showShip(d),
               name: d.name,
-              text: `${d.blurb}. Carries ${d.cargo} cargo.`,
+              text: `${SHIP_STYLES[d.id]} Carries ${d.cargo} cargo.`,
               status: selected ? 'IN USE' : owned ? 'OWNED' : '',
               button: selected ? null : owned ? 'FLY' : `⬢ ${price}`,
               disabled: !owned && save.salvage < price,

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Contract } from '../../base/Save';
-import { type Enemy, type EnemyManager, type Species, ZONE_SPECIES } from '../Enemies';
+import { type Enemy, type EnemyManager, NATIVE_SPECIES, type Species, ZONE_SPECIES } from '../Enemies';
 import { type Boss, BOSS_NAMES, type BossId, Sandworm } from '../Bosses';
-import { type EnemyPalette, setEnemyPalette } from '../EnemyBase';
+import { type EnemyPalette, PLAYER_BONUS, setEnemyPalette } from '../EnemyBase';
 import type { Hud } from '../Hud';
 import type { Blip } from '../Radar';
 import type { Ship } from '../Ship';
@@ -31,8 +31,15 @@ interface PlanetSpec {
   missions: number;
   /** Enemies' armor and damage, × the jungle's (the desert's 1.5×, the ice planet's 2×). */
   power: number;
-  /** How many enemy types each mission's waves mix. */
+  /**
+   * How many of the planet's own enemy types (from `pool`) each mission adds to the constants:
+   * drones, swarmers and the planet's native creature are in every mission's waves.
+   */
   types: number;
+  /** This planet's own wildlife, taken over by the Swarm: in every mission's waves here. */
+  native: Species;
+  /** The planet's own enemies, on top of the constants (each planet plays differently). */
+  pool: Species[];
   /** How many more enemies the waves bring, × the jungle's (more at once, arriving faster). */
   spawn: number;
   /** Enemy colours, picked to stand out against the planet. */
@@ -41,10 +48,21 @@ interface PlanetSpec {
   boss: BossId;
 }
 /** The planets of a sortie, in order: each ends with its own boss and a bonus round. */
+/**
+ * The Swarm is everywhere: drones and swarmers are in every mission's waves on every planet
+ * (and every planet has at least one mission with hives). Each planet adds its native creature
+ * and a few enemies of its own.
+ */
+export const CONSTANT_SPECIES: Species[] = ['drone', 'swarmer'];
+/** The jungle teaches you to fly: rooted plants to weave between (Sporecaps and Pulsars). */
+const JUNGLE_POOL: Species[] = ['pulsar', 'sporecap'];
+/** Desert and ice (for now): the rest of the common enemies. */
+const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.includes(s));
+
 export const PLANETS: PlanetSpec[] = [
-  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 2, spawn: 1.5, palette: 'orange', boss: 'titan' },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 3, spawn: 1.5, palette: 'purple', boss: 'worm' },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 4, spawn: 2, palette: 'crimson', boss: 'wyrm' },
+  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 1, spawn: 1.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: COMMON_POOL },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 2, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -112,6 +130,8 @@ const WARMUP_KINDS: EncounterKind[] = ['threats', 'relays', 'sweep', 'rescueLite
 /** Warm-ups with a few drones about (3 at a time; the next 3 once they're shot down). */
 const SQUAD_WARMUPS: EncounterKind[] = ['relays', 'sweep', 'rescueLite'];
 /** Encounters the rounds before the boss can be. */
+/** Missions with Swarm hives in them (every planet gets at least one). */
+const HIVE_KINDS: EncounterKind[] = ['relays', 'hive', 'outpost', 'survive'];
 const ROUND_KINDS: EncounterKind[] = ['outpost', 'survive', 'rescue', 'defend', 'escort', 'sabotage', 'hold', 'cargo'];
 type Phase = 'intro' | 'fight' | 'failed' | 'reward' | 'choosing' | 'gates' | 'transition' | 'victory' | 'travel' | 'over';
 
@@ -138,11 +158,11 @@ const INTRO_TIME = 4.1;
 const BOSS_NAME_TIME = 2.4;
 
 const TITLES: Record<EncounterKind, string> = {
-  outpost: 'DESTROY THE OUTPOST',
+  outpost: 'DESTROY THE HIVES',
   survive: 'SURVIVE THE SWARM',
   stronghold: 'FINAL ASSAULT',
   boss: 'BOSS',
-  relays: 'KNOCK OUT THE RELAYS',
+  relays: 'KNOCK OUT THE HIVES',
   bonus: 'BONUS ROUND',
   ...MISSION_TITLES,
 };
@@ -187,6 +207,8 @@ export class Run {
   sector = 1;
   phase: Phase = 'fight';
   kills = 0;
+  /** Requisition: power-up offers you can still reroll this sortie. */
+  private rerollsLeft = 0;
   salvage = 0;
   /** How many times each upgrade has been taken this run. */
   readonly levels = new Map<string, number>();
@@ -272,6 +294,7 @@ export class Run {
     world.setBiome('jungle');
     setEnemyPalette('orange');
     ship.incomingMul = 1;
+    ship.secondWinds = 0;
     this.shape = blobArena(TRAINING_RADIUS, this.seed * 10 + 1);
     world.ringCanyon = null;
     world.generate(this.shape, this.seed * 10 + 1);
@@ -372,13 +395,17 @@ export class Run {
     this.kind = this.pickKind();
     this.buildArena();
     ship.reset(world, this.shape.entry.x, this.shape.entry.z, this.stats);
+    ship.secondWinds = this.stats.secondWinds;
+    this.rerollsLeft = this.stats.rerolls;
+    PLAYER_BONUS.firstStrike = this.stats.firstStrike;
     this.d.snapCamera();
     this.enter();
   }
 
   /** Generate this round's level: an organic arena shaped for the mission, fresh terrain. */
   private buildArena(): void {
-    this.d.world.setBiome(this.planet.id);
+    // `?city` (testing): the cyberpunk city prototype in place of every planet.
+    this.d.world.setBiome(new URLSearchParams(location.search).has('city') ? 'city' : this.planet.id);
     // The Sandworm's arena is always the same: a round middle of solid ground for it to tunnel
     // in (a bit narrower than the screen), a ring canyon around that, then a band of ground
     // before the mountains.
@@ -508,7 +535,7 @@ export class Run {
     const waves = (max: number, interval: number) => ({ types, max: Math.round(max * more), interval: interval / more });
     this.boss = null;
     if (this.kind === 'relays') {
-      // Warm-up: a few towers, nothing else.
+      // Warm-up: a few small hives, nothing else.
       enemies.configure(bounds, hpMul, null);
       enemies.spawnTurrets(cx, cz, 3, 22, 62, away);
     } else if (this.kind === 'bonus') {
@@ -553,18 +580,20 @@ export class Run {
   }
 
   /**
-   * This zone's enemy types (2 on the jungle, 3 on the desert, 4 on the ice planet), at random (towers don't count: they're the objective).
+   * This zone's enemy types (drones, swarmers and the planet's native, plus 1 of the planet's own on the jungle and desert, 2 on the ice planet) (hives don't count: they're the objective).
    * For testing, `?enemies=swarmer,sniper` in the URL forces a pair (or a single type).
    */
   private pickPair(count: number): Species[] {
     const forced = new URLSearchParams(location.search).get('enemies');
     if (forced) {
-      const list = forced.split(',').filter((x): x is Species => ZONE_SPECIES.includes(x as Species));
+      const list = forced.split(',').filter((x): x is Species => ZONE_SPECIES.includes(x as Species) || NATIVE_SPECIES.includes(x as Species));
       if (list.length > 0) return list;
     }
-    const pool = [...ZONE_SPECIES];
-    const out: Species[] = [];
-    while (out.length < count && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    // The constants (drones, swarmers and the planet's native creature), then `count` of the
+    // planet's own enemies at random.
+    const pool = [...this.planet.pool];
+    const out: Species[] = [...CONSTANT_SPECIES, this.planet.native];
+    for (let i = 0; i < count && pool.length; i++) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return out;
   }
 
@@ -575,6 +604,12 @@ export class Run {
   private randomRoundKind(): EncounterKind {
     const pool = this.stage.kind === 'warmup' ? WARMUP_KINDS : ROUND_KINDS;
     let options = pool.filter((k) => !this.usedKinds.has(k));
+    // Every planet has hives somewhere: if none have come up by its last regular mission, it's one.
+    const last = this.stage.kind === 'mission' && this.stage.level === this.planet.missions;
+    if (last && !HIVE_KINDS.some((k) => this.usedKinds.has(k))) {
+      const hives = options.filter((k) => HIVE_KINDS.includes(k));
+      if (hives.length) options = hives;
+    }
     if (!options.length) options = pool.filter((k) => k !== this.lastRoundKind); // (more missions than types)
     const kind = options[Math.floor(Math.random() * options.length)];
     this.lastRoundKind = kind;
@@ -780,6 +815,14 @@ export class Run {
     ]);
   }
 
+  /** Field Repairs (from Rook): patch up some armor after every cleared mission. */
+  private fieldRepair(): void {
+    const { ship, hud } = this.d;
+    if (this.stats.fieldRepair <= 0 || !ship.alive || ship.armor >= this.stats.maxArmor) return;
+    ship.heal(this.stats.maxArmor * this.stats.fieldRepair);
+    hud.flashHeal();
+  }
+
   private clearEncounter(): void {
     const { enemies, hud } = this.d;
     if (this.mission) this.salvage += Math.round(this.mission.bonusSalvage * this.stats.salvageMul);
@@ -799,6 +842,7 @@ export class Run {
     }
     hud.show('SECTOR CLEARED', 2.2);
     audio.play('sectorClear');
+    this.fieldRepair();
     // The reward floats in the middle of the arena at flying height. In the left-to-right
     // corridor it goes three-quarters of the way along instead, on the way to the gates.
     const y = this.d.ship.root.position.y;
@@ -850,7 +894,16 @@ export class Run {
         this.phase = 'choosing';
         this.d.setPaused(true);
         this.d.releaseInput();
-        ui.chooseUpgrade(options, this.levels, (u) => {
+        const title = isWeapon ? 'ARMORY · CHOOSE A WEAPON' : 'CHOOSE A POWER-UP';
+        // Requisition (from Rook): swap the whole offer for a new one, a few times per sortie.
+        const reroll = () => {
+          if (this.rerollsLeft <= 0) return;
+          this.rerollsLeft--;
+          audio.play('powerOrb');
+          show(isWeapon ? this.weaponOptions() : rollUpgrades(this.levels, this.stats));
+        };
+        const show = (opts: Upgrade[]) => ui.chooseUpgrade(opts, this.levels, take, title, this.rerollsLeft, reroll);
+        const take = (u: Upgrade) => {
           this.levels.set(u.id, (this.levels.get(u.id) ?? 0) + 1);
           this.takenNames.push(isWeapon ? `⚔ ${u.name}` : u.name);
           u.apply(this.stats);
@@ -862,7 +915,8 @@ export class Run {
           hud.show(u.name.toUpperCase(), 1.6);
           audio.play('powerUp');
           this.openGates();
-        }, isWeapon ? 'ARMORY · CHOOSE A WEAPON' : 'CHOOSE A POWER-UP');
+        };
+        show(options);
         return;
       }
     } else if (this.reward === 'repair') {
@@ -1097,7 +1151,7 @@ export class Run {
           return `${head}\n${Math.ceil(Math.max(0, this.timer))}s LEFT`;
         }
         if (this.d.enemies.turretsLeft === 0 && this.d.contracts.blocking) return `${head}\nDESTROY THE ALPHA`;
-        return `${head}\n${this.d.enemies.turretsLeft} TOWERS LEFT`;
+        return `${head}\n${this.d.enemies.turretsLeft} HIVES LEFT`;
       case 'reward':
         return `${head}\nCOLLECT ${REWARD_STYLE[this.reward].label.slice(2)}`;
       case 'choosing':

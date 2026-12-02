@@ -33,7 +33,7 @@ import { Mortars } from './game/Mortars';
 import { ArenaVisual } from './game/run/Arena';
 import { ContractTracker } from './game/run/Contracts';
 import { HARD_MODE, Run } from './game/run/Run';
-import { defaultStats } from './game/run/Upgrades';
+import { applyShipLoadout, defaultStats } from './game/run/Upgrades';
 import { RunUI } from './game/run/RunUI';
 import { Ship } from './game/Ship';
 import { TUNING } from './game/Tuning';
@@ -232,6 +232,7 @@ const contracts = new ContractTracker(scene, world, enemies, hud);
 /** Your ship's stats before a sortie: the defaults plus Rook's permanent upgrades. */
 function stationStats() {
   const st = defaultStats();
+  applyShipLoadout(st, save.ship); // each ship flies its own way (weapons, armor, speed)
   applyPerks(st, save); // permanent upgrades bought from the Quartermaster
   return st;
 }
@@ -646,6 +647,9 @@ ship.onMissile = (charge, heading) => {
       const spread = heading + (i - (count - 1) / 2) * 0.22;
       missiles.fire(p, spread, 0.12 + charge * 0.2, t);
     }
+  } else if (ship.stats.secondary === 'bomb') {
+    // Siege Bomb (Atlas): lobbed high onto the ground where you aim (or where the locked enemy is).
+    missiles.fire(p, heading, charge, missileLock(charge, heading), true);
   } else {
     missiles.fire(p, heading, charge, missileLock(charge, heading));
   }
@@ -658,6 +662,17 @@ ship.onHit = () => {
   rig.kick(0, 0.6);
   input.vibrate(40);
   audio.play('playerHit');
+};
+ship.onSecondWind = () => {
+  // Rook's Second Wind: a flash and a shockwave instead of going down.
+  freeze(0.25);
+  const p = ship.root.position;
+  effects.burst(p, 14, '#7dff9a');
+  rig.kick(2, 1);
+  input.vibrate(120);
+  audio.play('repair');
+  hud.flashHeal();
+  hud.show('SECOND WIND', 2);
 };
 ship.onDeath = () => {
   freeze(0.18);
@@ -677,12 +692,19 @@ pickups.onCollect = (heal) => {
   audio.play('heal');
 };
 
+/** Siege Bomb blast: this much wider and stronger than a missile's. */
+const SIEGE_BOMB_RADIUS = 1.7;
+const SIEGE_BOMB_DAMAGE = 1.5;
 missiles.onExplode = (pos, power) => {
   freeze(0.03 + power * 0.04);
   const st = ship.stats;
   const swarm = st.secondary === 'swarm';
-  const dmg = missileDamage(power) * st.missileDamageMul * (swarm ? 0.6 : 1);
-  enemies.damageAt(pos, missileBlastRadius(power) * st.missileRadiusMul, dmg, (t, amt) => combat.hit(t, amt, 'missile'));
+  const bomb = st.secondary === 'bomb';
+  // Siege Bombs (Atlas): a much bigger, harder blast.
+  const dmg = missileDamage(power) * st.missileDamageMul * (swarm ? 0.6 : bomb ? SIEGE_BOMB_DAMAGE : 1);
+  const radius = missileBlastRadius(power) * st.missileRadiusMul * (bomb ? SIEGE_BOMB_RADIUS : 1);
+  enemies.damageAt(pos, radius, dmg, (t, amt) => combat.hit(t, amt, 'missile'));
+  if (bomb) effects.burst(pos, radius, '#ffb648');
   // Cluster Bomb: the blast throws out 5 bomblets that go off a moment later.
   if (st.secondary === 'cluster') {
     const spreadR = missileBlastRadius(power) * st.missileRadiusMul * 1.7;
@@ -890,6 +912,9 @@ let perfTime = 0;
 let perfFrames = 0;
 let elapsed = 0;
 const boostBtn = $('btn-boost');
+const boostCharges = document.createElement('span');
+boostCharges.className = 'charges';
+boostBtn.appendChild(boostCharges);
 const rollBtns = [$('btn-roll-l'), $('btn-roll-r')];
 const specialBtn = $('btn-special');
 const aimLead = new THREE.Vector2();
@@ -944,7 +969,7 @@ function simulate(dt: number): void {
       effects.spark(e.root.position, '#6ff7ff', 2);
     });
   }
-  missiles.radiusMul = ship.stats.missileRadiusMul;
+  missiles.radiusMul = ship.stats.missileRadiusMul * (ship.stats.secondary === 'bomb' ? SIEGE_BOMB_RADIUS : 1);
   combat.update(dt, ship.root.position);
   // Nova button.
   if (input.consumePress('special') && ship.alive && !paused && !menuPaused) {
@@ -1027,7 +1052,10 @@ renderer.setAnimationLoop((now: number) => {
   rig.update(dt, run.cameraTarget(ship.root.position, camTarget), ship.velocity, aimLead);
   sunShadows.follow(rig.lookTarget.x, rig.lookTarget.z);
 
-  boostBtn.style.setProperty('--cd', String(ship.boostCooldown / ship.stats.boostCooldown));
+  // The sweep shows the next charge coming back only once every boost charge is spent.
+  boostBtn.style.setProperty('--cd', String(ship.boostStock > 0 ? 0 : ship.boostCooldown / ship.stats.boostCooldown));
+  const pips = ship.stats.boostCharges > 1 ? '●'.repeat(ship.boostStock) + '○'.repeat(ship.stats.boostCharges - ship.boostStock) : '';
+  if (boostCharges.textContent !== pips) boostCharges.textContent = pips;
   for (const b of rollBtns) b.style.setProperty('--cd', String(ship.rollCooldown / TUNING.ship.rollCooldown));
   hud.setArmor(ship.armor, ship.stats.maxArmor);
   hud.setMissiles(ship.missiles, ship.missileRecharge, ship.stats.missileMax);
