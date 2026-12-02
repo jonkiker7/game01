@@ -58,12 +58,14 @@ export const CONSTANT_SPECIES: Species[] = ['drone', 'swarmer'];
 const JUNGLE_POOL: Species[] = ['sporecap'];
 /** How often each type comes in the jungle's waves: mostly flyers, each plant just 1 spawn in 10. */
 const JUNGLE_WAVES: Partial<Record<Species, number>> = { drone: 5, swarmer: 3, thornbloom: 1, sporecap: 1 };
-/** Desert and ice (for now): the rest of the common enemies. */
+/** Ice (for now): the rest of the common enemies. */
 const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.includes(s));
+/** The desert: the same, but its Pulsars are only the few placed at the start (they never come in waves). */
+const DESERT_POOL: Species[] = COMMON_POOL.filter((s) => s !== 'pulsar');
 
 export const PLANETS: PlanetSpec[] = [
   { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 1, spawn: 1.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: COMMON_POOL },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: DESERT_POOL },
   { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 2, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
@@ -132,6 +134,10 @@ const GARDEN_AREA = 5000;
 const GARDEN_MAX = 30;
 /** Warm-ups get just a few plants (this many, picked at random), however big the arena. */
 const GARDEN_WARMUP = [1, 3];
+/** The desert's Pulsars, placed at the start and never replaced: this many on corridor maps, and elsewhere. */
+const DESERT_PULSARS = { corridor: 3, open: 5 };
+/** Enemies already waiting on desert maps: one per this many square units (a swarmer pick is a pack). */
+const DESERT_SLEEPER_AREA = 6000;
 /** The warm-ups (picked from these, no repeats). */
 const WARMUP_KINDS: EncounterKind[] = ['threats', 'relays', 'sweep', 'rescueLite', 'hive'];
 /** Warm-ups with a few drones about (3 at a time; the next 3 once they're shot down). */
@@ -580,6 +586,7 @@ export class Run {
     }
     // No garden in the very first mission of a sortie: it has to be easy.
     if (this.planet.id === 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus' && !this.stage.first) this.plantGarden(warmup);
+    if (this.planet.id === 'desert' && this.kind !== 'boss' && this.kind !== 'bonus') this.populateDesert(types);
     // A few drones about in some warm-ups: 3 at a time, the next 3 once those are down.
     this.squad = SQUAD_WARMUPS.includes(this.kind) ? new DroneSquad(enemies, this.d.ship, cx, cz, R, [3], true) : null;
     this.squad?.update(0);
@@ -832,15 +839,7 @@ export class Run {
    * with Sporecaps mixed in.
    */
   private plantGarden(warmup: boolean): void {
-    // How much flyable ground the arena has (sampled on a grid).
-    const sh = this.shape;
-    const R = this.radius + 40;
-    const step = 10;
-    let cells = 0;
-    for (let x = this.center.x - R; x <= this.center.x + R; x += step) {
-      for (let z = this.center.y - R; z <= this.center.y + R; z += step) if (sh.depth(x, z) > 8) cells++;
-    }
-    const area = cells * step * step;
+    const area = this.flyableArea();
     const [lo, hi] = GARDEN_WARMUP;
     const count = warmup ? lo + Math.floor(Math.random() * (hi - lo + 1)) : Math.round(Math.min(GARDEN_MAX, area / GARDEN_AREA));
     const extra = this.pair.filter((t) => t === 'sporecap' || t === 'pulsar');
@@ -849,6 +848,32 @@ export class Run {
     // Keep the middle clear when there's a generator to defend.
     const keepClear = this.kind === 'defend' ? [{ x: this.center.x, z: this.center.y, r: 24 }] : [];
     this.d.enemies.spawnGarden(count, species, { x: p.x, z: p.z }, keepClear);
+  }
+
+  /** How much flyable ground the arena has, in square units (sampled on a grid). */
+  private flyableArea(): number {
+    const sh = this.shape;
+    const R = this.radius + 40;
+    const step = 10;
+    let cells = 0;
+    for (let x = this.center.x - R; x <= this.center.x + R; x += step) {
+      for (let z = this.center.y - R; z <= this.center.y + R; z += step) if (sh.depth(x, z) > 8) cells++;
+    }
+    return cells * step * step;
+  }
+
+  /**
+   * The desert's map at the start: a few Pulsars (its one tower type, never replaced) and some of
+   * this mission's enemies already waiting around the arena (asleep until you come near).
+   */
+  private populateDesert(types: Species[]): void {
+    const p = this.d.ship.root.position;
+    const corridor = CORRIDOR_MISSIONS.includes(this.kind as MissionKind);
+    const keepClear = this.kind === 'defend' ? [{ x: this.center.x, z: this.center.y, r: 24 }] : [];
+    const pulsars = corridor ? DESERT_PULSARS.corridor : DESERT_PULSARS.open;
+    this.d.enemies.spawnGarden(pulsars, ['pulsar'], { x: p.x, z: p.z }, keepClear, 60, 40);
+    const sleepers = Math.max(2, Math.round(this.flyableArea() / DESERT_SLEEPER_AREA));
+    if (types.length) this.d.enemies.spawnSleepers(sleepers, types, { x: p.x, z: p.z });
   }
 
   /** Field Repairs (from Rook): patch up some armor after every cleared mission. */

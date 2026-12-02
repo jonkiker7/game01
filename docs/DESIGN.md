@@ -196,8 +196,8 @@ creatures, the boss, the look, and how hard it is.
 | Order | 1st (where you learn) | 2nd | 3rd (final) |
 | Missions | 3 warm-ups + 4, boss, bonus | 5, boss, bonus | 5, boss, bonus |
 | Enemy strength | ×1 | ×1.5 | ×2 |
-| Spawns | ×1.5 | ×1.5 | ×2 |
-| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type | drones, swarmers, Snow Owl + 2 common types |
+| Spawns | ×1.5 | ×2.5 | ×2 |
+| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl + 2 common types |
 | Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl |
 | Boss | Jungle Titan | Sandworm | Frost Wyrm |
 | Enemy colours | orange `#fe8200` / red `#fe002f` | purple | crimson |
@@ -227,6 +227,15 @@ creatures, the boss, the look, and how hard it is.
   phase it summons a Thornbloom (it used to be a Pulsar).
 
 ### Desert: keep moving (direction suggested, not final)
+- **Pulsars are its one tower type, always there:** 3 placed at the start on the corridor maps, 5 on
+  the others, and never replaced (they don't come in waves). The owner wanted at least one tower
+  type on every desert map, without breaking "keep moving".
+- **Enemies waiting at the start:** about one per 6,000 square units (2–9; a swarmer pick is a pack of 5),
+  from this mission's wave types, spread around the arena at least 85 units from where you arrive.
+  They hover asleep until you come within 75 (about the screen's edge) or shoot one, don't hold up
+  waves, and aren't replaced.
+- Waves are ×2.5 (the jungle is ×1.5): up to 5 enemies' worth at once in the first mission, 7–8 later,
+  one more about every 1.8 s. The desert felt empty next to the jungle, which has its garden on top.
 - Carrion Vulture: circles, then dives down a red lane and wheels back for a second pass. It attacks
   twice as often when you're below 40% armor, so it punishes a wounded pilot.
 - **Sandworm:** tunnels under a dust cloud and can only be hit above ground. Sweeping sand breath,
@@ -262,7 +271,7 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
 | Sniper | Common, air | Laser track → freeze → very fast shot. Made distinct from the Lancer (faster shot) |
 | Mine Layer | Common, air | Loops and drops proximity mines |
 | Shield Crawler | Common, ground | Front shield wears down and shatters; lobs bombs with landing rings (the bomb role moved here from towers) |
-| Pulsar | Common (desert, ice), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
+| Pulsar | Desert (placed at the start only), ice (common), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
 | Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. Bombs stay up 1.2–2 s (close shots arc higher). No thorns |
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
 | Carrion Vulture | Desert native, air | Lane dive and a second pass |
@@ -546,3 +555,7 @@ Newest last. Each entry is what was decided and why.
   (Shield Crawler, bosses), are unchanged.
 - **2026-12-02** Jungle garden halved again: one plant per 5,000 square units (about 3–11 per mission),
   and 1–3 in warm-ups (was 3–5). The plants, especially early on, still made the jungle too hard.
+- **2026-12-02** The desert felt empty: its waves were the jungle's without the garden. Desert spawns
+  raised to ×2.5; each desert mission starts with some of its enemies waiting asleep around the map;
+  Pulsars are the desert's one tower type, placed at the start (3 on corridor maps, 5 elsewhere) and
+  never replaced (no Pulsars in desert waves).
