@@ -271,6 +271,8 @@ const SLEEPER_WAKE = 75;
 /** Sleepers start at least this far from where you arrive, and this far apart. */
 const SLEEPER_CLEAR = 85;
 const SLEEPER_SPACING = 28;
+/** Hives (towers) stand at least this far apart. */
+const HIVE_SPACING = 24;
 /** Rooted enemies and hives keep this far (beyond its leaves) from any tree, so none grows out of a canopy. */
 const CANOPY_CLEAR = 2.5;
 
@@ -506,7 +508,7 @@ export class EnemyManager {
       let x = cx;
       let z = cz;
       let bestD = -Infinity;
-      for (let tries = 0; tries < 30; tries++) {
+      for (let tries = 0; tries < 40; tries++) {
         // Its own direction first; after a few tries, anywhere around.
         const a = tries > 5 ? this.rand() * Math.PI * 2 : start + (i / count) * Math.PI * 2 + (this.rand() - 0.5) * (tries ? 2.4 : 0.5);
         const r = count === 1 ? 0 : minR + this.rand() * (maxR - minR);
@@ -515,7 +517,9 @@ export class EnemyManager {
         // Out from under the trees (a spot under a canopy only if nothing better turns up).
         const spot = this.clearSpot(px, pz);
         const [sx, sz] = spot ? [spot.x, spot.z] : [px, pz];
-        const clear = spot !== null;
+        // ...and never right next to another hive.
+        const crowded = this.enemies.some((e) => e.alive && e.kind === 'turret' && Math.hypot(e.root.position.x - sx, e.root.position.z - sz) < HIVE_SPACING);
+        const clear = spot !== null && !crowded;
         const d = (avoid ? Math.hypot(sx - avoid.x, sz - avoid.z) : 1) - (clear ? 0 : 1000);
         if (d > bestD) [x, z, bestD] = [sx, sz, d];
         if (clear && (!avoid || d >= avoid.r)) break;
@@ -704,6 +708,22 @@ export class EnemyManager {
   }
 
   /** Add any enemy at (x, z) (missions use this for their own units). */
+  /**
+   * The open spot nearest (x, z) where something `r` wide can stand on rock clear of trees and
+   * other tall props (searching outward up to `reach`); (x, z) itself if there's none.
+   */
+  openGround(x: number, z: number, r: number, reach = 80): { x: number; z: number } {
+    for (let d = 0; d <= reach; d += 4) {
+      const steps = d === 0 ? 1 : Math.max(8, Math.round(d * 0.8));
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const spot = this.world.nearestRock(x + Math.cos(a) * d, z + Math.sin(a) * d, r + 1);
+        if (this.world.clearOfProps(spot.x, spot.z, r + CANOPY_CLEAR)) return spot;
+      }
+    }
+    return { x, z };
+  }
+
   add(e: Enemy, x: number, z: number): Enemy {
     this.register(e, x, z);
     return e;

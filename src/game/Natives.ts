@@ -187,6 +187,8 @@ export class Thornbloom extends Enemy {
 
 // ---------------------------------------------------------------- Carrion Vulture (desert)
 
+/** 2.5× its first value (40): it went down too easily for the desert's main enemy. */
+const VULTURE_HP = 100;
 const VULTURE_LANE_WIDTH = 4.6;
 const VULTURE_DIVE_SPEED = 95;
 
@@ -213,7 +215,7 @@ export class Vulture extends Enemy {
   private readonly node = glow(ENEMY_GLOW, {}, 1.3);
 
   constructor(hpMul = 1) {
-    super(40 * hpMul);
+    super(VULTURE_HP * hpMul);
     this.salvage = 4;
     // Dark feathers (they stand out against the pale sand), a bare pinkish head and neck.
     const feathers = this.mat('#2c1d26');
