@@ -658,7 +658,9 @@ class Hive extends Mission {
 
   protected setup(): void {
     // Twice the fortress's armor (it went down too quickly).
-    this.hive = this.d.enemies.add(new Fortress(this.hpMul * 2), this.cx, this.cz) as Fortress;
+    // In the middle, or the nearest open ground to it (never on top of a tree).
+    const at = this.d.enemies.openGround(this.cx, this.cz, 9);
+    this.hive = this.d.enemies.add(new Fortress(this.hpMul * 2), at.x, at.z) as Fortress;
     this.hive.shielded = false;
     this.hive.volleyEvery = 5.5; // fewer bombs than the real fortress
     this.hive.bombDamage = 8; // and weaker ones (14 there)
@@ -1048,7 +1050,8 @@ class Sabotage extends Mission {
   private dropped = false;
 
   protected setup(): void {
-    this.fortress = this.d.enemies.add(new Fortress(this.hpMul), this.cx, this.cz) as Fortress;
+    const at = this.d.enemies.openGround(this.cx, this.cz, 9); // never on top of a tree
+    this.fortress = this.d.enemies.add(new Fortress(this.hpMul), at.x, at.z) as Fortress;
     for (let i = 0; i < 3; i++) {
       const { x, z } = this.farSpot((anywhere) => {
         const a = anywhere ? Math.random() * Math.PI * 2 : (i / 3) * Math.PI * 2 + Math.random() * 0.6 + (Math.random() - 0.5) * 1.2;

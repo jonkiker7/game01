@@ -274,7 +274,7 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
 | Pulsar | Desert (placed at the start only), ice (common), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
 | Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. Bombs stay up 1.2–2 s (close shots arc higher). No thorns |
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
-| Carrion Vulture | Desert native, air | Lane dive and a second pass |
+| Carrion Vulture | Desert native, air | Lane dive and a second pass. 100 health (2.5× its first 40) |
 | Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
 
 **Design rules for enemies**
@@ -284,7 +284,8 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
   (the Thornbloom builds on the tower/Pulsar, the Vulture on the Lancer).
 - Flying enemies are drawn 1.5× bigger for readability; their attacks are not scaled up.
 - Rooted enemies and hives never stand under a tree canopy (or a pine, cactus or hoodoo). They're
-  placed in the open so you can see and shoot them.
+  placed in the open so you can see and shoot them. The big hive (Destroy the Hive) and the Sabotage
+  fortress go in the middle, or on the nearest open ground to it. Small hives stand at least 24 apart.
 - A Lancer, Vulture or any other dasher must have a lane telegraph. Bombs must have a landing ring.
 
 **Mini-bosses (pinned):** the Skyreaver (flying gunship) and the Juggernaut (tank) were the original
@@ -559,3 +560,7 @@ Newest last. Each entry is what was decided and why.
   raised to ×2.5; each desert mission starts with some of its enemies waiting asleep around the map;
   Pulsars are the desert's one tower type, placed at the start (3 on corridor maps, 5 elsewhere) and
   never replaced (no Pulsars in desert waves).
+- **2026-12-03** The big hive and the Sabotage fortress move to the nearest open ground when the
+  middle of the arena has trees (a hive had spawned on top of one). Small hives stand at least 24
+  apart (two had spawned right next to each other). Carrion Vulture health 40 → 100: it went down
+  too easily.
