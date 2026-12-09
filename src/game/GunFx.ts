@@ -369,13 +369,13 @@ export class GunHits extends Flipbook {
 
   /** A spark where a bullet hit: `ground` for bullets hitting the ground, else an enemy hit. */
   hit(p: THREE.Vector3, ground: boolean): void {
-    this.spawn(p, ground ? 1 : 0, (ground ? 7 : 8) * (0.75 + Math.random() * 0.5));
+    this.spawn(p, ground ? 1 : 0, (ground ? 7 : 16) * (0.75 + Math.random() * 0.5));
     // Now and then a second, smaller spark pops just off the first, a moment later, so a stream
     // of hits flickers irregularly instead of repeating one burst.
     if (!ground && Math.random() < 0.35) {
       const a = Math.random() * Math.PI * 2;
-      this.extra.set(p.x + Math.cos(a) * 1.2, p.y, p.z + Math.sin(a) * 1.2);
-      this.spawn(this.extra, 0, 4 + Math.random() * 2, 0.03 + Math.random() * 0.04);
+      this.extra.set(p.x + Math.cos(a) * 2.4, p.y, p.z + Math.sin(a) * 2.4);
+      this.spawn(this.extra, 0, 8 + Math.random() * 4, 0.03 + Math.random() * 0.04);
     }
   }
 

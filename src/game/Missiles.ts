@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Effects } from './Effects';
 import { flickerFlame, missileFlameMesh, MissileTrails } from './MissileFx';
-import { missileModel } from './MissileModel';
+import { MissileModels } from './MissileModel';
 import { type Hittable, rayToVerticalSegment } from './Projectiles';
 import type { World } from './World';
 
@@ -66,6 +66,8 @@ export class MissileSystem {
   private readonly ray = new THREE.Vector3();
   private readonly hitPoint = new THREE.Vector3();
   private readonly trails: MissileTrails;
+  /** All rockets in flight, drawn as one instanced mesh (plus its outline). */
+  private readonly models: MissileModels;
 
   constructor(
     scene: THREE.Scene,
@@ -73,10 +75,11 @@ export class MissileSystem {
     private readonly effects: Effects,
   ) {
     this.trails = new MissileTrails(scene);
+    this.models = new MissileModels(scene, MISSILE_POOL);
     for (let i = 0; i < MISSILE_POOL; i++) {
       // Built pointing down +Z so Object3D.lookAt() aims it at its target.
       const obj = new THREE.Group();
-      const model = missileModel();
+      const model = this.models.holder();
       const flame = missileFlameMesh();
       obj.add(model, flame);
       obj.visible = false;
@@ -114,6 +117,8 @@ export class MissileSystem {
       m.target = null;
     }
     this.trails.clear();
+    this.models.begin();
+    this.models.end();
   }
 
   /** Upgrade multiplier on blast size (affects the explosion effect too). */
@@ -218,6 +223,9 @@ export class MissileSystem {
         this.detonate(m, m.end);
       }
     }
+    this.models.begin();
+    for (const m of this.missiles) if (m.active) this.models.draw(m.model);
+    this.models.end();
     this.trails.update(dt, camera);
   }
 
