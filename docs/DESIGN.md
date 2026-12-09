@@ -416,10 +416,15 @@ Prices are first guesses and need tuning against real salvage income.
   - **Machine gun:** traditional orange/yellow, from the owner's Pinterest board (a stylised
     muzzle-flash tutorial and a 2D FX reel). Muzzle flash: a forward cone with spikes and small
     curved slashes, 4 drawings at random, about 3 frames per shot. Tracer: a jagged, tapered streak
-    with a needle tip. Hits: a 4-frame spark star on enemies, a flash and breaking ring on the ground.
+    with a needle tip; no two bullets look alike (owner, 2026-12-09): each picks one of 4 drawings
+    (straight, one sharp kink, a zig-zag, a lightning-bolt step; two break off a tail dash) with a
+    random length, width and mirroring. Hits: a 4-frame spark star on enemies at varied sizes,
+    sometimes with a second small spark beside it; a flash and breaking ring on the ground.
   - **Missiles (and Swarm Rockets, Siege Bombs, bomblets):** rarer, so more elaborate. The rocket
     zig-zags in sharp straight legs, side to side and up and down, and its trail follows that path.
     The trail is mostly yellow and orange, cools into neon pink, and ends in black, broken-up smoke.
+    It is widest just behind the rocket and tapers to a thin wisp at its far end, so it never ends
+    in a wide smoke sheet at the launcher.
     Comic flame on the rocket, a launch burst, and an 8-frame BOOM (white flash, pink/orange burst,
     fire cloud with flying shards, cooling into black smoke chunks) with lingering smoke puffs.
 - **Audio:** retro-future synthwave music. Player weapons sound mechanical ("more like actual guns than
@@ -441,7 +446,7 @@ Prices are first guesses and need tuning against real salvage income.
   meshes, KTX2 textures, about 100 MB of textures in total, and a shared toon palette texture
   rather than realistic texture sets. Today's code-built jungle plants are about 2–2.5k triangles each.
 - **Effects are one texture sheet per weapon and one draw call per kind of effect:** the machine
-  gun draws from `public/vfx/gun_fx.png` (1024², ~90 KB) and missiles from `public/vfx/missile_fx.png`
+  gun draws from `public/vfx/gun_fx.png` (1024², ~100 KB) and missiles from `public/vfx/missile_fx.png`
   (~150 KB). Tracers, sparks and bursts are instanced, and all missile trails share one mesh.
 - Far-off enemies are hidden; rooted ones far away also stop thinking.
 - **Dev tools:** `?dev` panel (look, tuning, control layout, skip to planet or boss, reset). URL
@@ -595,3 +600,8 @@ Newest last. Each entry is what was decided and why.
   smoke; new launch burst, exhaust flame and comic explosion (also used by bomblets). The old soft
   smoke puffs behind missiles are gone. Rule set by the owner: all weapon effects share a Hades-like
   comic style but each looks different, and only solid objects get outlines, never effects.
+- **2026-12-09** Effects polish (owner): bullets felt identical, so the tracer is now 4 drawings,
+  some with sharp zig-zag kinks, picked per bullet with random length, width and mirroring (still
+  one draw call); enemy hit sparks vary more in size and sometimes double up. Missile trails now
+  taper from widest behind the rocket to thinnest at the far end, instead of swelling into a wide
+  black sheet near the ship.

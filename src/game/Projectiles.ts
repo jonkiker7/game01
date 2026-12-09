@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { audio } from '../audio/Audio';
 import type { Effects } from './Effects';
-import { tracerGeometry, tracerMaterial } from './GunFx';
+import { TRACER_VARIANTS, tracerGeometry, tracerMaterial } from './GunFx';
 import { glow } from './materials';
 
 interface Shot {
@@ -17,6 +17,10 @@ interface Shot {
   damage: number;
   /** Pool time when it was fired (set by the pool; tracers grow out of the barrel from it). */
   born?: number;
+  /** Tracers only (set by the pool): which drawing, and its random length, width and mirroring. */
+  variant?: number;
+  stretch?: number;
+  breadth?: number;
 }
 
 /** One visual layer of a projectile (e.g. bright core, dark outline, soft halo). */
@@ -66,6 +70,12 @@ class ShotPool {
   add(shot: Shot): void {
     if (this.shots.length >= this.max) return;
     shot.born = this.time;
+    if (this.grow > 0) {
+      // Every tracer looks a bit different: one of the drawings, its own size, maybe mirrored.
+      shot.variant = (Math.random() * TRACER_VARIANTS) | 0;
+      shot.stretch = 0.8 + Math.random() * 0.45;
+      shot.breadth = (0.85 + Math.random() * 0.35) * (Math.random() < 0.5 ? -1 : 1);
+    }
     this.shots.push(shot);
   }
 
@@ -89,6 +99,8 @@ class ShotPool {
       const k = scale * pulse;
       this.s.copy(this.size).multiplyScalar(k);
       const fullLength = this.s.z;
+      const fullWidth = this.s.x;
+      const variants = mesh.geometry.getAttribute('aVariant') as THREE.InstancedBufferAttribute | undefined;
       for (let i = 0; i < list.length; i++) {
         const sh = list[i];
         // Point each shot along its 3D direction of travel (bullets angle down toward the ground).
@@ -99,12 +111,15 @@ class ShotPool {
           // A tracer starts short at the muzzle and stretches out, so its tail never trails
           // back through the ship.
           const k = Math.min(1, Math.max(0.15, (this.time - (sh.born ?? 0)) / this.grow));
-          this.s.z = fullLength * k;
+          this.s.z = fullLength * k * (sh.stretch ?? 1);
+          this.s.x = fullWidth * (sh.breadth ?? 1);
         }
+        if (variants) variants.array[i] = sh.variant ?? 0;
         mesh.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
       }
       mesh.count = list.length;
       mesh.instanceMatrix.needsUpdate = true;
+      if (variants) variants.needsUpdate = true;
     }
   }
 }
@@ -170,7 +185,7 @@ export interface BulletStyle {
 }
 
 export const BULLET_STYLES = {
-  machinegun: { color: '#ffe27a', size: [2.4, 1, 6.5], speed: 80, life: 0.55, pierce: false, tracer: true },
+  machinegun: { color: '#ffe27a', size: [3.4, 1, 6.5], speed: 80, life: 0.55, pierce: false, tracer: true },
   scatter: { color: '#ffb35c', size: [0.42, 0.42, 0.8], speed: 75, life: 0.32, pierce: false },
   rail: { color: '#9ff4ff', size: [0.5, 0.5, 4.5], speed: 150, life: 0.38, pierce: true },
 } satisfies Record<string, BulletStyle>;
@@ -196,7 +211,7 @@ export class Bullets {
     const size = new THREE.Vector3(...style.size);
     if (style.tracer) {
       // Grows to full length over the time it takes to fly its own length.
-      this.pool = new ShotPool(scene, tracerGeometry(), 160, size, [{ material: tracerMaterial(), scale: 1 }], 0, style.size[2] / style.speed);
+      this.pool = new ShotPool(scene, tracerGeometry(160), 160, size, [{ material: tracerMaterial(), scale: 1 }], 0, style.size[2] / style.speed);
     } else {
       const geo = new THREE.CapsuleGeometry(0.5, 1, 2, 6);
       geo.rotateX(Math.PI / 2); // long axis along +Z

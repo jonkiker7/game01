@@ -12,7 +12,7 @@ Run it (Blender 4.0 or newer):
 same layout, or edit the numbers here and re-run the script.
 
 Sheet layout (pixels, origin top-left) - must match CELLS in src/game/GunFx.ts:
-    tracer          0,   0  1024 x 128   (tip points right)
+    tracer 0..3     0/512, 0/64  512 x 64 each   (tip points right)
     flash 0..3      0/512, 128/320  512 x 192 each   (base on the left, fires right)
     hit 0..3        0/256/512/768, 512  256 x 256   (spark on an enemy)
     ground 0..3     0/256/512/768, 768  256 x 256   (bullet hitting the ground)
@@ -249,35 +249,71 @@ def build_flash(coll, px, py, seed):
 # ---------------------------------------------------------------------------- tracer
 
 
-def build_tracer(coll):
-    """A long, hand-drawn-looking streak: jagged edges, a needle tip, cream core, orange rim."""
-    rng = random.Random(7)
-    cx, cy = cell_origin(0, 0, 1024, 128)
-    length = 15.0
-    half_w = 0.62
+# Four tracer drawings, so a stream of fire never repeats. Each is (seed, centreline knots,
+# tail dash): knots are (t, sideways offset) with t from 0 at the tail to 1 at the tip; the
+# centreline is straight lines between them, so kinks are sharp. Every drawing runs straight
+# for the last stretch so the bright head sits on the bullet's real position.
+TRACERS = [
+    (7, [(0.0, 0.03), (0.8, 0.0)], False),
+    (19, [(0.0, 0.17), (0.45, -0.13), (0.82, 0.0)], True),
+    (23, [(0.0, -0.15), (0.18, 0.14), (0.38, -0.13), (0.58, 0.09), (0.8, 0.0)], False),
+    (31, [(0.0, 0.18), (0.3, 0.08), (0.34, -0.14), (0.58, -0.06), (0.63, 0.1), (0.82, 0.0)], True),
+]
+TRACER_CELLS = [(0, 0), (512, 0), (0, 64), (512, 64)]
+
+
+def build_tracer(coll, index):
+    """
+    A streak with jagged, hand-drawn-looking edges, sharp zig-zag kinks, a needle tip, cream
+    core and orange rim. Some drawings break off a separate dash at the tail.
+    """
+    seed, knots, dash = TRACERS[index]
+    rng = random.Random(seed)
+    px, py = TRACER_CELLS[index]
+    cx, cy = cell_origin(px, py, 512, 64)
+    length = 7.5
+    half_w = 0.2 * rng.uniform(0.9, 1.1)
+    head = rng.uniform(0.84, 0.88)
     x0 = -length / 2
 
     def width(t):
-        # t: 0 at the tail, 1 at the tip. Thin tail, widest just behind the head, needle tip.
-        if t < 0.86:
-            return half_w * (t / 0.86) ** 0.85
-        return half_w * (1 - (t - 0.86) / 0.14) ** 0.7
+        # Thin tail, widest just behind the head, needle tip.
+        if t < head:
+            return half_w * (t / head) ** 0.7
+        return half_w * (1 - (t - head) / (1 - head)) ** 0.7
 
-    n = 48
-    ts = [k / n for k in range(n + 1)]
-    # Hand-drawn wobble: small dips in the edges, independent on top and bottom.
+    def centre(t):
+        if t >= knots[-1][0]:
+            return 0.0
+        for (ta, ya), (tb, yb) in zip(knots, knots[1:]):
+            if ta <= t <= tb:
+                return ya + (yb - ya) * (t - ta) / (tb - ta)
+        return knots[0][1]
+
+    # Sample evenly, plus exactly on every knot so the kinks stay sharp.
+    ts = sorted(set([k / 56 for k in range(57)] + [t for t, _ in knots]))
     top_j = [1 - (rng.random() ** 3) * 0.35 for _ in ts]
     bot_j = [1 - (rng.random() ** 3) * 0.35 for _ in ts]
+    # A tail dash: the streak breaks, leaving a separate sliver behind it.
+    gap = (rng.uniform(0.2, 0.26), rng.uniform(0.29, 0.33)) if dash else None
 
     def band(name, k, band_, z, lift=0.0):
-        top = [(x0 + t * length, width(t) * k * top_j[i] + lift) for i, t in enumerate(ts)]
-        bot = [(x0 + t * length, -width(t) * k * bot_j[i] + lift) for i, t in enumerate(ts)]
-        strip(name, top, bot, band_, coll, cx, cy, z)
+        pieces = [[i for i, t in enumerate(ts) if not gap or t <= gap[0]]]
+        if gap:
+            pieces = [[i for i, t in enumerate(ts) if t <= gap[0]], [i for i, t in enumerate(ts) if t >= gap[1]]]
+        for pi, idx in enumerate(pieces):
+            top = [(x0 + ts[i] * length, centre(ts[i]) + width(ts[i]) * k * top_j[i] + lift) for i in idx]
+            bot = [(x0 + ts[i] * length, centre(ts[i]) - width(ts[i]) * k * bot_j[i] + lift) for i in idx]
+            if gap:
+                # Both sides of the break come to a sharp point.
+                end = -1 if pi == 0 else 0
+                top[end] = bot[end] = (top[end][0], centre(ts[idx[end]]) + lift)
+            strip(f'{name}{pi}', top, bot, band_, coll, cx, cy, z)
 
-    band('tracer_halo', 1.45, HALO, 0.0)
-    band('tracer_orange', 1.0, ORANGE, 0.1)
-    band('tracer_yellow', 0.62, YELLOW, 0.2, 0.03)
-    band('tracer_core', 0.34, CREAM, 0.3, 0.05)
+    band(f'tracer{index}_halo', 1.45, HALO, 0.0)
+    band(f'tracer{index}_orange', 1.0, ORANGE, 0.1)
+    band(f'tracer{index}_yellow', 0.62, YELLOW, 0.2, 0.01)
+    band(f'tracer{index}_core', 0.34, CREAM, 0.3, 0.015)
 
 
 # ---------------------------------------------------------------------------- hits
@@ -353,7 +389,9 @@ def build_ground(coll):
 
 def main():
     reset_scene()
-    build_tracer(collection('Tracer'))
+    tracers = collection('Tracer')
+    for i in range(len(TRACERS)):
+        build_tracer(tracers, i)
     flashes = collection('MuzzleFlash')
     for i, (px, py) in enumerate([(0, 128), (512, 128), (0, 320), (512, 320)]):
         build_flash(flashes, px, py, seed=101 + i * 17)

@@ -258,10 +258,13 @@ export class MissileTrails {
         this.b.set(t.xyz[jn] - t.xyz[jo], t.xyz[jn + 1] - t.xyz[jo + 1], t.xyz[jn + 2] - t.xyz[jo + 2]);
         this.view.subVectors(camera, this.a);
         this.side.crossVectors(this.b, this.view).normalize();
+        const life = Math.min(1, (this.time - t.born[kk]) / TRAIL_LIFE);
         // Cooling is slow at first, so most of the trail in flight is yellow and orange.
-        const age = Math.min(1, (this.time - t.born[kk]) / TRAIL_LIFE) ** 1.25;
-        // Narrow and hot at the head, swelling as it turns to smoke.
-        const w = t.width * (0.8 + 1.4 * age) * t.jit[kk] * 0.5;
+        const age = life ** 1.25;
+        // Widest just behind the missile, then tapering away to a thin wisp at the far (oldest)
+        // end, so the end near the launcher is the thinnest part.
+        const taper = life < 0.1 ? 0.75 + life * 2.5 : 1 - 0.9 * ((life - 0.1) / 0.9) ** 0.7;
+        const w = t.width * 1.25 * taper * t.jit[kk] * 0.5;
         this.pos[v * 3] = this.a.x + this.side.x * w;
         this.pos[v * 3 + 1] = this.a.y + this.side.y * w;
         this.pos[v * 3 + 2] = this.a.z + this.side.z * w;
