@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GunHits } from './GunFx';
+import { GUN_LOOK, GunHits, PRIMARY_LOOKS, type WeaponLook } from './GunFx';
 import { MissileBursts } from './MissileFx';
 import { GLOW, glow, toon } from './materials';
 import { mulberry32 } from './math';
@@ -205,16 +205,19 @@ export class Effects {
   private readonly embers: Particles;
   private readonly debris: Particles;
   private readonly motes: Motes;
-  private readonly gunHits: GunHits;
+  /** Each gun's hit effects (from its own sheet). */
+  private readonly gunHits = new Map<WeaponLook, GunHits>();
   private readonly missileBursts: MissileBursts;
   private readonly tmp = new THREE.Vector3();
   private readonly bolts: THREE.Mesh[] = [];
   private nextBolt = 0;
 
   constructor(
-    scene: THREE.Scene,
+    private readonly scene: THREE.Scene,
     private readonly groundY: (x: number, z: number) => number,
   ) {
+    // Made up front so a gun's first hit doesn't stall while its shader compiles.
+    for (const look of Object.values(PRIMARY_LOOKS)) this.gunHits.set(look, new GunHits(scene, look));
     const sphere = new THREE.SphereGeometry(1, 12, 8);
     this.blasts = new EffectPool(scene, sphere, 32);
     this.rings = new EffectPool(scene, new THREE.RingGeometry(0.8, 1, 32), 16, true);
@@ -229,7 +232,6 @@ export class Effects {
     );
     this.debris = new Particles(scene, new THREE.DodecahedronGeometry(1, 0), toon('#2c1533'), 90, 38);
     this.motes = new Motes(scene);
-    this.gunHits = new GunHits(scene);
     this.missileBursts = new MissileBursts(scene);
     // Lightning bolts: ribbons of 8 segments, reused.
     for (let i = 0; i < 16; i++) {
@@ -335,8 +337,10 @@ export class Effects {
   }
 
   /** Toon machine gun hit: a spark star on an enemy, or a flash and ring on the ground. */
-  gunHit(pos: THREE.Vector3, ground: boolean): void {
-    this.gunHits.hit(pos, ground);
+  gunHit(pos: THREE.Vector3, ground: boolean, look: WeaponLook = GUN_LOOK): void {
+    let hits = this.gunHits.get(look);
+    if (!hits) this.gunHits.set(look, (hits = new GunHits(this.scene, look)));
+    hits.hit(pos, ground);
   }
 
   /** A hit flash where a bullet connects. */
@@ -426,7 +430,7 @@ export class Effects {
     this.blasts.update(dt);
     this.rings.update(dt);
     this.sparks.update(dt);
-    this.gunHits.update(dt);
+    for (const hits of this.gunHits.values()) hits.update(dt);
     this.missileBursts.update(dt);
   }
 }

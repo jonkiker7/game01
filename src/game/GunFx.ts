@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 
 /**
- * Machine gun effects: muzzle flash, tracer rounds and hit sparks, in a hard-edged toon style.
+ * Gun effects: muzzle flashes, shots and hits, in a hard-edged toon style, for the machine gun,
+ * Scatter Cannon and Rail Lance (each a `WeaponLook` below).
  *
- * The art is one texture sheet, public/vfx/gun_fx.png, rendered in Blender by
- * art/vfx/gun_fx.py (the .blend is next to it). Everything here draws from that one texture,
- * and each kind of effect is a single draw call however many are on screen:
+ * Each gun's art is one texture sheet in public/vfx (gun_fx.png, scatter_fx.png, rail_fx.png),
+ * rendered in Blender by the script of the same name in art/vfx (the .blend is next to it),
+ * with a version per element (e.g. gun_fx_cryo.png). Each kind of effect is a single draw call
+ * however many are on screen:
  *  - tracers are flat quads in the bullet pool's InstancedMesh (see Bullets in Projectiles.ts);
  *    each bullet picks one of 4 drawings (some with sharp zig-zag kinks) through a per-instance
  *    attribute, and the pool also varies its length, width and mirroring,
@@ -17,30 +19,103 @@ const SHEET = 1024;
 
 export type Rect = readonly [x: number, y: number, w: number, h: number];
 
-const GUN_SHEET = './vfx/gun_fx.png';
+/**
+ * How one gun's effects look: its sheet (art/vfx/<name>_fx.py renders it) and where things are
+ * in it, and how big they're drawn. Each gun has its own sheet, so each is still one draw call
+ * per kind of effect.
+ */
+export interface WeaponLook {
+  sheet: string;
+  /** Shot drawings (a random one per shot); tip points right, all the same size. */
+  shots: Rect[];
+  /** Where the shot's bright head is (fraction of the cell's width from the left). */
+  headU: number;
+  /** Muzzle flash drawings, base on the left, firing right. */
+  flashes: Rect[];
+  /** Where the barrel end sits in a flash cell (fraction from the left). */
+  flashBaseU: number;
+  /** Flash length along the shot (world units); its width follows the cell's shape. */
+  flashLength: number;
+  /** Hit animation on an enemy, and on the ground (4 frames each). */
+  hit: Rect[];
+  ground: Rect[];
+  /** Sizes (world units) of the hit and ground animations, and seconds per frame. */
+  hitSize: number;
+  groundSize: number;
+  hitFrame: number;
+  /** Sometimes pop a second, smaller hit beside the first (busy weapons). */
+  doubles: boolean;
+}
 
-/** Pixel rects in the sheet (origin top-left). Must match the layout in art/vfx/gun_fx.py. */
-const CELLS = {
-  tracer: [
+const row4 = (y: number, w = 256, h = 256) => [0, 1, 2, 3].map((f) => [f * w, y, w, h] as Rect);
+
+/** Machine gun: thin jagged tracers, a forward flash cone, spark-star hits. */
+export const GUN_LOOK: WeaponLook = {
+  sheet: './vfx/gun_fx.png',
+  shots: [
     [0, 0, 512, 64],
     [512, 0, 512, 64],
     [0, 64, 512, 64],
     [512, 64, 512, 64],
-  ] as Rect[],
-  flash: [
+  ],
+  headU: 0.84,
+  flashes: [
     [0, 128, 512, 192],
     [512, 128, 512, 192],
     [0, 320, 512, 192],
     [512, 320, 512, 192],
-  ] as Rect[],
-  hit: [0, 1, 2, 3].map((f) => [f * 256, 512, 256, 256] as Rect),
-  ground: [0, 1, 2, 3].map((f) => [f * 256, 768, 256, 256] as Rect),
+  ],
+  flashBaseU: 0.075,
+  flashLength: 10,
+  hit: row4(512),
+  ground: row4(768),
+  hitSize: 16,
+  groundSize: 7,
+  hitFrame: 0.035,
+  doubles: true,
 };
 
-/** In the flash cells, where the barrel end sits (fraction of the cell's width from the left). */
-const FLASH_BASE_U = 0.075;
-/** In the tracer cells, where the bright head is (fraction from the left; the tip is at ~0.96). */
-const TRACER_HEAD_U = 0.84;
+/** Scatter Cannon: fat slug pellets, a wide fan blast, round pops that burst into chunks. */
+export const SCATTER_LOOK: WeaponLook = {
+  sheet: './vfx/scatter_fx.png',
+  shots: row4(0, 256, 128),
+  headU: 0.7,
+  flashes: row4(128),
+  flashBaseU: 0.11,
+  flashLength: 8,
+  hit: row4(384),
+  ground: row4(640),
+  hitSize: 9,
+  groundSize: 6,
+  hitFrame: 0.04,
+  doubles: false,
+};
+
+/** Rail Lance: a straight chevroned lance, a needle spike through shock rings, X-slash hits. */
+export const RAIL_LOOK: WeaponLook = {
+  sheet: './vfx/rail_fx.png',
+  shots: [
+    [0, 0, 1024, 128],
+    [0, 128, 1024, 128],
+  ],
+  headU: 0.856,
+  flashes: [
+    [0, 256, 512, 256],
+    [512, 256, 512, 256],
+    [0, 512, 512, 256],
+    [512, 512, 512, 256],
+  ],
+  flashBaseU: 0.05,
+  flashLength: 13,
+  hit: row4(768),
+  ground: row4(768),
+  hitSize: 14,
+  groundSize: 8,
+  hitFrame: 0.045,
+  doubles: false,
+};
+
+export const PRIMARY_LOOKS = { machinegun: GUN_LOOK, scatter: SCATTER_LOOK, rail: RAIL_LOOK };
 
 /** How much the white-hot core is pushed past 1.0 so bloom picks it up (the orange stays put). */
 const CORE_BOOST = 0.5;
@@ -102,9 +177,9 @@ export function setSheetElement(baseUrl: string, element: FxElement): void {
   else sheet.waiting.push(swap);
 }
 
-/** The machine gun's effects (tracers, muzzle flashes, hit sparks) take this element's colours. */
+/** The guns' effects (shots, muzzle flashes, hits) take this element's colours. */
 export function setGunElement(element: FxElement): void {
-  setSheetElement(GUN_SHEET, element);
+  for (const look of Object.values(PRIMARY_LOOKS)) setSheetElement(look.sheet, element);
 }
 
 /** UV offset and scale of a pixel rect (textures are flipped, so v counts from the bottom). */
@@ -151,7 +226,6 @@ export function fxMaterial(vertexShader: string, url: string): THREE.ShaderMater
   return m;
 }
 
-const material = (vertexShader: string) => fxMaterial(vertexShader, GUN_SHEET);
 
 /** A flat quad lying in the XZ plane (facing up), with its UVs set to one cell of the sheet. */
 export function flatQuad(
@@ -201,13 +275,10 @@ export const FLAT_VERT = /* glsl */ `
   }
 `;
 
-/** How many tracer drawings there are (a bullet picks one at random). */
-export const TRACER_VARIANTS = CELLS.tracer.length;
-
 /** Tracer vertex shader: like FLAT_VERT, but each instance reads its own cell of the sheet. */
 const TRACER_VERT = /* glsl */ `
   attribute float aVariant;
-  uniform vec4 cells[${CELLS.tracer.length}];
+  uniform vec4 cells[4];
   varying vec2 vUv;
   varying float vAlpha;
   void main() {
@@ -219,54 +290,66 @@ const TRACER_VERT = /* glsl */ `
 `;
 
 /**
- * Tracer quad for the bullet pool: unit size, long axis along +Z (the pool turns +Z to the
- * direction of travel), with the bright head at z = 0 so it sits on the bullet's real position.
- * Its UVs span 0..1 and the shader maps them into the instance's cell, chosen by the per-instance
- * `aVariant` attribute (0..TRACER_VARIANTS-1) that the pool fills in.
+ * Shot quad for a bullet pool: unit size, long axis along +Z (the pool turns +Z to the direction
+ * of travel), with the bright head at z = 0 so it sits on the bullet's real position. Its UVs
+ * span 0..1 and the shader maps them into the instance's cell, chosen by the per-instance
+ * `aVariant` attribute (0..look.shots.length-1) that the pool fills in.
  */
-export function tracerGeometry(max: number): THREE.BufferGeometry {
-  const geo = flatQuad([0, 0, SHEET, SHEET], -0.5, 0.5, -TRACER_HEAD_U, 1 - TRACER_HEAD_U, 1);
+export function tracerGeometry(look: WeaponLook, max: number): THREE.BufferGeometry {
+  const geo = flatQuad([0, 0, SHEET, SHEET], -0.5, 0.5, -look.headU, 1 - look.headU, 1);
   geo.setAttribute('aVariant', new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage));
   return geo;
 }
 
-export function tracerMaterial(): THREE.ShaderMaterial {
-  const m = material(TRACER_VERT);
-  m.uniforms.cells = { value: CELLS.tracer.map((r) => new THREE.Vector4(...uvRect(r))) };
+export function tracerMaterial(look: WeaponLook): THREE.ShaderMaterial {
+  const m = fxMaterial(TRACER_VERT, look.sheet);
+  const cells = look.shots.map((r) => new THREE.Vector4(...uvRect(r)));
+  while (cells.length < 4) cells.push(cells[cells.length - 1]);
+  m.uniforms.cells = { value: cells };
   return m;
 }
 
 // ---------------------------------------------------------------------------- muzzle flash
 
-/** Size of the flash (world units): length along the shot, and width. */
-const FLASH_LENGTH = 7;
-const FLASH_WIDTH = FLASH_LENGTH * (192 / 512);
-
-let flashGeos: THREE.BufferGeometry[] | null = null;
-let flashMat: THREE.ShaderMaterial | null = null;
+const flashes = new Map<WeaponLook, { geos: THREE.BufferGeometry[]; mat: THREE.ShaderMaterial }>();
+function flashParts(look: WeaponLook) {
+  let f = flashes.get(look);
+  if (!f) {
+    const len = look.flashLength;
+    const geos = look.flashes.map((rect) => {
+      const w = (len * rect[3]) / rect[2];
+      return flatQuad(rect, -w / 2, w / 2, -len * (1 - look.flashBaseU), len * look.flashBaseU, -1);
+    });
+    const mat = fxMaterial(FLAT_VERT, look.sheet);
+    // Drawn over the ship's own nose, so the flash is never hidden under the hull.
+    mat.depthTest = false;
+    flashes.set(look, (f = { geos, mat }));
+  }
+  return f;
+}
 
 /**
  * A muzzle flash for one gun barrel: a flat quad whose base sits on the barrel's end and that
  * points along -Z (the ship's forward). Show it with `showFlash`, hide it by making it invisible.
  */
 export function muzzleFlashMesh(): THREE.Mesh {
-  flashGeos ??= CELLS.flash.map((rect) =>
-    flatQuad(rect, -FLASH_WIDTH / 2, FLASH_WIDTH / 2, -FLASH_LENGTH * (1 - FLASH_BASE_U), FLASH_LENGTH * FLASH_BASE_U, -1),
-  );
-  if (!flashMat) {
-    flashMat = material(FLAT_VERT);
-  }
-  const mesh = new THREE.Mesh(flashGeos[0], flashMat);
+  const f = flashParts(GUN_LOOK);
+  const mesh = new THREE.Mesh(f.geos[0], f.mat);
   mesh.userData.noHalo = true;
-  mesh.renderOrder = 5;
+  mesh.renderOrder = 7;
   mesh.visible = false;
   return mesh;
 }
 
-/** Shows a flash with a random one of the 4 drawings, size and flip, so a stream never repeats. */
-export function showFlash(mesh: THREE.Mesh): void {
-  if (flashGeos) mesh.geometry = flashGeos[(Math.random() * flashGeos.length) | 0];
-  const s = 0.85 + Math.random() * 0.3;
+/**
+ * Shows a flash in the gun's look, with a random one of its drawings, size and flip, so a stream
+ * never repeats.
+ */
+export function showFlash(mesh: THREE.Mesh, look: WeaponLook = GUN_LOOK): void {
+  const f = flashParts(look);
+  mesh.geometry = f.geos[(Math.random() * f.geos.length) | 0];
+  mesh.material = f.mat;
+  const s = 0.9 + Math.random() * 0.25;
   mesh.scale.set(Math.random() < 0.5 ? -s : s, 1, s);
   mesh.visible = true;
 }
@@ -396,33 +479,34 @@ export class Flipbook {
   }
 }
 
-/** Seconds per frame of the 4-frame hit animations (about 2 frames each at 60 fps). */
-const HIT_FRAME = 0.035;
-
-/** Machine gun hit sparks: a spark star on an enemy, a flash and ring on the ground. */
+/** A gun's hit effects: its hit animation on enemies, and on the ground. */
 export class GunHits extends Flipbook {
-  constructor(scene: THREE.Scene) {
+  constructor(
+    scene: THREE.Scene,
+    private readonly look: WeaponLook = GUN_LOOK,
+  ) {
     super(
       scene,
-      GUN_SHEET,
+      look.sheet,
       [
-        { frames: CELLS.hit, frameTime: HIT_FRAME },
-        { frames: CELLS.ground, frameTime: HIT_FRAME },
+        { frames: look.hit, frameTime: look.hitFrame },
+        { frames: look.ground, frameTime: look.hitFrame },
       ],
       128,
       4,
     );
   }
 
-  /** A spark where a bullet hit: `ground` for bullets hitting the ground, else an enemy hit. */
+  /** A hit where a shot struck: `ground` for shots hitting the ground, else an enemy hit. */
   hit(p: THREE.Vector3, ground: boolean): void {
-    this.spawn(p, ground ? 1 : 0, (ground ? 7 : 16) * (0.75 + Math.random() * 0.5));
-    // Now and then a second, smaller spark pops just off the first, a moment later, so a stream
+    const look = this.look;
+    this.spawn(p, ground ? 1 : 0, (ground ? look.groundSize : look.hitSize) * (0.75 + Math.random() * 0.5));
+    // Now and then a second, smaller hit pops just off the first, a moment later, so a stream
     // of hits flickers irregularly instead of repeating one burst.
-    if (!ground && Math.random() < 0.35) {
+    if (look.doubles && !ground && Math.random() < 0.35) {
       const a = Math.random() * Math.PI * 2;
       this.extra.set(p.x + Math.cos(a) * 2.4, p.y, p.z + Math.sin(a) * 2.4);
-      this.spawn(this.extra, 0, 8 + Math.random() * 4, 0.03 + Math.random() * 0.04);
+      this.spawn(this.extra, 0, look.hitSize * (0.5 + Math.random() * 0.25), 0.03 + Math.random() * 0.04);
     }
   }
 

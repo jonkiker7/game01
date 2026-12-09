@@ -6,7 +6,7 @@ import { defaultStats, type Stats } from './run/Upgrades';
 import { TUNING } from './Tuning';
 import { buildShipDesign, type ShipDesignId, type ShipParts } from './ShipDesigns';
 import type { World } from './World';
-import { showFlash } from './GunFx';
+import { PRIMARY_LOOKS, showFlash } from './GunFx';
 
 // ---- Handling (speeds and rolls are in Tuning.ts; tweak these for the rest of the feel) ----
 const ACCEL = 3.6; // how quickly the ship reaches the stick's speed (higher = snappier)
@@ -21,7 +21,7 @@ export const HOVER_HEIGHT = 32.5; // well above the jungle canopy
 
 // ---- Weapons ----
 const GUN_SPEED = 0.85; // fly slightly slower while shooting
-const MUZZLE_FLASH_TIME = 0.05; // seconds a muzzle flash shows (about 3 frames)
+const MUZZLE_FLASH_TIME = 0.1; // seconds a muzzle flash shows (about 6 frames)
 const CHARGE_TIME = 0.75; // seconds for a missile to reach full power
 const CHARGING_SPEED = 0.5; // fly at half speed while charging a missile
 // Missile capacity and recharge time come from the run's stats (see run/Upgrades.ts).
@@ -144,7 +144,7 @@ export class Ship {
     const m = this.parts.muzzles[index];
     if (!m) return;
     this.muzzleFlash[index] = MUZZLE_FLASH_TIME;
-    showFlash(m);
+    showFlash(m, PRIMARY_LOOKS[this.stats.primary]);
   }
 
   /** Restore armor (healing pickups). */
@@ -437,7 +437,8 @@ export class Ship {
     this.parts.muzzles.forEach((m, i) => {
       this.muzzleFlash[i] -= dt;
       m.visible = this.muzzleFlash[i] > 0;
-      if (m.visible && this.muzzleFlash[i] < MUZZLE_FLASH_TIME * 0.5) m.scale.multiplyScalar(0.85);
+      // Full size for most of its life, then a quick shrink.
+      if (m.visible && this.muzzleFlash[i] < MUZZLE_FLASH_TIME * 0.3) m.scale.multiplyScalar(0.8);
     });
 
     // Red flash when hit; blink while invulnerable after spawning.

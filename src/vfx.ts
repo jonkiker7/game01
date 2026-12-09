@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CameraRig } from './game/CameraRig';
 import { Effects } from './game/Effects';
-import { type FxElement, setGunElement, showFlash } from './game/GunFx';
+import { type FxElement, PRIMARY_LOOKS, setGunElement, showFlash } from './game/GunFx';
 import { addOutlines, glow, toon } from './game/materials';
 import { MissileSystem } from './game/Missiles';
 import { BULLET_STYLES, Bullets, type Hittable } from './game/Projectiles';
@@ -18,14 +18,14 @@ import type { World } from './game/World';
  * gun and missiles at three drifting targets, with the game's camera angle, bloom and effect
  * code. For judging the effects without playing a mission.
  *
- * Buttons: ground colour, element (fire, cryo, plasma, arc), gun and missiles on/off, slow motion, pause. `?manual` stops the clock so a test script can
+ * Buttons: ground colour, gun type (machine gun, scatter, rail), element (fire, cryo, plasma, arc), gun and missiles on/off, slow motion, pause. `?manual` stops the clock so a test script can
  * step frames with `window.__vfx.step(dt, frames)`.
  */
 
 const GROUNDS: Record<string, string> = { desert: '#d98c6a', jungle: '#6f9a3e', ice: '#cfe4ef', night: '#2b2140' };
 const GUN_RATE = 11; // bullets per second (the default machine gun)
 const SPREAD = 0.03;
-const MUZZLE_FLASH_TIME = 0.05;
+const MUZZLE_FLASH_TIME = 0.1; // as in Ship.ts
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -87,7 +87,12 @@ class Target implements Hittable {
 const targets = [new Target(-9, -34, 0), new Target(4, -44, 2), new Target(13, -30, 4)];
 
 const effects = new Effects(scene, groundY);
-const bullets = new Bullets(scene, effects, BULLET_STYLES.machinegun);
+type Gun = keyof typeof PRIMARY_LOOKS;
+const GUNS: Gun[] = ['machinegun', 'scatter', 'rail'];
+const guns = { machinegun: new Bullets(scene, effects, BULLET_STYLES.machinegun), scatter: new Bullets(scene, effects, BULLET_STYLES.scatter), rail: new Bullets(scene, effects, BULLET_STYLES.rail) };
+/** Shots per second of each gun (as in the game, relative to the machine gun). */
+const GUN_RATES: Record<Gun, number> = { machinegun: 1, scatter: 0.36, rail: 0.2 };
+let gun: Gun = 'machinegun';
 // Missiles only ask the world for the ground height.
 const missiles = new MissileSystem(scene, { heightAt: groundY } as unknown as World, effects);
 
@@ -133,19 +138,21 @@ function step(dt: number): void {
   // Machine gun: alternate barrels, aim at each target in turn.
   gunTimer -= dt;
   while (gunOn && gunTimer <= 0) {
-    gunTimer += 1 / GUN_RATE;
+    gunTimer += 1 / (GUN_RATE * GUN_RATES[gun]);
     parts.muzzles[barrel].getWorldPosition(muzzle);
-    showFlash(parts.muzzles[barrel]);
+    showFlash(parts.muzzles[barrel], PRIMARY_LOOKS[gun]);
     flashLeft[barrel] = MUZZLE_FLASH_TIME;
     barrel = 1 - barrel;
     const target = targets[Math.floor(time * 1.5) % targets.length].root.position;
-    const a = Math.atan2(-(target.x - muzzle.x), -(target.z - muzzle.z)) + (Math.random() - 0.5) * SPREAD * 2;
-    bullets.fire(muzzle, dir.set(-Math.sin(a), 0, -Math.cos(a)), 1);
+    const aim = Math.atan2(-(target.x - muzzle.x), -(target.z - muzzle.z));
+    const fire = (a: number) => guns[gun].fire(muzzle, dir.set(-Math.sin(a), 0, -Math.cos(a)), 1);
+    if (gun === 'scatter') for (let i = 0; i < 6; i++) fire(aim + (i / 5 - 0.5) * 0.56 + (Math.random() - 0.5) * 0.05);
+    else fire(aim + (gun === 'rail' ? 0 : (Math.random() - 0.5) * SPREAD * 2));
   }
   parts.muzzles.forEach((m, i) => {
     flashLeft[i] -= dt;
     m.visible = flashLeft[i] > 0;
-    if (m.visible && flashLeft[i] < MUZZLE_FLASH_TIME * 0.5) m.scale.multiplyScalar(0.85);
+    if (m.visible && flashLeft[i] < MUZZLE_FLASH_TIME * 0.3) m.scale.multiplyScalar(0.8);
   });
   for (const s of parts.spinners) s.obj.rotation.y += dt * 30 * s.dir;
 
@@ -153,11 +160,11 @@ function step(dt: number): void {
   groundTimer -= dt;
   if (groundTimer <= 0) {
     groundTimer = 0.12;
-    effects.gunHit(tmp.set(-22 + Math.random() * 10, 0.3, -20 - Math.random() * 12), true);
+    effects.gunHit(tmp.set(-22 + Math.random() * 10, 0.3, -20 - Math.random() * 12), true, PRIMARY_LOOKS[gun]);
   }
 
   rig.camera.getWorldPosition(camPos);
-  bullets.update(dt, targets, groundY, camPos);
+  for (const g of Object.values(guns)) g.update(dt, targets, groundY, camPos);
 
   // A missile every so often, at the next target, with a random charge (range and blast size).
   missileTimer -= dt;
@@ -195,6 +202,10 @@ function setElement(i: number): void {
   setGunElement(ELEMENTS[i]);
   missiles.setElement(ELEMENTS[i]);
 }
+button('machinegun', (b) => {
+  gun = GUNS[(GUNS.indexOf(gun) + 1) % GUNS.length];
+  b.textContent = gun;
+});
 button('fire', (b) => {
   setElement((element + 1) % ELEMENTS.length);
   b.textContent = ELEMENTS[element];
@@ -238,6 +249,9 @@ Object.assign(window, {
       step(0);
       missilesOn = was;
       missileTimer = 0.9;
+    },
+    setGunType(name: Gun) {
+      gun = name;
     },
     setElement(name: FxElement) {
       setElement(ELEMENTS.indexOf(name));

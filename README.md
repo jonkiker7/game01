@@ -406,7 +406,7 @@ npm run preview   # serve the production build
 
 Each weapon's effects come from one texture sheet in `public/vfx/`, made in Blender by a script in
 `art/vfx/` (the editable `.blend` is saved next to it): `gun_fx` for the machine gun (muzzle flash,
-tracers, hit sparks) and `missile_fx` for missiles (trail, flame, launch burst, explosion, smoke).
+tracers, hit sparks), `scatter_fx` for the Scatter Cannon, `rail_fx` for the Rail Lance, and `missile_fx` for missiles (trail, flame, launch burst, explosion, smoke).
 See them firing at `vfx.html` (e.g. `https://jonkiker7.github.io/game01/vfx.html`), with buttons for
 ground colour, gun and missiles on/off, slow motion and pause. To remake a sheet after editing its script:
 
@@ -416,7 +416,7 @@ blender -b --factory-startup --python art/vfx/missile_fx.py
 
 Or edit the `.blend` by hand and render it (F12) over the PNG in `public/vfx/`, keeping the same layout.
 
-Each sheet also has a version per element (`gun_fx_cryo.png`, `missile_fx_plasma.png`, ...): the same
+Shared drawing helpers are in `art/vfx/fxlib.py`. Each sheet also has a version per element (`gun_fx_cryo.png`, `missile_fx_plasma.png`, ...): the same
 shapes in that element's colours, from the palettes in `art/vfx/palettes.py`. Render one with
 `FX_PALETTE`:
 
@@ -441,7 +441,7 @@ blender -b --factory-startup --python art/models/missile.py
 - `designs.html` + `src/designs.ts`: ship design gallery page
 - `vfx.html` + `src/vfx.ts`: weapon effects preview page
 - `src/game/MissileModel.ts`: loads the missile model (`public/models/missile.glb`) and gives it toon shading and outlines
-- `src/game/GunFx.ts`: machine gun muzzle flash, tracers and hit sparks, plus the shared effects material and flipbook sprites
+- `src/game/GunFx.ts`: gun muzzle flashes, shots and hits (machine gun, Scatter Cannon, Rail Lance), plus the shared effects material and flipbook sprites
 - `src/game/MissileFx.ts`: missile trails, exhaust flame, launch bursts and explosions
 - `src/game/Input.ts`: touch stick, buttons (MSL doubles as an aim stick), and keyboard
 - `src/game/Missiles.ts`: missile flight (with its zig-zag weave), range, and splash damage
