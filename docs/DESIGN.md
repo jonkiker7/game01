@@ -424,7 +424,10 @@ Prices are first guesses and need tuning against real salvage income.
     zig-zags in sharp straight legs, side to side and up and down, and its trail follows that path.
     The trail is mostly yellow and orange, cools into neon pink, and ends in black, broken-up smoke.
     It is widest just behind the rocket and tapers to a thin wisp at its far end, so it never ends
-    in a wide smoke sheet at the launcher.
+    in a wide smoke sheet at the launcher. The rocket itself is a solid model (so it gets the ships'
+    toon shading and ink outline): a faceted cream body, hot-pink nose and X fins, a yellow band and
+    a dark nozzle, barrel-rolling as it weaves. Made in Blender (`art/models/missile.py`), loaded
+    from `public/models/missile.glb`.
     Comic flame on the rocket, a launch burst, and an 8-frame BOOM (white flash, pink/orange burst,
     fire cloud with flying shards, cooling into black smoke chunks) with lingering smoke puffs.
 - **Audio:** retro-future synthwave music. Player weapons sound mechanical ("more like actual guns than
@@ -605,3 +608,8 @@ Newest last. Each entry is what was decided and why.
   one draw call); enemy hit sparks vary more in size and sometimes double up. Missile trails now
   taper from widest behind the rocket to thinnest at the far end, instead of swelling into a wide
   black sheet near the ship.
+- **2026-12-09** Missile model (owner): the plain capsule-and-cone rocket is replaced by a faceted
+  comic rocket made in Blender, in the trail's colours (cream, hot pink, yellow), with X fins that
+  read from above and a barrel roll as it weaves. About a third bigger than before so it reads
+  from the game camera. It's the first model loaded from a file (glTF); everything else is still
+  built in code.
