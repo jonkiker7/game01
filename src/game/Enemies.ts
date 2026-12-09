@@ -16,6 +16,7 @@ import { mulberry32, wrapAngle } from './math';
 import type { Mortars } from './Mortars';
 import type { EnemyShots } from './Projectiles';
 import { HOVER_HEIGHT, type Ship } from './Ship';
+import { fewer, TUNING } from './Tuning';
 import type { World } from './World';
 
 import { type Boss, type BossId, createBoss, setDroneFactory } from './Bosses';
@@ -272,6 +273,10 @@ const SLEEPER_WAKE = 75;
 /** Sleepers start at least this far from where you arrive, and this far apart. */
 const SLEEPER_CLEAR = 85;
 const SLEEPER_SPACING = 28;
+/** Swarmers come in packs of this many (before TUNING.enemies.count). */
+const SWARMER_PACK = 5;
+/** These keep their own health when enemies are toughened (TUNING.enemies.health). */
+const UNTOUGHENED: Species[] = ['boss', 'bosspart', 'fortress', 'pylon', 'mine'];
 /** Hives (towers) stand at least this far apart. */
 const HIVE_SPACING = 24;
 /** Rooted enemies and hives keep this far (beyond its leaves) from any tree, so none grows out of a canopy. */
@@ -390,7 +395,9 @@ export class EnemyManager {
   configure(arena: ArenaBounds, hpMul: number, drones: DroneWaves | null): void {
     this.arena = arena;
     this.hpMul = hpMul;
-    this.drones = drones;
+    // Fewer at once, arriving less often (see TUNING.enemies).
+    const k = TUNING.enemies.count;
+    this.drones = drones && { ...drones, max: Math.max(1, Math.round(drones.max * k)), interval: drones.interval / k };
     this.droneTimer = 2.5;
   }
 
@@ -436,6 +443,7 @@ export class EnemyManager {
   ): number {
     const a = this.arena;
     const placed: { x: number; z: number }[] = [];
+    count = fewer(count);
     for (let tries = 0; tries < count * 40 && placed.length < count; tries++) {
       // Where it would really stand (on rock, off canyon edges), out from under the trees.
       const spot = this.clearSpot(a.x + (this.rand() * 2 - 1) * a.r, a.z + (this.rand() * 2 - 1) * a.r);
@@ -461,6 +469,7 @@ export class EnemyManager {
   spawnSleepers(count: number, species: Species[], avoid: { x: number; z: number }): number {
     const a = this.arena;
     const placed: { x: number; z: number }[] = [];
+    count = fewer(count);
     for (let tries = 0; tries < count * 40 && placed.length < count; tries++) {
       const x = a.x + (this.rand() * 2 - 1) * a.r;
       const z = a.z + (this.rand() * 2 - 1) * a.r;
@@ -469,7 +478,7 @@ export class EnemyManager {
       if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < SLEEPER_SPACING)) continue;
       placed.push({ x, z });
       const kind = species[Math.floor(this.rand() * species.length)];
-      const pack = kind === 'swarmer' ? 5 : 1;
+      const pack = kind === 'swarmer' ? fewer(SWARMER_PACK) : 1;
       for (let i = 0; i < pack; i++) {
         const e = createEnemy(kind, this.hpMul);
         e.planted = true;
@@ -505,6 +514,7 @@ export class EnemyManager {
    */
   spawnTurrets(cx: number, cz: number, count: number, minR: number, maxR: number, avoid?: { x: number; z: number; r: number }): void {
     const start = this.rand() * Math.PI * 2;
+    count = fewer(count);
     for (let i = 0; i < count; i++) {
       let x = cx;
       let z = cz;
@@ -686,6 +696,8 @@ export class EnemyManager {
   }
 
   private register(e: Enemy, x: number, z: number): void {
+    // Tougher enemies (see TUNING.enemies); bosses and mission objectives keep their own health.
+    if (!UNTOUGHENED.includes(e.species)) e.toughen(TUNING.enemies.health);
     // Element resistances from the planet and the species (bosses by their id).
     e.resist = resistFor(e.species === 'boss' ? (e as Boss).id : e.species, this.world.biome);
     // Flyers (not mines, which sit on the ground, nor boss parts) are drawn bigger to stand out.
@@ -792,7 +804,7 @@ export class EnemyManager {
     }
     if (species === 'swarmer') {
       // Swarmers come as a pack.
-      for (let i = 0; i < 5; i++) this.register(new Swarmer(this.hpMul), x + (this.rand() - 0.5) * 8, z + (this.rand() - 0.5) * 8);
+      for (let i = 0; i < fewer(SWARMER_PACK); i++) this.register(new Swarmer(this.hpMul), x + (this.rand() - 0.5) * 8, z + (this.rand() - 0.5) * 8);
       return;
     }
     this.register(createEnemy(species, this.hpMul), x, z);

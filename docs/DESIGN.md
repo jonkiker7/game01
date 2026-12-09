@@ -265,6 +265,14 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
 
 ## 7. Enemies
 
+**Fewer, tougher enemies (trial since 2026-12-09).** Every count below is halved and every enemy has
+double health: wave caps (and waves arrive half as often), hives, garden plants, desert Pulsars and
+waiting enemies, swarmer packs (3, not 5), warm-up drone squads, saboteurs and the Hive's swarmers.
+Bosses and mission objectives (the big hive, the fortress and its pylons) are unchanged, and so is
+how hard enemies hit. The owner felt like they were "in a field of bullets"; the aim is to fight each
+enemy in turn, with time to rest between fights. Both numbers live in `TUNING.enemies` (count 0.5,
+health 2): set them to 1 to undo it.
+
 | Enemy | Role | Notes |
 |---|---|---|
 | Drone | Constant, air | The Swarm. Circles and fires single orbs |
@@ -703,3 +711,6 @@ Newest last. Each entry is what was decided and why.
   (level 3), natives more, and bosses need level 5 (the Frost Wyrm never freezes, the Sandworm
   never burns). Bosses can now be frozen (briefly) at level 5; before, they could only be chilled,
   and Frost Burst no longer chills bosses.
+- **2026-12-09** Trial: half as many enemies everywhere, each with double health (bosses and mission
+  objectives unchanged). Fights felt like a field of bullets; the aim is one enemy at a time with
+  rests in between. The owner may revert it: `TUNING.enemies` count and health back to 1.
