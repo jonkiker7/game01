@@ -416,8 +416,10 @@ Prices are first guesses and need tuning against real salvage income.
   - **Machine gun:** traditional orange/yellow, from the owner's Pinterest board (a stylised
     muzzle-flash tutorial and a 2D FX reel). Muzzle flash: a forward cone with spikes and small
     curved slashes, 4 drawings at random, about 3 frames per shot. Tracer: a jagged, tapered streak
-    with a needle tip; no two bullets look alike (owner, 2026-12-09): each picks one of 4 drawings
-    (straight, one sharp kink, a zig-zag, a lightning-bolt step; two break off a tail dash) with a
+    with a needle tip and a white-hot, orange head that cools along the tail into neon pink and a
+    black smoke tip, like the missile trail. No two bullets look alike (owner, 2026-12-09): each
+    picks one of 4 drawings (straight, one gentle kink, a soft zig-zag, a small step; two break off
+    a tail dash) with a
     random length, width and mirroring. Hits: a 4-frame spark star on enemies, big enough to read on a
     phone (doubled, owner 2026-12-09) and at varied sizes,
     sometimes with a second small spark beside it; a flash and breaking ring on the ground.
@@ -621,3 +623,6 @@ Newest last. Each entry is what was decided and why.
   debris; a Swarm volley shows launch bursts for the first two rockets only. All rockets in flight
   are now one instanced mesh plus one outline (2 draw calls in all, was 8 per rocket); the outline
   stays, since batched it costs almost nothing.
+- **2026-12-09** Tracers (owner): kinks were a bit too angular, so they're about half as deep; the
+  tail now cools from orange into neon pink and black smoke, tying the gun to the missile palette.
+  Texture-only change, so it costs nothing at any bullet count.
