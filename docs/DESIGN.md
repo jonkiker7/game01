@@ -100,7 +100,7 @@ alternatives; they mean the same thing.
    - 4–5 regular **missions** of different types, no type repeating within a sortie,
    - its **boss**, then
    - a **bonus round** (45 s: kill drones and swarmers for extra salvage).
-   After each cleared mission a **power orb** offers a power-up, repair, salvage or Armory weapon, and
+   After each cleared mission a **power orb** offers a power-up, +Armor, salvage or Armory weapon, and
    **gates** let you pick what the next reward will be.
 3. **End.** Shot down, a failed mission, returning to base from the pause menu, or beating the Frost
    Wyrm. Salvage earned is banked, the score goes on the leaderboard, and you go back to step 1 a
@@ -381,7 +381,8 @@ How that works is undecided.
   - primary: Scatter Cannon or Rail Lance;
   - secondary: Cluster Bomb or Swarm Rockets;
   - boost charges: Frost, Flame or Arc Burst, released on every boost and roll, nearly Nova-sized.
-- **Rewards and gates:** a power-up, a weapon, a repair or salvage.
+- **Rewards and gates:** a power-up, a weapon, +Armor (+10% maximum armor for the sortie, then a heal
+  of 30% of it) or salvage.
 
 ### Ships (play styles, 2026-12-02)
 Each ship flies differently (`applyShipLoadout` in `src/game/run/Upgrades.ts`):
@@ -722,3 +723,6 @@ Newest last. Each entry is what was decided and why.
   too easy). The trial felt better; flyers went down too fast and towers were the slog.
 - **2026-12-09** "SHIP FULL!" moved from under the objective panel to the bottom centre of the screen,
   bigger and blinking. It was hard to notice up in the corner.
+- **2026-12-09** The Repair reward (heal 40%) became +Armor: +10% maximum armor for the rest of the
+  sortie and a heal of 30% of it. You never know whether you'll need a repair, so a power-up was
+  always the better pick; +Armor is worth taking even at full health.

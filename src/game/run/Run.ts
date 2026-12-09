@@ -131,6 +131,8 @@ const BONUS_SALVAGE_PER_KILL = 5;
 const NEXT_PLANET_ARMOR = 0.75;
 /** The jungle garden: one plant per this many square units of arena, at most GARDEN_MAX. */
 const GARDEN_AREA = 5000;
+/** The +ARMOR gate's reward: maximum armor up this much, then a heal of this much of the new maximum. */
+const ARMOR_REWARD = { max: 0.1, heal: 0.3 };
 const GARDEN_MAX = 30;
 /** Warm-ups get just a few plants (this many, picked at random), however big the arena. */
 const GARDEN_WARMUP = [1, 3];
@@ -981,10 +983,13 @@ export class Run {
         show(options);
         return;
       }
-    } else if (this.reward === 'repair') {
-      ship.heal(this.stats.maxArmor * 0.4);
+    } else if (this.reward === 'armor') {
+      // +10% maximum armor for the rest of the sortie, and a heal of 30% of it: worth taking even
+      // at full health (a plain repair never was).
+      this.stats.maxArmor = Math.round(this.stats.maxArmor * (1 + ARMOR_REWARD.max));
+      ship.heal(this.stats.maxArmor * ARMOR_REWARD.heal);
       hud.flashHeal();
-      hud.show('HULL REPAIRED', 1.6);
+      hud.show(`+${Math.round(ARMOR_REWARD.max * 100)}% ARMOR`, 1.6);
       audio.play('repair');
     } else if (this.reward === 'salvage') {
       const amount = Math.round((50 + 10 * this.sector) * this.stats.salvageMul);
@@ -1015,7 +1020,7 @@ export class Run {
     if (SCHEDULE[this.sector]?.kind === 'boss') {
       this.gates = [{ x: (g1.x + g2.x) / 2, z: (g1.z + g2.z) / 2, reward: 'final' }];
     } else {
-      const pool: Reward[] = ['upgrade', 'upgrade', 'upgrade', 'weapon', 'salvage', 'repair'];
+      const pool: Reward[] = ['upgrade', 'upgrade', 'upgrade', 'weapon', 'salvage', 'armor'];
       const a = pool[Math.floor(Math.random() * pool.length)];
       let b = pool[Math.floor(Math.random() * pool.length)];
       while (b === a) b = pool[Math.floor(Math.random() * pool.length)];
