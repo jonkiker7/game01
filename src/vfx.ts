@@ -216,6 +216,9 @@ Object.assign(window, {
     setGun(on: boolean) {
       gunOn = on;
     },
+    setMissiles(on: boolean) {
+      missilesOn = on;
+    },
     setGround(name: string) {
       groundMat.color.set(GROUNDS[name] ?? name);
     },

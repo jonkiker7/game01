@@ -6,7 +6,9 @@ import * as THREE from 'three';
  * The art is one texture sheet, public/vfx/gun_fx.png, rendered in Blender by
  * art/vfx/gun_fx.py (the .blend is next to it). Everything here draws from that one texture,
  * and each kind of effect is a single draw call however many are on screen:
- *  - tracers are flat quads in the bullet pool's InstancedMesh (see Bullets in Projectiles.ts),
+ *  - tracers are flat quads in the bullet pool's InstancedMesh (see Bullets in Projectiles.ts);
+ *    each bullet picks one of 4 drawings (some with sharp zig-zag kinks) through a per-instance
+ *    attribute, and the pool also varies its length, width and mirroring,
  *  - each gun barrel has one flash quad that is shown for a couple of frames per shot,
  *  - hit sparks are one instanced mesh of camera-facing quads that step through 4 frames.
  */
@@ -19,7 +21,12 @@ const GUN_SHEET = './vfx/gun_fx.png';
 
 /** Pixel rects in the sheet (origin top-left). Must match the layout in art/vfx/gun_fx.py. */
 const CELLS = {
-  tracer: [0, 0, 1024, 128] as Rect,
+  tracer: [
+    [0, 0, 512, 64],
+    [512, 0, 512, 64],
+    [0, 64, 512, 64],
+    [512, 64, 512, 64],
+  ] as Rect[],
   flash: [
     [0, 128, 512, 192],
     [512, 128, 512, 192],
@@ -32,8 +39,8 @@ const CELLS = {
 
 /** In the flash cells, where the barrel end sits (fraction of the cell's width from the left). */
 const FLASH_BASE_U = 0.075;
-/** In the tracer cell, where the bright head is (fraction from the left; the tip is at ~0.96). */
-const TRACER_HEAD_U = 0.85;
+/** In the tracer cells, where the bright head is (fraction from the left; the tip is at ~0.96). */
+const TRACER_HEAD_U = 0.84;
 
 /** How much the white-hot core is pushed past 1.0 so bloom picks it up (the orange stays put). */
 const CORE_BOOST = 0.5;
@@ -147,16 +154,39 @@ export const FLAT_VERT = /* glsl */ `
   }
 `;
 
+/** How many tracer drawings there are (a bullet picks one at random). */
+export const TRACER_VARIANTS = CELLS.tracer.length;
+
+/** Tracer vertex shader: like FLAT_VERT, but each instance reads its own cell of the sheet. */
+const TRACER_VERT = /* glsl */ `
+  attribute float aVariant;
+  uniform vec4 cells[${CELLS.tracer.length}];
+  varying vec2 vUv;
+  varying float vAlpha;
+  void main() {
+    vec4 c = cells[int(aVariant + 0.5)];
+    vUv = c.xy + uv * c.zw;
+    vAlpha = 1.0;
+    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  }
+`;
+
 /**
  * Tracer quad for the bullet pool: unit size, long axis along +Z (the pool turns +Z to the
  * direction of travel), with the bright head at z = 0 so it sits on the bullet's real position.
+ * Its UVs span 0..1 and the shader maps them into the instance's cell, chosen by the per-instance
+ * `aVariant` attribute (0..TRACER_VARIANTS-1) that the pool fills in.
  */
-export function tracerGeometry(): THREE.BufferGeometry {
-  return flatQuad(CELLS.tracer, -0.5, 0.5, -TRACER_HEAD_U, 1 - TRACER_HEAD_U, 1);
+export function tracerGeometry(max: number): THREE.BufferGeometry {
+  const geo = flatQuad([0, 0, SHEET, SHEET], -0.5, 0.5, -TRACER_HEAD_U, 1 - TRACER_HEAD_U, 1);
+  geo.setAttribute('aVariant', new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage));
+  return geo;
 }
 
 export function tracerMaterial(): THREE.ShaderMaterial {
-  return material(FLAT_VERT);
+  const m = material(TRACER_VERT);
+  m.uniforms.cells = { value: CELLS.tracer.map((r) => new THREE.Vector4(...uvRect(r))) };
+  return m;
 }
 
 // ---------------------------------------------------------------------------- muzzle flash
@@ -339,6 +369,15 @@ export class GunHits extends Flipbook {
 
   /** A spark where a bullet hit: `ground` for bullets hitting the ground, else an enemy hit. */
   hit(p: THREE.Vector3, ground: boolean): void {
-    this.spawn(p, ground ? 1 : 0, (ground ? 7 : 8) * (0.85 + Math.random() * 0.3));
+    this.spawn(p, ground ? 1 : 0, (ground ? 7 : 8) * (0.75 + Math.random() * 0.5));
+    // Now and then a second, smaller spark pops just off the first, a moment later, so a stream
+    // of hits flickers irregularly instead of repeating one burst.
+    if (!ground && Math.random() < 0.35) {
+      const a = Math.random() * Math.PI * 2;
+      this.extra.set(p.x + Math.cos(a) * 1.2, p.y, p.z + Math.sin(a) * 1.2);
+      this.spawn(this.extra, 0, 4 + Math.random() * 2, 0.03 + Math.random() * 0.04);
+    }
   }
+
+  private readonly extra = new THREE.Vector3();
 }
