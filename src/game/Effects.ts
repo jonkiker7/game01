@@ -348,17 +348,37 @@ export class Effects {
   /** Fireball + bright core + flat shockwave ring on the ground. */
   /** The kick of a missile leaving the launcher. */
   missileLaunch(pos: THREE.Vector3, scale = 1): void {
+    // A volley (Swarm Rockets) fires several at once: a burst for the first two is plenty.
+    if (this.launchLoad >= 2) return;
+    this.launchLoad += 1;
     this.missileBursts.launch(pos, scale);
   }
+
+  /**
+   * How busy the missile effects are: each explosion (or launch) adds 1 and it drains a few per
+   * second. When several go off together (Cluster Bomb bomblets, a Swarm volley) the extras
+   * draw less, so five explosions cost little more than two.
+   */
+  private boomLoad = 0;
+  private launchLoad = 0;
 
   /**
    * A missile (or bomblet) exploding, in the comic style: a white flash, a pink/orange BOOM
    * that cools into black smoke chunks, smoke puffs, and solid debris thrown out.
    */
   missileExplosion(pos: THREE.Vector3, size: number): void {
-    this.missileBursts.boom(pos, size);
-    this.embersBurst(pos, Math.round(4 + size), 8 + size * 2.5);
-    const chunks = Math.round(3 + size);
+    const crowd = this.boomLoad;
+    this.boomLoad += 1;
+    if (crowd < 1) {
+      this.missileBursts.boom(pos, size);
+    } else {
+      // Others are already going off: the BOOM itself, no smoke puffs (the big see-through
+      // sprites are what slows phones), and a share of the embers and debris.
+      this.missileBursts.boom(pos, size, crowd < 2 ? 1 : 0);
+    }
+    const share = 1 / (1 + crowd);
+    this.embersBurst(pos, Math.round((4 + size) * share), 8 + size * 2.5);
+    const chunks = Math.round((3 + size) * share);
     for (let i = 0; i < chunks; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = 6 + Math.random() * size * 2;
@@ -367,16 +387,22 @@ export class Effects {
   }
 
   explosion(pos: THREE.Vector3, size: number, groundY: number): void {
+    // Several deaths at once (a Cluster Bomb or Swarm volley clearing a group): the extras skip
+    // the widest, faintest glow and the ground ring, and share out the embers and debris, so
+    // the screen isn't filled with overlapping see-through layers.
+    const crowd = this.boomLoad;
+    this.boomLoad += 0.5;
+    const share = 1 / (1 + crowd);
     this.blasts.spawn(pos, '#ffb347', 0.5, size * 0.2, size, 1);
     this.blasts.spawn(pos, '#fff3c4', 0.22, size * 0.15, size * 0.55, 1);
-    this.blasts.spawn(pos, '#ff5a3c', 0.75, size * 0.5, size * 1.4, 0.35);
-    if (pos.y - groundY < 6) {
+    if (crowd < 1) this.blasts.spawn(pos, '#ff5a3c', 0.75, size * 0.5, size * 1.4, 0.35);
+    if (crowd < 1 && pos.y - groundY < 6) {
       this.tmp.set(pos.x, groundY + 0.3, pos.z);
       this.rings.spawn(this.tmp, '#ffd27a', 0.5, size * 0.3, size * 2.2, 0.8);
     }
-    this.embersBurst(pos, Math.round(8 + size * 3), 8 + size * 2.5);
+    this.embersBurst(pos, Math.round((8 + size * 3) * share), 8 + size * 2.5);
     // Chunks of rock and metal thrown out of the blast.
-    const chunks = Math.round(3 + size);
+    const chunks = Math.round((3 + size) * share);
     for (let i = 0; i < chunks; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = 6 + Math.random() * size * 2;
@@ -385,6 +411,8 @@ export class Effects {
   }
 
   update(dt: number, focus: THREE.Vector3): void {
+    this.boomLoad = Math.max(0, this.boomLoad - dt * 4);
+    this.launchLoad = Math.max(0, this.launchLoad - dt * 8);
     for (const b of this.bolts) {
       if (!b.visible) continue;
       b.userData.life -= dt;

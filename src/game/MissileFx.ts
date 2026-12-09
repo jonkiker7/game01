@@ -83,10 +83,12 @@ export class MissileBursts extends Flipbook {
 
   private readonly tmp = new THREE.Vector3();
 
-  /** A missile explosion `radius` across (the blast radius), with smoke puffs around it. */
-  boom(p: THREE.Vector3, radius: number): void {
+  /**
+   * A missile explosion `radius` across (the blast radius), with smoke puffs around it.
+   * `puffs` overrides how many (busy moments pass 0 to save overdraw).
+   */
+  boom(p: THREE.Vector3, radius: number, puffs = radius > 4 ? 3 : 2): void {
     this.spawn(p, BOOM, radius * 2.5);
-    const puffs = radius > 4 ? 3 : 2;
     for (let i = 0; i < puffs; i++) {
       const a = (i / puffs) * Math.PI * 2 + Math.random() * 1.2;
       const d = radius * (0.35 + Math.random() * 0.35);

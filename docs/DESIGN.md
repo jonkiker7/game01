@@ -418,7 +418,8 @@ Prices are first guesses and need tuning against real salvage income.
     curved slashes, 4 drawings at random, about 3 frames per shot. Tracer: a jagged, tapered streak
     with a needle tip; no two bullets look alike (owner, 2026-12-09): each picks one of 4 drawings
     (straight, one sharp kink, a zig-zag, a lightning-bolt step; two break off a tail dash) with a
-    random length, width and mirroring. Hits: a 4-frame spark star on enemies at varied sizes,
+    random length, width and mirroring. Hits: a 4-frame spark star on enemies, big enough to read on a
+    phone (doubled, owner 2026-12-09) and at varied sizes,
     sometimes with a second small spark beside it; a flash and breaking ring on the ground.
   - **Missiles (and Swarm Rockets, Siege Bombs, bomblets):** rarer, so more elaborate. The rocket
     zig-zags in sharp straight legs, side to side and up and down, and its trail follows that path.
@@ -450,7 +451,8 @@ Prices are first guesses and need tuning against real salvage income.
   rather than realistic texture sets. Today's code-built jungle plants are about 2–2.5k triangles each.
 - **Effects are one texture sheet per weapon and one draw call per kind of effect:** the machine
   gun draws from `public/vfx/gun_fx.png` (1024², ~100 KB) and missiles from `public/vfx/missile_fx.png`
-  (~150 KB). Tracers, sparks and bursts are instanced, and all missile trails share one mesh.
+  (~150 KB). Tracers, sparks, bursts and missile models are instanced, and all missile trails share one mesh;
+  when several explosions go off at once the extras draw less (see `Effects.missileExplosion`).
 - Far-off enemies are hidden; rooted ones far away also stop thinking.
 - **Dev tools:** `?dev` panel (look, tuning, control layout, skip to planet or boss, reset). URL
   parameters for testing are documented in the README.
@@ -613,3 +615,9 @@ Newest last. Each entry is what was decided and why.
   read from above and a barrel roll as it weaves. About a third bigger than before so it reads
   from the game camera. It's the first model loaded from a file (glTF); everything else is still
   built in code.
+- **2026-12-09** Effects performance and readability (owner): enemy hit sparks doubled in size (hard
+  to see). Cluster Bomb (5 bomblets) felt slow, so explosions now share a busy budget: when several
+  go off together, the extras skip their smoke puffs and widest glow and share out embers and
+  debris; a Swarm volley shows launch bursts for the first two rockets only. All rockets in flight
+  are now one instanced mesh plus one outline (2 draw calls in all, was 8 per rocket); the outline
+  stays, since batched it costs almost nothing.
