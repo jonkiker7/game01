@@ -45,22 +45,66 @@ const TRACER_HEAD_U = 0.84;
 /** How much the white-hot core is pushed past 1.0 so bloom picks it up (the orange stays put). */
 const CORE_BOOST = 0.5;
 
-const sheets = new Map<string, { tex: THREE.Texture; users: THREE.Material[] }>();
-function sheetTexture(url: string): { tex: THREE.Texture; users: THREE.Material[] } {
+interface Sheet {
+  tex: THREE.Texture;
+  users: THREE.Material[];
+  loaded: boolean;
+  /** Called once the image has arrived. */
+  waiting: (() => void)[];
+}
+const sheets = new Map<string, Sheet>();
+function sheetTexture(url: string): Sheet {
   let sheet = sheets.get(url);
   if (!sheet) {
-    const users: THREE.Material[] = [];
+    const s: Sheet = { tex: null!, users: [], loaded: false, waiting: [] };
     // Materials compiled before the image arrived sample it as blank, so rebuild them once
     // it's loaded.
-    const tex = new THREE.TextureLoader().load(url, () => {
-      for (const m of users) m.needsUpdate = true;
+    s.tex = new THREE.TextureLoader().load(url, () => {
+      s.loaded = true;
+      for (const m of s.users) m.needsUpdate = true;
+      for (const f of s.waiting) f();
+      s.waiting.length = 0;
     });
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4; // tracers and trails are seen at a slant
-    sheet = { tex, users };
+    s.tex.colorSpace = THREE.SRGBColorSpace;
+    s.tex.anisotropy = 4; // tracers and trails are seen at a slant
+    sheet = s;
     sheets.set(url, sheet);
   }
   return sheet;
+}
+
+/**
+ * A weapon's element. Each effects sheet has a version per element (same shapes, different
+ * colours; see art/vfx/palettes.py): fire is the default orange/pink, cryo is baby blue and
+ * violet, plasma red and crimson, arc electric cyan and purple.
+ */
+export type FxElement = 'fire' | 'cryo' | 'plasma' | 'arc';
+
+/** Materials drawing from each base sheet (so its element can be swapped), and its element. */
+const families = new Map<string, { users: THREE.ShaderMaterial[]; element: FxElement }>();
+
+/**
+ * Recolours every effect drawn from `baseUrl` (e.g. './vfx/gun_fx.png') for an element, by
+ * swapping in that element's sheet (e.g. gun_fx_cryo.png). The old colours stay until the new
+ * sheet has loaded, so an effect never blanks out. Cheap to call every frame.
+ */
+export function setSheetElement(baseUrl: string, element: FxElement): void {
+  const fam = families.get(baseUrl);
+  if (!fam || fam.element === element) return;
+  fam.element = element;
+  const url = element === 'fire' ? baseUrl : baseUrl.replace(/\.png$/, `_${element}.png`);
+  const sheet = sheetTexture(url);
+  const swap = () => {
+    if (fam.element !== element) return; // changed again while loading
+    for (const m of fam.users) m.uniforms.map.value = sheet.tex;
+  };
+  if (sheet.loaded) swap();
+  else sheet.waiting.push(swap);
+}
+
+/** The machine gun's effects (tracers, muzzle flashes, hit sparks) take this element's colours. */
+export function setGunElement(element: FxElement): void {
+  setSheetElement(GUN_SHEET, element);
 }
 
 /** UV offset and scale of a pixel rect (textures are flipped, so v counts from the bottom). */
@@ -101,6 +145,9 @@ export function fxMaterial(vertexShader: string, url: string): THREE.ShaderMater
   });
   m.userData.noHalo = true; // flat quads: a halo shell around them would look wrong
   sheet.users.push(m);
+  let fam = families.get(url);
+  if (!fam) families.set(url, (fam = { users: [], element: 'fire' }));
+  fam.users.push(m);
   return m;
 }
 

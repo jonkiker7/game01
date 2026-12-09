@@ -33,7 +33,8 @@ import { Mortars } from './game/Mortars';
 import { ArenaVisual } from './game/run/Arena';
 import { ContractTracker } from './game/run/Contracts';
 import { HARD_MODE, Run } from './game/run/Run';
-import { applyShipLoadout, defaultStats } from './game/run/Upgrades';
+import { applyShipLoadout, defaultStats, roundsElement, warheadsElement } from './game/run/Upgrades';
+import { setGunElement } from './game/GunFx';
 import { RunUI } from './game/run/RunUI';
 import { Ship } from './game/Ship';
 import { TUNING } from './game/Tuning';
@@ -996,6 +997,9 @@ function simulate(dt: number): void {
   for (const g of allGuns) g.update(dt, enemies.enemies, (x, z) => world.heightAt(x, z), cameraPos);
   enemyShots.update(dt, ship, cameraPos.setFromMatrixPosition(rig.camera.matrixWorld));
   pickups.update(dt, ship);
+  // Bullets and missiles take their element's colours (orange by default; cryo blue, etc.).
+  setGunElement(roundsElement(ship.stats) ?? 'fire');
+  missiles.setElement(warheadsElement(ship.stats) ?? 'fire');
   missiles.update(dt, enemies.enemies, cameraPos.setFromMatrixPosition(rig.camera.matrixWorld));
   if (ship.isBoosting && ship.alive) {
     for (let i = 0; i < 2; i++) effects.trail(ship.getEngine(i, enginePos));

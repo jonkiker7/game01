@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FLAT_VERT, Flipbook, flatQuad, fxMaterial, type Rect } from './GunFx';
+import { FLAT_VERT, Flipbook, flatQuad, fxMaterial, type FxElement, type Rect, setSheetElement } from './GunFx';
 
 /**
  * Missile effects in the comic style: a trail that follows the rocket's zig-zag path and cools
@@ -11,6 +11,11 @@ import { FLAT_VERT, Flipbook, flatQuad, fxMaterial, type Rect } from './GunFx';
  */
 
 const SHEET_URL = './vfx/missile_fx.png';
+
+/** Missile trails, flames, launch bursts and explosions take this element's colours. */
+export function setMissileFxElement(element: FxElement): void {
+  setSheetElement(SHEET_URL, element);
+}
 
 /** Pixel rects in the sheet. Must match the layout in art/vfx/missile_fx.py. */
 const CELLS = {

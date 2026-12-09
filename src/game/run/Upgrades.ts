@@ -160,6 +160,11 @@ export interface Upgrade {
   requires?: (s: Stats) => boolean;
   /** Optional one-off effect when taken (e.g. heal). */
   onTake?: (ctx: { heal(amount: number): void }) => void;
+  /**
+   * Element switch cards: they move an element upgrade's levels onto another element. `level`
+   * says what level carries over (for the card), `move` updates the run's level counts.
+   */
+  swap?: { level(levels: Map<string, number>): number; move(levels: Map<string, number>): void };
 }
 
 /** The starter pool. Milestone 5 adds whole new weapons and upgrade families. */
@@ -213,15 +218,38 @@ UPGRADES.push(
 );
 
 // ---- Families: Arc (lightning), Cryo (ice), Plasma (fire) ----
+// Bullets carry at most one element, and so do missiles (they can differ from each other).
+// Once one is fitted, the other elements' Rounds / Warheads are only offered as switch cards
+// that keep the level, so nothing is wasted and a projectile never freezes and burns at once.
+export type Element = 'arc' | 'cryo' | 'plasma';
+const ELEMENTS: Element[] = ['arc', 'cryo', 'plasma'];
+const ELEMENT_NAMES: Record<Element, string> = { arc: 'Arc', cryo: 'Cryo', plasma: 'Plasma' };
+const ROUNDS_KEY = { arc: 'arcRounds', cryo: 'cryoRounds', plasma: 'plasmaRounds' } as const;
+const WARHEADS_KEY = { arc: 'arcWarheads', cryo: 'cryoWarheads', plasma: 'plasmaWarheads' } as const;
+
+/** The bullets' element, if any. */
+export function roundsElement(s: Stats): Element | null {
+  return ELEMENTS.find((e) => s[ROUNDS_KEY[e]] > 0) ?? null;
+}
+
+/** The missiles' element, if any. */
+export function warheadsElement(s: Stats): Element | null {
+  return ELEMENTS.find((e) => s[WARHEADS_KEY[e]] > 0) ?? null;
+}
+
+/** Offered while the bullets have no element yet, or already have this one. */
+const freeRounds = (e: Element) => (s: Stats) => (roundsElement(s) ?? e) === e;
+const freeWarheads = (e: Element) => (s: Stats) => (warheadsElement(s) ?? e) === e;
+
 UPGRADES.push(
-  { id: 'arc-rounds', name: 'Arc Rounds', category: 'arc', text: 'Bullet hits may chain lightning to 2 nearby enemies.', max: 2, apply: (s) => s.arcRounds++ },
-  { id: 'arc-warheads', name: 'Arc Warheads', category: 'arc', text: 'Missile blasts arc lightning to 3 more enemies.', max: 2, apply: (s) => s.arcWarheads++ },
+  { id: 'arc-rounds', name: 'Arc Rounds', category: 'arc', text: 'Bullet hits may chain lightning to 2 nearby enemies.', max: 2, apply: (s) => s.arcRounds++, requires: freeRounds('arc') },
+  { id: 'arc-warheads', name: 'Arc Warheads', category: 'arc', text: 'Missile blasts arc lightning to 3 more enemies.', max: 2, apply: (s) => s.arcWarheads++, requires: freeWarheads('arc') },
   { id: 'static-field', name: 'Static Field', category: 'arc', text: 'Every 2.5 s, zap the nearest enemy.', max: 2, apply: (s) => s.staticField++ },
-  { id: 'cryo-rounds', name: 'Cryo Rounds', category: 'cryo', text: 'Bullet hits chill enemies. 5 chills freeze them solid.', max: 2, apply: (s) => s.cryoRounds++ },
-  { id: 'cryo-warheads', name: 'Cryo Warheads', category: 'cryo', text: 'Missile blasts freeze everything they hit.', max: 2, apply: (s) => s.cryoWarheads++ },
+  { id: 'cryo-rounds', name: 'Cryo Rounds', category: 'cryo', text: 'Bullet hits chill enemies. 5 chills freeze them solid.', max: 2, apply: (s) => s.cryoRounds++, requires: freeRounds('cryo') },
+  { id: 'cryo-warheads', name: 'Cryo Warheads', category: 'cryo', text: 'Missile blasts freeze everything they hit.', max: 2, apply: (s) => s.cryoWarheads++, requires: freeWarheads('cryo') },
   { id: 'frostbite', name: 'Frostbite', category: 'cryo', text: 'Chilled enemies take 20% more damage; frozen ones 50%.', max: 1, apply: (s) => s.frostbite++, requires: (s) => s.cryoRounds + s.cryoWarheads > 0 },
-  { id: 'plasma-rounds', name: 'Plasma Rounds', category: 'plasma', text: 'Bullet hits set enemies burning.', max: 2, apply: (s) => s.plasmaRounds++ },
-  { id: 'plasma-warheads', name: 'Plasma Warheads', category: 'plasma', text: 'Missile blasts ignite everything they hit.', max: 2, apply: (s) => s.plasmaWarheads++ },
+  { id: 'plasma-rounds', name: 'Plasma Rounds', category: 'plasma', text: 'Bullet hits set enemies burning.', max: 2, apply: (s) => s.plasmaRounds++, requires: freeRounds('plasma') },
+  { id: 'plasma-warheads', name: 'Plasma Warheads', category: 'plasma', text: 'Missile blasts ignite everything they hit.', max: 2, apply: (s) => s.plasmaWarheads++, requires: freeWarheads('plasma') },
   { id: 'meltdown', name: 'Meltdown', category: 'plasma', text: 'Burning enemies explode when destroyed.', max: 1, apply: (s) => s.meltdown++, requires: (s) => s.plasmaRounds + s.plasmaWarheads > 0 },
   {
     id: 'superconductor',
@@ -242,6 +270,45 @@ UPGRADES.push(
     requires: (s) => s.cryoRounds + s.cryoWarheads > 0 && s.plasmaRounds + s.plasmaWarheads > 0,
   },
 );
+
+// Element switch cards: change the bullets' (or missiles') element, keeping the level.
+for (const slot of ['rounds', 'warheads'] as const) {
+  const key = slot === 'rounds' ? ROUNDS_KEY : WARHEADS_KEY;
+  const current = slot === 'rounds' ? roundsElement : warheadsElement;
+  const what = slot === 'rounds' ? 'bullets' : 'missiles';
+  for (const to of ELEMENTS) {
+    const name = `${ELEMENT_NAMES[to]} ${slot === 'rounds' ? 'Rounds' : 'Warheads'}`;
+    const toId = `${to}-${slot}`;
+    const fromIds = ELEMENTS.filter((e) => e !== to).map((e) => `${e}-${slot}`);
+    UPGRADES.push({
+      id: `switch-${slot}-${to}`,
+      name: `Switch to ${name}`,
+      category: to,
+      text: `Your ${what} change element to ${ELEMENT_NAMES[to]}, keeping their level. ${UPGRADES.find((u) => u.id === toId)!.text}`,
+      max: 99,
+      requires: (s) => {
+        const el = current(s);
+        return el !== null && el !== to;
+      },
+      apply: (s) => {
+        let level = 0;
+        for (const e of ELEMENTS) {
+          level += s[key[e]];
+          s[key[e]] = 0;
+        }
+        s[key[to]] = level;
+      },
+      swap: {
+        level: (levels) => fromIds.reduce((sum, id) => sum + (levels.get(id) ?? 0), 0),
+        move: (levels) => {
+          const level = fromIds.reduce((sum, id) => sum + (levels.get(id) ?? 0), 0);
+          for (const id of fromIds) levels.delete(id);
+          levels.set(toId, level);
+        },
+      },
+    });
+  }
+}
 
 // ---- Weapons (offered by the Armory reward) ----
 // A slot still holding its default weapon is offered the special ones (they replace it for the
@@ -377,6 +444,10 @@ function shuffle<T>(list: T[]): T[] {
 
 /** Three different upgrades the player hasn't maxed out yet (and meets the requirements for). */
 export function rollUpgrades(taken: Map<string, number>, stats: Stats, count = 3): Upgrade[] {
-  const pool = UPGRADES.filter((u) => (taken.get(u.id) ?? 0) < u.max && (!u.requires || u.requires(stats)));
-  return shuffle(pool).slice(0, count);
+  const pool = shuffle(UPGRADES.filter((u) => (taken.get(u.id) ?? 0) < u.max && (!u.requires || u.requires(stats))));
+  // At most one element switch per offer, and only half the time, so they don't crowd out
+  // real upgrades.
+  const swapOk = Math.random() < 0.5;
+  let swaps = 0;
+  return pool.filter((u) => !u.swap || (swapOk && swaps++ === 0)).slice(0, count);
 }
