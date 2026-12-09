@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GunHits } from './GunFx';
 import { GLOW, glow, toon } from './materials';
 import { mulberry32 } from './math';
 
@@ -204,6 +205,7 @@ export class Effects {
   private readonly embers: Particles;
   private readonly debris: Particles;
   private readonly motes: Motes;
+  private readonly gunHits: GunHits;
   private readonly tmp = new THREE.Vector3();
   private readonly bolts: THREE.Mesh[] = [];
   private nextBolt = 0;
@@ -227,6 +229,7 @@ export class Effects {
     );
     this.debris = new Particles(scene, new THREE.DodecahedronGeometry(1, 0), toon('#2c1533'), 90, 38);
     this.motes = new Motes(scene);
+    this.gunHits = new GunHits(scene);
     // Lightning bolts: ribbons of 8 segments, reused.
     for (let i = 0; i < 16; i++) {
       const segs = 8;
@@ -334,6 +337,11 @@ export class Effects {
     this.puffs.spawn(pos, '#ffcf8a', 0.45, 0.25 * size, 0.75 * size, 0.55);
   }
 
+  /** Toon machine gun hit: a spark star on an enemy, or a flash and ring on the ground. */
+  gunHit(pos: THREE.Vector3, ground: boolean): void {
+    this.gunHits.spawn(pos, ground);
+  }
+
   /** A hit flash where a bullet connects. */
   spark(pos: THREE.Vector3, color: THREE.ColorRepresentation = '#fff2b0', size = 1): void {
     this.sparks.spawn(pos, color, 0.12, 0.3 * size, 1.1 * size, 1);
@@ -374,5 +382,6 @@ export class Effects {
     this.blasts.update(dt);
     this.rings.update(dt);
     this.sparks.update(dt);
+    this.gunHits.update(dt);
   }
 }

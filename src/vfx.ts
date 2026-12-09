@@ -1,0 +1,202 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { CameraRig } from './game/CameraRig';
+import { Effects } from './game/Effects';
+import { showFlash } from './game/GunFx';
+import { addOutlines, glow, toon } from './game/materials';
+import { BULLET_STYLES, Bullets, type Hittable } from './game/Projectiles';
+import { HOVER_HEIGHT } from './game/Ship';
+import { buildShipDesign } from './game/ShipDesigns';
+
+/**
+ * Gun effects preview (vfx.html): the ship hovering over plain ground, firing its machine gun
+ * at three drifting targets, with the game's camera angle, bloom and effect code. For judging
+ * the muzzle flash, tracers and hit sparks without playing a mission.
+ *
+ * Buttons: ground colour, slow motion, pause. `?manual` stops the clock so a test script can
+ * step frames with `window.__vfx.step(dt, frames)`.
+ */
+
+const GROUNDS: Record<string, string> = { desert: '#d98c6a', jungle: '#6f9a3e', ice: '#cfe4ef', night: '#2b2140' };
+const GUN_RATE = 11; // bullets per second (the default machine gun)
+const SPREAD = 0.03;
+const MUZZLE_FLASH_TIME = 0.05;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight('#e4fff6', '#3b2350', 1.1));
+const sun = new THREE.DirectionalLight('#fff1d6', 2.3);
+sun.position.set(-40, 60, 25);
+scene.add(sun);
+
+const groundMat = new THREE.MeshBasicMaterial({ color: GROUNDS.desert });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMat);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+// A few rocks so motion and depth read.
+const rockMat = toon('#8a4f3c');
+for (let i = 0; i < 40; i++) {
+  const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1 + Math.random() * 2, 0), rockMat);
+  r.position.set((Math.random() - 0.5) * 120, 0.5, -Math.random() * 120 + 30);
+  scene.add(r);
+}
+const groundY = () => 0;
+
+// The ship, as in the game (Manta, scaled like Ship.ts).
+const ship = new THREE.Group();
+ship.scale.setScalar(0.85);
+ship.position.set(0, HOVER_HEIGHT, 0);
+const parts = buildShipDesign('b', ship, glow('#6ff7ff'));
+addOutlines(ship);
+scene.add(ship);
+
+// Targets: dark drones drifting side to side ahead of the ship.
+class Target implements Hittable {
+  readonly root = new THREE.Group();
+  readonly radius = 2.6;
+  readonly hitBottom = -1.6;
+  readonly hitTop = 1.6;
+  readonly aimHeight = 0;
+  alive = true;
+  constructor(
+    readonly baseX: number,
+    readonly z: number,
+    readonly phase: number,
+  ) {
+    const body = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 0), toon('#4a2a5e'));
+    this.root.add(body);
+    addOutlines(this.root);
+    this.root.position.set(baseX, HOVER_HEIGHT, z);
+    scene.add(this.root);
+  }
+  damage(): void {}
+  update(t: number): void {
+    this.root.position.x = this.baseX + Math.sin(t * 0.7 + this.phase) * 6;
+    this.root.rotation.y = t;
+  }
+}
+const targets = [new Target(-9, -34, 0), new Target(4, -44, 2), new Target(13, -30, 4)];
+
+const effects = new Effects(scene, groundY);
+const bullets = new Bullets(scene, effects, BULLET_STYLES.machinegun);
+
+const rig = new CameraRig(window.innerWidth / window.innerHeight);
+rig.snapTo(ship.position);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, rig.camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.35, 0.4, 1.2));
+composer.addPass(new OutputPass());
+
+function resize(): void {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  rig.setAspect(w / h);
+  rig.snapTo(ship.position);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------------------------------------------------------------------------- simulation
+
+let time = 0;
+let gunTimer = 0;
+let barrel = 0;
+let groundTimer = 0;
+const flashLeft = [0, 0];
+const muzzle = new THREE.Vector3();
+const dir = new THREE.Vector3();
+const camPos = new THREE.Vector3();
+const tmp = new THREE.Vector3();
+
+function step(dt: number): void {
+  time += dt;
+  for (const t of targets) t.update(time);
+
+  // Machine gun: alternate barrels, aim at each target in turn.
+  gunTimer -= dt;
+  while (gunTimer <= 0) {
+    gunTimer += 1 / GUN_RATE;
+    parts.muzzles[barrel].getWorldPosition(muzzle);
+    showFlash(parts.muzzles[barrel]);
+    flashLeft[barrel] = MUZZLE_FLASH_TIME;
+    barrel = 1 - barrel;
+    const target = targets[Math.floor(time * 1.5) % targets.length].root.position;
+    const a = Math.atan2(-(target.x - muzzle.x), -(target.z - muzzle.z)) + (Math.random() - 0.5) * SPREAD * 2;
+    bullets.fire(muzzle, dir.set(-Math.sin(a), 0, -Math.cos(a)), 1);
+  }
+  parts.muzzles.forEach((m, i) => {
+    flashLeft[i] -= dt;
+    m.visible = flashLeft[i] > 0;
+    if (m.visible && flashLeft[i] < MUZZLE_FLASH_TIME * 0.5) m.scale.multiplyScalar(0.85);
+  });
+  for (const s of parts.spinners) s.obj.rotation.y += dt * 30 * s.dir;
+
+  // Bullets that hit the ground (in the game, shots angled down at ground targets).
+  groundTimer -= dt;
+  if (groundTimer <= 0) {
+    groundTimer = 0.12;
+    effects.gunHit(tmp.set(-22 + Math.random() * 10, 0.3, -20 - Math.random() * 12), true);
+  }
+
+  rig.camera.getWorldPosition(camPos);
+  bullets.update(dt, targets, groundY, camPos);
+  effects.update(dt, ship.position);
+}
+
+function render(): void {
+  composer.render();
+}
+
+// ---------------------------------------------------------------------------- controls
+
+let speed = 1;
+let paused = false;
+const ui = document.getElementById('ui') as HTMLElement;
+function button(label: string, onClick: (b: HTMLButtonElement) => void): void {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = () => onClick(b);
+  ui.appendChild(b);
+}
+for (const [name, color] of Object.entries(GROUNDS)) button(name, () => groundMat.color.set(color));
+button('slow-mo', (b) => {
+  speed = speed === 1 ? 0.15 : 1;
+  b.classList.toggle('on', speed !== 1);
+});
+button('pause', (b) => {
+  paused = !paused;
+  b.classList.toggle('on', paused);
+});
+
+const manual = new URLSearchParams(location.search).has('manual');
+Object.assign(window, {
+  __vfx: {
+    /** Advance `frames` frames of `dt` seconds each, then draw. */
+    step(dt: number, frames = 1) {
+      for (let i = 0; i < frames; i++) step(dt);
+      render();
+    },
+    setGround(name: string) {
+      groundMat.color.set(GROUNDS[name] ?? name);
+    },
+  },
+});
+
+let last = performance.now();
+renderer.setAnimationLoop((now: number) => {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  if (manual) return;
+  if (!paused) step(dt * speed);
+  render();
+});

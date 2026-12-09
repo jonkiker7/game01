@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { glow, rimToon } from './materials';
+import { muzzleFlashMesh } from './GunFx';
 import { STAR_ROTOR_SHIP } from './models/starRotorShip';
 import type { MeshData, ShipModelData } from './models/modelTypes';
 
@@ -30,7 +31,7 @@ export interface ShipParts {
   spinners: { obj: THREE.Object3D; dir: number }[];
   /** Two engine glows (rear), used for the boost flare and trail. */
   engines: THREE.Mesh[];
-  /** Two gun muzzle flashes. */
+  /** Two gun muzzle flashes (toon flash quads from GunFx.ts). */
   muzzles: THREE.Mesh[];
   /** Translucent glow rings that gently pulse. */
   pulses: THREE.MeshBasicMaterial[];
@@ -152,7 +153,8 @@ function starRotor(t: THREE.Group, k: Kit): void {
   // Gun muzzles at the hardpoints under the wings (weapon pods attach here later).
   for (const hp of Object.values(model.hardpoints)) {
     const [x, y, z] = hp.map((v) => v * STAR_ROTOR_SCALE);
-    gunMuzzle(t, k, x, y - 0.1, z - 0.9);
+    // At the nose: the hardpoints sit under the fans, where the hull would hide the flash.
+    gunMuzzle(t, k, x, y - 0.1, z - 4.15);
   }
 
   // Side thrusters: blue flames out of the bottom of the octagonal pods in front of the wings
@@ -322,20 +324,16 @@ function gun(t: THREE.Group, k: Kit, x: number, y: number, z: number): void {
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.0, 6), k.dark);
   barrel.rotation.x = Math.PI / 2;
   barrel.position.set(x, y, z);
-  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), glow('#ffe27a'));
-  muzzle.scale.set(1, 1, 2.2);
-  muzzle.position.set(x, y, z - 0.8);
-  muzzle.visible = false;
+  const muzzle = muzzleFlashMesh();
+  muzzle.position.set(x, y, z - 0.5);
   t.add(barrel, muzzle);
   k.parts.muzzles.push(muzzle);
 }
 
 /** Just a muzzle flash (no barrel), for ships whose guns are mounted separately. */
 function gunMuzzle(t: THREE.Group, k: Kit, x: number, y: number, z: number): void {
-  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), glow('#ffe27a'));
-  muzzle.scale.set(1, 1, 2.2);
+  const muzzle = muzzleFlashMesh();
   muzzle.position.set(x, y, z);
-  muzzle.visible = false;
   t.add(muzzle);
   k.parts.muzzles.push(muzzle);
 }
