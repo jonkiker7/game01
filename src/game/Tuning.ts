@@ -3,6 +3,14 @@
  * here to make a change permanent.
  */
 export const TUNING = {
+  /**
+   * Every enemy (not bosses or mission objectives), trialled 2026-12-09: half as many, twice the
+   * health, so each fight is a duel with time to rest in between. Set both to 1 to go back.
+   */
+  enemies: {
+    count: 0.5, // × wave sizes and rates, hives, plants, waiting enemies, packs, squads, saboteurs
+    health: 2, // × each enemy's health
+  },
   ship: {
     maxSpeed: 52, // units per second at full stick
     boostSpeed: 160,
@@ -54,3 +62,8 @@ export const TUNING = {
     restExtra: 2,
   },
 };
+
+/** `n` enemies scaled by TUNING.enemies.count (never fewer than 1 when there were some). */
+export function fewer(n: number): number {
+  return n <= 0 ? 0 : Math.max(1, Math.round(n * TUNING.enemies.count));
+}

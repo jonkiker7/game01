@@ -10,6 +10,7 @@ import { approachAngle } from '../math';
 import type { Blip } from '../Radar';
 import { HOVER_HEIGHT, type Ship } from '../Ship';
 import type { World } from '../World';
+import { fewer } from '../Tuning';
 
 /*
  * Arena missions beyond "destroy the towers" and "survive":
@@ -572,9 +573,13 @@ export class DroneSquad {
     private readonly cx: number,
     private readonly cz: number,
     private readonly R: number,
-    private readonly sizes: number[],
+    sizes: number[],
     private readonly repeat: boolean,
-  ) {}
+  ) {
+    this.sizes = sizes.map(fewer);
+  }
+
+  private readonly sizes: number[];
 
   get alive(): number {
     return this.members.filter((e) => e.alive).length;
@@ -675,7 +680,7 @@ class Hive extends Mission {
     // Up to four swarmers at a time, out of the hive.
     for (let i = this.swarm.length - 1; i >= 0; i--) if (!this.swarm[i].alive) this.swarm.splice(i, 1);
     this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0 && this.swarm.length < 4) {
+    if (this.spawnTimer <= 0 && this.swarm.length < fewer(4)) {
       this.spawnTimer = 2.6;
       const a = Math.random() * Math.PI * 2;
       const p = this.hive.root.position;
@@ -790,7 +795,7 @@ class Defend extends Mission {
     for (let i = this.saboteurs.length - 1; i >= 0; i--) if (!this.saboteurs[i].alive) this.saboteurs.splice(i, 1);
     if (this.spawnTimer <= 0 && this.timer > 3) {
       this.spawnTimer = 6;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < fewer(2); i++) {
         const a = Math.random() * Math.PI * 2;
         const e = new Saboteur(this.hpMul, () => this.pos, (amount) => this.drain(amount));
         this.saboteurs.push(e);
@@ -993,7 +998,7 @@ class Escort extends Mission {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && this.progress < 0.95) {
       this.spawnTimer = 5.5;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < fewer(2); i++) {
         const a = Math.random() * Math.PI * 2;
         const e = new Saboteur(this.hpMul, () => this.convoyTarget(), (amount) => this.drain(amount));
         this.saboteurs.push(e);

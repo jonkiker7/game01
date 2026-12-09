@@ -128,7 +128,7 @@ export abstract class Enemy implements Hittable {
   resistCueAt = 0;
   private ice: THREE.Mesh | null = null;
 
-  constructor(readonly maxHp: number) {
+  constructor(public maxHp: number) {
     this.hp = maxHp;
   }
 
@@ -241,6 +241,12 @@ export abstract class Enemy implements Hittable {
    * Draw this enemy `f` times bigger: every part of its model (and its hit size, so shots that
    * look like hits are hits), but not attack warnings (parts marked `userData.keepSize`).
    */
+  /** Multiply this enemy's health (and its maximum) by `k`. */
+  toughen(k: number): void {
+    this.maxHp *= k;
+    this.hp *= k;
+  }
+
   /** Health left, 0–1 (for health bars). */
   get healthLeft(): number {
     return Math.max(0, this.hp / this.maxHp);
