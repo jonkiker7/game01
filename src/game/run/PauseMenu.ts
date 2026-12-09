@@ -161,7 +161,8 @@ export class PauseMenu {
     const taken = [...i.levels.entries()]
       .map(([id, n]) => {
         const u = UPGRADES.find((x) => x.id === id);
-        return u ? `<div class="chip" title="${u.text}"><b>${u.name}</b>${n > 1 ? ` ×${n}` : ''}<small>${u.text}</small></div>` : '';
+        const text = u?.levelText ? u.levelText(n) : u?.text;
+        return u ? `<div class="chip" title="${text}"><b>${u.name}</b>${n > 1 ? ` ×${n}` : ''}<small>${text}</small></div>` : '';
       })
       .join('');
     this.body('.perks', taken || '<div class="line dim">None yet: clear a sector and grab its power orb</div>');

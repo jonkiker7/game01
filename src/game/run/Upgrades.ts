@@ -1,4 +1,5 @@
 import type { ShipDesignId } from '../ShipDesigns';
+import { breakpointNote, LEVEL_TEXT, MAX_ELEMENT_LEVEL } from './Elements';
 
 /**
  * Everything an upgrade can change during a run. Values start at the ship's defaults and
@@ -153,6 +154,8 @@ export interface Upgrade {
   category: UpgradeCategory;
   /** Short line for the card. */
   text: string;
+  /** For upgrades whose numbers change per level: the card text at a given level. */
+  levelText?: (level: number) => string;
   /** How many times it can be taken in one run. */
   max: number;
   apply(s: Stats): void;
@@ -240,16 +243,18 @@ export function warheadsElement(s: Stats): Element | null {
 /** Offered while the bullets have no element yet, or already have this one. */
 const freeRounds = (e: Element) => (s: Stats) => (roundsElement(s) ?? e) === e;
 const freeWarheads = (e: Element) => (s: Stats) => (warheadsElement(s) ?? e) === e;
+/** Card text for an element upgrade at a level, with the resistance breakpoint note. */
+const elementText = (id: string) => (lv: number) => LEVEL_TEXT[id](lv) + breakpointNote(lv);
 
 UPGRADES.push(
-  { id: 'arc-rounds', name: 'Arc Rounds', category: 'arc', text: 'Bullet hits may chain lightning to 2 nearby enemies.', max: 2, apply: (s) => s.arcRounds++, requires: freeRounds('arc') },
-  { id: 'arc-warheads', name: 'Arc Warheads', category: 'arc', text: 'Missile blasts arc lightning to 3 more enemies.', max: 2, apply: (s) => s.arcWarheads++, requires: freeWarheads('arc') },
+  { id: 'arc-rounds', name: 'Arc Rounds', category: 'arc', text: 'Bullet hits may chain lightning to 2 nearby enemies.', max: MAX_ELEMENT_LEVEL, levelText: elementText('arc-rounds'), apply: (s) => s.arcRounds++, requires: freeRounds('arc') },
+  { id: 'arc-warheads', name: 'Arc Warheads', category: 'arc', text: 'Missile blasts arc lightning to 3 more enemies.', max: MAX_ELEMENT_LEVEL, levelText: elementText('arc-warheads'), apply: (s) => s.arcWarheads++, requires: freeWarheads('arc') },
   { id: 'static-field', name: 'Static Field', category: 'arc', text: 'Every 2.5 s, zap the nearest enemy.', max: 2, apply: (s) => s.staticField++ },
-  { id: 'cryo-rounds', name: 'Cryo Rounds', category: 'cryo', text: 'Bullet hits chill enemies. 5 chills freeze them solid.', max: 2, apply: (s) => s.cryoRounds++, requires: freeRounds('cryo') },
-  { id: 'cryo-warheads', name: 'Cryo Warheads', category: 'cryo', text: 'Missile blasts freeze everything they hit.', max: 2, apply: (s) => s.cryoWarheads++, requires: freeWarheads('cryo') },
+  { id: 'cryo-rounds', name: 'Cryo Rounds', category: 'cryo', text: 'Bullet hits chill enemies. 5 chills freeze them solid.', max: MAX_ELEMENT_LEVEL, levelText: elementText('cryo-rounds'), apply: (s) => s.cryoRounds++, requires: freeRounds('cryo') },
+  { id: 'cryo-warheads', name: 'Cryo Warheads', category: 'cryo', text: 'Missile blasts freeze everything they hit.', max: MAX_ELEMENT_LEVEL, levelText: elementText('cryo-warheads'), apply: (s) => s.cryoWarheads++, requires: freeWarheads('cryo') },
   { id: 'frostbite', name: 'Frostbite', category: 'cryo', text: 'Chilled enemies take 20% more damage; frozen ones 50%.', max: 1, apply: (s) => s.frostbite++, requires: (s) => s.cryoRounds + s.cryoWarheads > 0 },
-  { id: 'plasma-rounds', name: 'Plasma Rounds', category: 'plasma', text: 'Bullet hits set enemies burning.', max: 2, apply: (s) => s.plasmaRounds++, requires: freeRounds('plasma') },
-  { id: 'plasma-warheads', name: 'Plasma Warheads', category: 'plasma', text: 'Missile blasts ignite everything they hit.', max: 2, apply: (s) => s.plasmaWarheads++, requires: freeWarheads('plasma') },
+  { id: 'plasma-rounds', name: 'Plasma Rounds', category: 'plasma', text: 'Bullet hits set enemies burning.', max: MAX_ELEMENT_LEVEL, levelText: elementText('plasma-rounds'), apply: (s) => s.plasmaRounds++, requires: freeRounds('plasma') },
+  { id: 'plasma-warheads', name: 'Plasma Warheads', category: 'plasma', text: 'Missile blasts ignite everything they hit.', max: MAX_ELEMENT_LEVEL, levelText: elementText('plasma-warheads'), apply: (s) => s.plasmaWarheads++, requires: freeWarheads('plasma') },
   { id: 'meltdown', name: 'Meltdown', category: 'plasma', text: 'Burning enemies explode when destroyed.', max: 1, apply: (s) => s.meltdown++, requires: (s) => s.plasmaRounds + s.plasmaWarheads > 0 },
   {
     id: 'superconductor',
@@ -285,6 +290,7 @@ for (const slot of ['rounds', 'warheads'] as const) {
       name: `Switch to ${name}`,
       category: to,
       text: `Your ${what} change element to ${ELEMENT_NAMES[to]}, keeping their level. ${UPGRADES.find((u) => u.id === toId)!.text}`,
+      levelText: (lv) => `Your ${what} change element to ${ELEMENT_NAMES[to]}, keeping their level. ${LEVEL_TEXT[toId](lv)}`,
       max: 99,
       requires: (s) => {
         const el = current(s);

@@ -77,8 +77,10 @@ export abstract class Boss extends Enemy {
     super.update(ctx);
   }
 
-  /** Bosses can be chilled, but never frozen solid or stopped. */
-  freeze(_seconds: number): void {}
+  /** Bosses freeze only to level-5 Cryo (see run/Elements.ts), and only briefly. */
+  freeze(seconds: number, level: number): void {
+    super.freeze(Math.min(seconds * 0.5, 1.5), level);
+  }
 
   protected summon(ctx: Ctx, e: Enemy, dist = 26): void {
     const a = Math.random() * Math.PI * 2;
@@ -96,6 +98,7 @@ export abstract class Boss extends Enemy {
     this.parts.push(part);
     const p = this.root.position;
     ctx.spawn(part, p.x, p.z);
+    part.resist = this.resist; // parts resist like the boss they belong to
   }
 
   /** Ship inside a strip of `halfWidth` along a ray (origin, angle `a` as a heading), up to `len`? */
@@ -157,19 +160,23 @@ export class BossPart extends Enemy {
     super.damage(amount, blast);
   }
 
-  freeze(_seconds: number): void {}
+  /** A part that passes its damage on passes freezing on too (to the boss's own rules). */
+  freeze(seconds: number, level: number): void {
+    if (this.shared) this.shared.freeze(seconds, level);
+    else super.freeze(Math.min(seconds * 0.5, 1.5), level);
+  }
 
   /**
    * Set alight: a part that passes its damage to the boss (the Titan's pods) passes the burn on
    * too. Burning hurts health directly, so it would otherwise burn through the part's own
    * token health and destroy it.
    */
-  ignite(dps: number, seconds: number): void {
+  ignite(dps: number, seconds: number, level: number): void {
     if (this.shared) {
-      if (!this.shielded) this.shared.ignite(dps * this.sharedMul, seconds);
+      if (!this.shielded) this.shared.ignite(dps * this.sharedMul, seconds, level);
       return;
     }
-    super.ignite(dps, seconds);
+    super.ignite(dps, seconds, level);
   }
 
   protected think(): void {}

@@ -22,6 +22,7 @@ import { type Boss, type BossId, createBoss, setDroneFactory } from './Bosses';
 import { castShadows } from './Shadows';
 import { Crawler, Lancer, Mine, MineLayer, Pulsar, Sniper, Swarmer } from './EnemyTypes';
 import { SnowOwl, Sporecap, Thornbloom, Vulture } from './Natives';
+import { resistFor } from './run/Elements';
 
 export { Enemy, type Species } from './EnemyBase';
 /**
@@ -685,6 +686,8 @@ export class EnemyManager {
   }
 
   private register(e: Enemy, x: number, z: number): void {
+    // Element resistances from the planet and the species (bosses by their id).
+    e.resist = resistFor(e.species === 'boss' ? (e as Boss).id : e.species, this.world.biome);
     // Flyers (not mines, which sit on the ground, nor boss parts) are drawn bigger to stand out.
     if (e.kind === 'drone' && e.species !== 'mine' && e.species !== 'bosspart' && e.species !== 'boss') e.growModel(FLYER_SCALE);
     // Anything standing on the ground goes on a rock top, never over a canyon.

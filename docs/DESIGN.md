@@ -346,6 +346,25 @@ How that works is undecided.
   element and keeps the level, so a level-2 Cryo player is never offered a level-1 Plasma. At most
   one switch card per offer, in about half the offers. Switching away leaves the old family's
   extras (Frostbite, Meltdown, Duos) idle until you switch back.
+- **Element levels 1–5 (owner, 2026-12-09).** Rounds and Warheads go to level 5, and every element
+  grows by about the same amount: roughly 1×, 1.5×, 2.1×, 2.7× and 3.3× its level-1 strength. Each
+  grows in more than one way (damage, duration, reach, number of enemies hit). Level 3 is where
+  each starts to spread: Cryo Rounds freezes chill their neighbours, Plasma Rounds catch nearby
+  enemies, Arc chains to more enemies, and Cryo and Plasma Warheads reach past the blast. The card
+  shows that level's numbers. The tables are in `src/game/run/Elements.ts`.
+- **Resistances (owner, 2026-12-09).** Enemies can resist an element's *status* (chill and freeze,
+  burning, lightning jumping to them) until your element level is high enough; the hit's damage
+  still lands. A resisted hit gives a dull grey puff.
+  - **Planet climate:** every enemy on the ice planet resists cold, and every enemy in the desert
+    resists heat (level 3 needed). The jungle has no climate resistance.
+  - **Natives:** the Snow Owl never freezes and the Carrion Vulture never burns. The Sporecap (damp)
+    resists fire to level 3.
+  - **Swarm types:** hives resist freezing, and Pulsars and Shield Crawlers resist lightning (level 3).
+  - **Bosses** give in only to level 5, and some never to their own climate: the Frost Wyrm never
+    freezes, the Sandworm never burns, and the Jungle Titan (a plant) burns from level 3. A frozen
+    boss thaws in half the time (1.5 s at most).
+  - Boost charges (Frost, Flame and Arc Burst, up to level 4) follow the same rule, so they can break
+    level-3 resistance but never a boss's.
 - **Armory weapons** replace a weapon and then *build on it*: once you take one, later offers enhance it
   rather than offering to switch back. The options are:
   - primary: Scatter Cannon or Rail Lance;
@@ -677,3 +696,10 @@ Newest last. Each entry is what was decided and why.
   dashed trail and sparkle pops. Cluster: a fat canister whose bomblets are thrown out visibly and
   POP. Siege: a heavy finned bomb with a smoky trail and a ground slam with a shockwave ring.
   Bomblets now go off 0.2-0.45 s after the blast (was 0.12-0.37 s) so you can see them fly.
+- **2026-12-09** Element levels and resistances (owner). Rounds and Warheads go to level 5 (were 2),
+  and every element grows at the same pace (level 2 used to nearly double Arc and Cryo Rounds but
+  add only a third to Plasma). Levels grow damage, duration, reach and enemies hit, with spreading
+  from level 3. Enemies now resist elements: the ice planet's resist cold, the desert's heat
+  (level 3), natives more, and bosses need level 5 (the Frost Wyrm never freezes, the Sandworm
+  never burns). Bosses can now be frozen (briefly) at level 5; before, they could only be chilled,
+  and Frost Burst no longer chills bosses.

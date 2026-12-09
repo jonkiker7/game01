@@ -377,8 +377,10 @@ drone, swarmer, lancer, crawler, sniper, minelayer, pulsar. On a very slow test 
   to about 6–7 seconds). Nova's own damage doesn't count. Both numbers are in the dev panel.
 - **Power-up families** (coloured cards):
   - **Arc (lightning):** Arc Rounds, Arc Warheads, Static Field
-  - **Cryo (ice):** Cryo Rounds (chill; 5 chills freeze), Cryo Warheads, Frostbite
+  - **Cryo (ice):** Cryo Rounds (chill; enough chill freezes), Cryo Warheads, Frostbite
   - **Plasma (fire):** Plasma Rounds, Plasma Warheads, Meltdown
+  - Rounds and Warheads go to level 5. Some enemies resist an element until level 3 (ice planet:
+    cold; desert: heat) or level 5 (bosses); see `docs/DESIGN.md`.
   - **Duos** (need two families): Superconductor (Arc + Cryo), Thermal Shock (Cryo + Plasma)
 - Plus core power-ups for the gun, missiles, boost, hull and Nova.
 
