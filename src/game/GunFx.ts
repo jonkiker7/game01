@@ -380,6 +380,8 @@ const SPRITE_VERT = /* glsl */ `
 export interface Flip {
   frames: Rect[];
   frameTime: number;
+  /** Loop the frames until the sprite's `life` (see spawn) runs out, instead of playing once. */
+  loop?: boolean;
 }
 
 /**
@@ -394,6 +396,10 @@ export class Flipbook {
   private readonly age: Float32Array;
   private readonly size: Float32Array;
   private readonly anim: Uint8Array;
+  /** Moving sprites (thrown bomblets): velocity, and when a looping one ends. */
+  private readonly vel: Float32Array;
+  private readonly moving: Uint8Array;
+  private readonly life: Float32Array;
   private readonly frames: [number, number, number, number][][];
   private next = 0;
 
@@ -404,6 +410,8 @@ export class Flipbook {
     private readonly max: number,
     /** How far (world units) sprites are pulled toward the camera. */
     nudge = 0,
+    /** Gravity on moving sprites (world units / s²). */
+    private readonly gravity = 0,
   ) {
     this.frames = anims.map((a) => a.frames.map(uvRect));
     const quad = new THREE.PlaneGeometry(1, 1);
@@ -426,6 +434,9 @@ export class Flipbook {
     this.age = new Float32Array(max).fill(Infinity);
     this.size = new Float32Array(max);
     this.anim = new Uint8Array(max);
+    this.vel = new Float32Array(max * 3);
+    this.moving = new Uint8Array(max);
+    this.life = new Float32Array(max);
     const mat = fxMaterial(SPRITE_VERT, url);
     mat.uniforms.nudge.value = nudge;
     const mesh = new THREE.Mesh(this.geo, mat);
@@ -439,7 +450,7 @@ export class Flipbook {
    * Plays animation `anim` at `p`, `size` world units across, at a random spin.
    * `delay` seconds before it appears (for staggered bursts).
    */
-  spawn(p: THREE.Vector3, anim: number, size: number, delay = 0): void {
+  spawn(p: THREE.Vector3, anim: number, size: number, delay = 0, vel?: THREE.Vector3, life = 0): void {
     const i = this.next;
     this.next = (this.next + 1) % this.max;
     this.age[i] = -delay;
@@ -447,6 +458,9 @@ export class Flipbook {
     this.size[i] = size;
     this.pos.setXYZ(i, p.x, p.y, p.z);
     this.misc.setXYZ(i, 0, Math.random() * Math.PI * 2, 1);
+    this.moving[i] = vel ? 1 : 0;
+    if (vel) this.vel.set([vel.x, vel.y, vel.z], i * 3);
+    this.life[i] = life;
   }
 
   update(dt: number): void {
@@ -460,7 +474,13 @@ export class Flipbook {
         continue;
       }
       const a = this.anims[this.anim[i]];
-      const f = Math.floor(this.age[i] / a.frameTime);
+      let f = Math.floor(this.age[i] / a.frameTime);
+      if (a.loop) f = this.age[i] < this.life[i] ? f % a.frames.length : a.frames.length;
+      if (this.moving[i]) {
+        const j = i * 3;
+        this.vel[j + 1] -= this.gravity * dt;
+        this.pos.setXYZ(i, this.pos.getX(i) + this.vel[j] * dt, this.pos.getY(i) + this.vel[j + 1] * dt, this.pos.getZ(i) + this.vel[j + 2] * dt);
+      }
       if (f >= a.frames.length) {
         this.age[i] = Infinity;
         this.misc.setX(i, 0);

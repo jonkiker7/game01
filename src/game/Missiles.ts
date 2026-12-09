@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { Effects } from './Effects';
-import { flickerFlame, missileFlameMesh, MissileTrails, setMissileFxElement } from './MissileFx';
+import { flickerFlame, MISSILE_TRAIL, missileFlameMesh, MissileTrails, setMissileFxElement } from './MissileFx';
 import type { FxElement } from './GunFx';
-import { MissileModels } from './MissileModel';
+import { type MissileKind, MissileModels } from './MissileModel';
+import { setOrdnanceFxElement, SIEGE_TRAIL, SWARM_TRAIL } from './OrdnanceFx';
 import { type Hittable, rayToVerticalSegment } from './Projectiles';
 import type { World } from './World';
 
@@ -19,7 +20,26 @@ const PROXIMITY = 1.2;
 /** Positions checked per frame, so a fast missile can't skip past a small drone between frames. */
 const SUBSTEPS = 4;
 /** Most legs a missile's zig-zag can have. */
-const MAX_LEGS = 8;
+const MAX_LEGS = 12;
+
+/**
+ * How each rocket kind flies and looks.
+ *  - legsPer: one zig-zag leg per this many units of range; amp: weave size (x the default).
+ *  - flame: exhaust flame size (0 = none); nozzle: where its nozzle is (model units, see
+ *    art/models/missile.py); roll: barrel-roll speed (rad/s).
+ */
+const KINDS: Record<MissileKind, { legsPer: number; amp: number; flame: number; nozzle: number; roll: number }> = {
+  missile: { legsPer: 5, amp: 1, flame: 1, nozzle: -1.05, roll: 9 },
+  // Small darting rockets: quick, tight zig-zags.
+  swarm: { legsPer: 2.6, amp: 0.55, flame: 0.6, nozzle: -0.7, roll: 16 },
+  cluster: { legsPer: 5, amp: 0.9, flame: 1.1, nozzle: -1.0, roll: 6 },
+  // A lobbed bomb: a lazy wobble, no motor.
+  bomb: { legsPer: 8, amp: 0.5, flame: 0, nozzle: -1.2, roll: 3 },
+};
+/** Model scale (MissileModels draws them this much bigger than the file). */
+const MODEL_SCALE = 1.35;
+/** The Siege Bomb's blast is this much wider than a missile's (matches main.ts). */
+const SIEGE_BLAST = 1.7;
 
 interface Missile {
   obj: THREE.Group;
@@ -46,6 +66,7 @@ interface Missile {
   target: Hittable | null;
   /** A lobbed Siege Bomb (lands, no proximity fuse). */
   lob: boolean;
+  kind: MissileKind;
 }
 
 const MISSILE_POOL = 12;
@@ -66,21 +87,33 @@ export class MissileSystem {
   private readonly sample = new THREE.Vector3();
   private readonly ray = new THREE.Vector3();
   private readonly hitPoint = new THREE.Vector3();
-  private readonly trails: MissileTrails;
-  /** All rockets in flight, drawn as one instanced mesh (plus its outline). */
-  private readonly models: MissileModels;
+  /** Trails per look: missiles and cluster canisters share one; swarm and siege have their own. */
+  private readonly trails: Record<MissileKind, MissileTrails>;
+  /** Each kind's rockets in flight, drawn as one instanced mesh (plus its outline). */
+  private readonly models: Record<MissileKind, MissileModels>;
 
   constructor(
     scene: THREE.Scene,
     private readonly world: World,
     private readonly effects: Effects,
   ) {
-    this.trails = new MissileTrails(scene);
-    this.models = new MissileModels(scene, MISSILE_POOL);
+    const main = new MissileTrails(scene, MISSILE_TRAIL);
+    this.trails = {
+      missile: main,
+      cluster: main,
+      swarm: new MissileTrails(scene, SWARM_TRAIL),
+      bomb: new MissileTrails(scene, SIEGE_TRAIL),
+    };
+    this.models = {
+      missile: new MissileModels(scene, MISSILE_POOL, 'missile'),
+      swarm: new MissileModels(scene, MISSILE_POOL, 'swarm'),
+      cluster: new MissileModels(scene, MISSILE_POOL, 'cluster'),
+      bomb: new MissileModels(scene, MISSILE_POOL, 'bomb'),
+    };
     for (let i = 0; i < MISSILE_POOL; i++) {
       // Built pointing down +Z so Object3D.lookAt() aims it at its target.
       const obj = new THREE.Group();
-      const model = this.models.holder();
+      const model = this.models.missile.holder();
       const flame = missileFlameMesh();
       obj.add(model, flame);
       obj.visible = false;
@@ -103,6 +136,7 @@ export class MissileSystem {
         up: new Float32Array(MAX_LEGS + 1),
         target: null,
         lob: false,
+        kind: 'missile',
       });
     }
   }
@@ -114,7 +148,8 @@ export class MissileSystem {
   /** Colours the missiles, their trails and explosions for the warheads' element. */
   setElement(element: FxElement): void {
     setMissileFxElement(element);
-    this.models.setElement(element);
+    setOrdnanceFxElement(element);
+    for (const k in this.models) this.models[k as MissileKind].setElement(element);
   }
 
   clear(): void {
@@ -123,19 +158,24 @@ export class MissileSystem {
       m.obj.visible = false;
       m.target = null;
     }
-    this.trails.clear();
-    this.models.begin();
-    this.models.end();
+    for (const k in this.models) {
+      const kind = k as MissileKind;
+      this.trails[kind].clear();
+      this.models[kind].begin();
+      this.models[kind].end();
+    }
   }
 
   /** Upgrade multiplier on blast size (affects the explosion effect too). */
   radiusMul = 1;
 
   /**
-   * `lob`: a Siege Bomb, lobbed high to land on the ground where you aimed (or where the
-   * locked enemy is now; it doesn't home). Bigger, slower, and only explodes when it lands.
+   * `kind`: which rocket. 'bomb' is a Siege Bomb, lobbed high to land on the ground where you
+   * aimed (or where the locked enemy is now; it doesn't home). Bigger, slower, and only
+   * explodes when it lands.
    */
-  fire(origin: THREE.Vector3, heading: number, charge: number, target: Hittable | null = null, lob = false): void {
+  fire(origin: THREE.Vector3, heading: number, charge: number, target: Hittable | null = null, kind: MissileKind = 'missile'): void {
+    const lob = kind === 'bomb';
     const m = this.missiles.find((x) => !x.active);
     if (!m) return;
     let range = missileRange(charge);
@@ -160,7 +200,11 @@ export class MissileSystem {
     m.duration = Math.max(0.2, dist3 / (90 + 50 * charge)); // faster than the ship at full speed
     m.arc = 0.3 + range * 0.03;
     m.lob = lob;
-    m.obj.scale.setScalar(lob ? 1.7 : 1);
+    m.kind = kind;
+    const look = KINDS[kind];
+    m.flame.visible = look.flame > 0;
+    m.obj.scale.setScalar(lob ? 1.3 : 1);
+    m.flame.position.z = (look.nozzle - KINDS.missile.nozzle) * MODEL_SCALE;
     if (lob) {
       // Up in a high arc and down onto the ground.
       m.target = null;
@@ -170,11 +214,11 @@ export class MissileSystem {
     }
     m.power = charge;
     m.t = 0;
-    this.planWeave(m, range, lob);
+    this.planWeave(m, range);
     m.active = true;
     m.obj.visible = true;
     m.obj.position.copy(m.start);
-    m.trail = this.trails.start(m.start, lob ? 5.5 : 3.4 + charge * 1.4);
+    m.trail = this.trails[kind].start(m.start, lob ? 6 : kind === 'swarm' ? 2.2 : 3.4 + charge * 1.4);
     this.effects.missileLaunch(m.start, lob ? 1.5 : 1);
   }
 
@@ -182,10 +226,11 @@ export class MissileSystem {
    * Plans the zig-zag: about one leg per 5 units of range, corners at uneven spacing, swinging
    * side to side with uneven sizes, and up and down on its own pattern.
    */
-  private planWeave(m: Missile, range: number, lob: boolean): void {
-    const legs = Math.max(2, Math.min(MAX_LEGS, Math.round(range / 5)));
+  private planWeave(m: Missile, range: number): void {
+    const look = KINDS[m.kind];
+    const legs = Math.max(2, Math.min(MAX_LEGS, Math.round(range / look.legsPer)));
     m.legs = legs;
-    const amp = Math.min(2.4, 0.6 + range * 0.05) * (lob ? 0.5 : 1);
+    const amp = Math.min(2.4, 0.6 + range * 0.05) * look.amp;
     let sideSign = Math.random() < 0.5 ? -1 : 1;
     let upSign = Math.random() < 0.5 ? -1 : 1;
     for (let i = 0; i <= legs; i++) {
@@ -217,10 +262,11 @@ export class MissileSystem {
       this.pointOnPath(m, u, m.obj.position);
       this.pointOnPath(m, Math.min(1, u + 0.02), this.tmp);
       if (this.tmp.distanceToSquared(m.obj.position) > 1e-6) m.obj.lookAt(this.tmp);
-      this.trails.follow(m.trail, m.obj.position);
-      flickerFlame(m.flame);
+      this.trails[m.kind].follow(m.trail, m.obj.position);
+      const look = KINDS[m.kind];
+      if (look.flame > 0) flickerFlame(m.flame, look.flame);
       // Comic barrel roll: the fins spin as it weaves.
-      m.model.rotation.z += dt * 9;
+      m.model.rotation.z += dt * look.roll;
 
       // Explode on the first enemy the missile flies into (or over, on screen), not just at the end.
       const hit = u > 0.03 && !m.lob ? this.findHit(this.prev, m.obj.position, enemies, camera) : null;
@@ -230,10 +276,12 @@ export class MissileSystem {
         this.detonate(m, m.end);
       }
     }
-    this.models.begin();
-    for (const m of this.missiles) if (m.active) this.models.draw(m.model);
-    this.models.end();
-    this.trails.update(dt, camera);
+    for (const k in this.models) this.models[k as MissileKind].begin();
+    for (const m of this.missiles) if (m.active) this.models[m.kind].draw(m.model);
+    for (const k in this.models) this.models[k as MissileKind].end();
+    this.trails.missile.update(dt, camera);
+    this.trails.swarm.update(dt, camera);
+    this.trails.bomb.update(dt, camera);
   }
 
   /**
@@ -277,8 +325,9 @@ export class MissileSystem {
     m.obj.visible = false;
     m.target = null;
     const pos = this.tmp.copy(at);
-    this.trails.end(m.trail, pos);
-    this.effects.missileExplosion(pos, missileBlastRadius(m.power) * this.radiusMul);
+    this.trails[m.kind].end(m.trail, pos);
+    const radius = missileBlastRadius(m.power) * this.radiusMul * (m.kind === 'bomb' ? SIEGE_BLAST : 1);
+    this.effects.missileExplosion(pos, radius, m.kind);
     this.onExplode?.(pos, m.power);
   }
 

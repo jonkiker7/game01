@@ -406,7 +406,8 @@ npm run preview   # serve the production build
 
 Each weapon's effects come from one texture sheet in `public/vfx/`, made in Blender by a script in
 `art/vfx/` (the editable `.blend` is saved next to it): `gun_fx` for the machine gun (muzzle flash,
-tracers, hit sparks), `scatter_fx` for the Scatter Cannon, `rail_fx` for the Rail Lance, and `missile_fx` for missiles (trail, flame, launch burst, explosion, smoke).
+tracers, hit sparks), `scatter_fx` for the Scatter Cannon, `rail_fx` for the Rail Lance, `missile_fx` for missiles (trail, flame, launch burst, explosion, smoke), and
+`ordnance_fx` for the Swarm Rockets, Cluster Bomb and Siege Bomb extras (their trails, pops, bomblets, ground slam).
 See them firing at `vfx.html` (e.g. `https://jonkiker7.github.io/game01/vfx.html`), with buttons for
 ground colour, gun and missiles on/off, slow motion and pause. To remake a sheet after editing its script:
 
@@ -424,8 +425,9 @@ shapes in that element's colours, from the palettes in `art/vfx/palettes.py`. Re
 FX_PALETTE=cryo blender -b --factory-startup --python art/vfx/gun_fx.py
 ```
 
-The missile model is the same idea: `art/models/missile.py` builds it and exports
-`public/models/missile.glb` (plus an editable `missile.blend`). Its colours come from the materials in
+The rocket models are the same idea: `art/models/missile.py` builds all four (missile, swarm,
+cluster, bomb) and exports `public/models/<name>.glb` (plus an editable `missile.blend` with them
+side by side). Its colours come from the materials in
 the file. The glTF exporter needs numpy in Blender's Python; on Debian or Ubuntu that's the
 `python3-numpy` package.
 

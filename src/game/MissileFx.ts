@@ -52,11 +52,11 @@ export function missileFlameMesh(): THREE.Mesh {
   return mesh;
 }
 
-/** Call every frame: swaps between the flame drawings and jitters its length. */
-export function flickerFlame(mesh: THREE.Mesh): void {
+/** Call every frame: swaps between the flame drawings and jitters its length (`size`: scale). */
+export function flickerFlame(mesh: THREE.Mesh, size = 1): void {
   if (flameGeos) mesh.geometry = flameGeos[(Math.random() * flameGeos.length) | 0];
-  const s = 0.8 + Math.random() * 0.45;
-  mesh.scale.set(Math.random() < 0.5 ? -1 : 1, 1, s);
+  const s = (0.8 + Math.random() * 0.45) * size;
+  mesh.scale.set((Math.random() < 0.5 ? -1 : 1) * size, size, s);
 }
 
 // ---------------------------------------------------------------------------- bursts
@@ -105,11 +105,21 @@ export class MissileBursts extends Flipbook {
 
 // ---------------------------------------------------------------------------- trails
 
-const TRAILS = 24;
 /** Points kept per trail (a point is recorded every frame the missile moves). */
 const POINTS = 40;
-/** Seconds for a point of trail to cool from white-hot to the end of the smoke. */
-const TRAIL_LIFE = 0.85;
+
+/** Which strip of which sheet a set of trails draws, and how fast it cools. */
+export interface TrailLook {
+  sheet: string;
+  rect: Rect;
+  /** Seconds for a point of trail to cool from white-hot to the end of the smoke. */
+  life: number;
+  /** How many trails can be alive at once. */
+  count: number;
+}
+
+/** The missile's trail: yellow and orange, cooling into pink and black smoke. */
+export const MISSILE_TRAIL: TrailLook = { sheet: SHEET_URL, rect: CELLS.trail, life: 0.85, count: 24 };
 /** Don't record a new point until the missile has moved this far. */
 const MIN_STEP = 0.35;
 
@@ -147,7 +157,12 @@ export class MissileTrails {
   private readonly su: number;
   private readonly sv: number;
 
-  constructor(scene: THREE.Scene) {
+  private readonly count: number;
+  private readonly life: number;
+
+  constructor(scene: THREE.Scene, look: TrailLook = MISSILE_TRAIL) {
+    const TRAILS = (this.count = look.count);
+    this.life = look.life;
     for (let i = 0; i < TRAILS; i++) {
       this.trails.push({
         xyz: new Float32Array(POINTS * 3),
@@ -175,12 +190,12 @@ export class MissileTrails {
       }
     }
     this.geo.setIndex(index);
-    const [x, y, w, h] = CELLS.trail;
+    const [x, y, w, h] = look.rect;
     this.u0 = x / 1024;
     this.v0 = 1 - (y + h) / 1024;
     this.su = w / 1024;
     this.sv = h / 1024;
-    const mat = fxMaterial(FLAT_VERT, SHEET_URL);
+    const mat = fxMaterial(FLAT_VERT, look.sheet);
     mat.uniforms.boost.value = 0.15; // only a little glow, so the yellow and orange read
     const mesh = new THREE.Mesh(this.geo, mat);
     mesh.frustumCulled = false;
@@ -195,7 +210,7 @@ export class MissileTrails {
     let id = this.trails.findIndex((t) => !t.live && t.count === 0);
     if (id < 0) {
       id = this.next;
-      this.next = (this.next + 1) % TRAILS;
+      this.next = (this.next + 1) % this.count;
     }
     const t = this.trails[id];
     t.count = 0;
@@ -243,10 +258,10 @@ export class MissileTrails {
 
   update(dt: number, camera: THREE.Vector3): void {
     this.time += dt;
-    for (let ti = 0; ti < TRAILS; ti++) {
+    for (let ti = 0; ti < this.count; ti++) {
       const t = this.trails[ti];
       // Drop points that have finished cooling.
-      while (t.count > 0 && this.time - t.born[t.count - 1] > TRAIL_LIFE) t.count--;
+      while (t.count > 0 && this.time - t.born[t.count - 1] > this.life) t.count--;
       const base = ti * POINTS;
       const n = t.count;
       for (let k = 0; k < POINTS; k++) {
@@ -265,7 +280,7 @@ export class MissileTrails {
         this.b.set(t.xyz[jn] - t.xyz[jo], t.xyz[jn + 1] - t.xyz[jo + 1], t.xyz[jn + 2] - t.xyz[jo + 2]);
         this.view.subVectors(camera, this.a);
         this.side.crossVectors(this.b, this.view).normalize();
-        const life = Math.min(1, (this.time - t.born[kk]) / TRAIL_LIFE);
+        const life = Math.min(1, (this.time - t.born[kk]) / this.life);
         // Cooling is slow at first, so most of the trail in flight is yellow and orange.
         const age = life ** 1.25;
         // Widest just behind the missile, then tapering away to a thin wisp at the far (oldest)

@@ -8,6 +8,7 @@ import { Effects } from './game/Effects';
 import { type FxElement, PRIMARY_LOOKS, setGunElement, showFlash } from './game/GunFx';
 import { addOutlines, glow, toon } from './game/materials';
 import { MissileSystem } from './game/Missiles';
+import type { MissileKind } from './game/MissileModel';
 import { BULLET_STYLES, Bullets, type Hittable } from './game/Projectiles';
 import { HOVER_HEIGHT } from './game/Ship';
 import { buildShipDesign } from './game/ShipDesigns';
@@ -124,6 +125,10 @@ let groundTimer = 0;
 let missileTimer = 0.3;
 let gunOn = true;
 let missilesOn = true;
+const KINDS: MissileKind[] = ['missile', 'swarm', 'cluster', 'bomb'];
+let kind: MissileKind = 'missile';
+/** Cluster bomblets waiting to go off (as in main.ts). */
+const bomblets: { p: THREE.Vector3; t: number }[] = [];
 let nextTarget = 0;
 const flashLeft = [0, 0];
 const muzzle = new THREE.Vector3();
@@ -173,7 +178,19 @@ function step(dt: number): void {
     const t = targets[nextTarget++ % targets.length];
     const p = t.root.position;
     const heading = Math.atan2(-(p.x - ship.position.x), -(p.z - ship.position.z));
-    missiles.fire(ship.position, heading, 0.4 + Math.random() * 0.6, t);
+    const charge = 0.4 + Math.random() * 0.6;
+    if (kind === 'swarm') {
+      for (let i = 0; i < 5; i++) missiles.fire(ship.position, heading + (i - 2) * 0.22, 0.12 + charge * 0.2, targets[(nextTarget + i) % targets.length], 'swarm');
+    } else {
+      missiles.fire(ship.position, heading, charge, t, kind);
+    }
+  }
+  for (let i = bomblets.length - 1; i >= 0; i--) {
+    const b = bomblets[i];
+    b.t -= dt;
+    if (b.t > 0) continue;
+    bomblets.splice(i, 1);
+    effects.missileExplosion(b.p, 2.8, 'bomblet');
   }
   missiles.update(dt, targets, camPos);
   effects.update(dt, ship.position);
@@ -227,6 +244,21 @@ button('pause', (b) => {
   b.classList.toggle('on', paused);
 });
 
+button('missile', (b) => {
+  kind = KINDS[(KINDS.indexOf(kind) + 1) % KINDS.length];
+  b.textContent = kind;
+});
+missiles.onExplode = (pos, power) => {
+  if (kind !== 'cluster') return;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + Math.random() * 0.8;
+    const r = (3.5 + 3.5 * power) * 1.7 * (0.55 + Math.random() * 0.45);
+    const b = { p: new THREE.Vector3(pos.x + Math.cos(a) * r, pos.y, pos.z + Math.sin(a) * r), t: 0.2 + Math.random() * 0.25 };
+    bomblets.push(b);
+    effects.bombletToss(pos, b.p, b.t);
+  }
+};
+
 const manual = new URLSearchParams(location.search).has('manual');
 Object.assign(window, {
   __vfx: {
@@ -249,6 +281,9 @@ Object.assign(window, {
       step(0);
       missilesOn = was;
       missileTimer = 0.9;
+    },
+    setKind(name: MissileKind) {
+      kind = name;
     },
     setGunType(name: Gun) {
       gun = name;
