@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { glow } from '../materials';
 
-export type Reward = 'upgrade' | 'weapon' | 'repair' | 'salvage' | 'final';
+export type Reward = 'upgrade' | 'weapon' | 'armor' | 'salvage' | 'final';
 
 export const REWARD_STYLE: Record<Reward, { color: string; label: string }> = {
   upgrade: { color: '#ffd36b', label: '★ POWER-UP' },
   weapon: { color: '#e0b3ff', label: '⚔ ARMORY' },
-  repair: { color: '#5dff8a', label: '✚ REPAIR' },
+  armor: { color: '#5dff8a', label: '✚ +ARMOR' },
   salvage: { color: '#6ff7ff', label: '⬢ SALVAGE' },
   final: { color: '#ff5a7a', label: '☠ BOSS' },
 };
