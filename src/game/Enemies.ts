@@ -697,7 +697,11 @@ export class EnemyManager {
 
   private register(e: Enemy, x: number, z: number): void {
     // Tougher enemies (see TUNING.enemies); bosses and mission objectives keep their own health.
-    if (!UNTOUGHENED.includes(e.species)) e.toughen(TUNING.enemies.health);
+    if (!UNTOUGHENED.includes(e.species)) {
+      const t = TUNING.enemies;
+      const role = FLYING_SPECIES.includes(e.species) ? t.flyerHealth : e.kind === 'turret' || NATIVE_ROOTED.includes(e.species) ? t.towerHealth : 1;
+      e.toughen(t.health * role);
+    }
     // Element resistances from the planet and the species (bosses by their id).
     e.resist = resistFor(e.species === 'boss' ? (e as Boss).id : e.species, this.world.biome);
     // Flyers (not mines, which sit on the ground, nor boss parts) are drawn bigger to stand out.
