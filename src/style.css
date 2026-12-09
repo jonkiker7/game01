@@ -1806,24 +1806,27 @@ body.in-convo #btn-tutorial {
   padding: 2px 6px;
 }
 
-/* Under the objective panel while the hold is full. */
+/* Lower centre, blinking, while the hold is full (between the stick and the buttons). */
 #ship-full {
   display: none;
   position: absolute;
-  right: calc(150px + env(safe-area-inset-right));
-  width: 150px;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
   box-sizing: border-box;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: rgba(40, 6, 12, 0.8);
-  border: 1px solid #ff6b6b;
-  color: #ff6b6b;
+  padding: 6px 18px;
+  border-radius: 10px;
+  background: rgba(40, 6, 12, 0.85);
+  border: 2px solid #ff6b6b;
+  color: #ff8a8a;
   font-family: var(--display);
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-align: center;
-  animation: full-pulse 0.9s ease-in-out infinite alternate;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: full-blink 0.8s ease-in-out infinite;
 }
 #ship-full.show {
   display: block;
@@ -1831,12 +1834,18 @@ body.in-convo #btn-tutorial {
 body.mode-base #ship-full {
   display: none;
 }
-@keyframes full-pulse {
-  from {
-    opacity: 0.65;
-  }
-  to {
+@keyframes full-blink {
+  0%,
+  45% {
     opacity: 1;
+    transform: translateX(-50%) scale(1.06);
+    box-shadow: 0 0 18px rgba(255, 90, 90, 0.85);
+  }
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateX(-50%) scale(1);
+    box-shadow: 0 0 0 rgba(255, 90, 90, 0);
   }
 }
 #shop .preview-label {

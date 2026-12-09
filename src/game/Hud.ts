@@ -159,10 +159,9 @@ export class Hud {
 
   private fullShown = false;
 
-  /** "SHIP FULL!" under the objective panel while you can't carry any more. */
+  /** "SHIP FULL!" blinking at the bottom of the screen while you can't carry any more. */
   setShipFull(full: boolean): void {
     const el = document.getElementById('ship-full')!;
-    if (full) el.style.top = `${this.objective.offsetTop + this.objective.offsetHeight + 4}px`;
     if (full === this.fullShown) return;
     this.fullShown = full;
     el.classList.toggle('show', full);
