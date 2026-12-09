@@ -416,6 +416,14 @@ blender -b --factory-startup --python art/vfx/missile_fx.py
 
 Or edit the `.blend` by hand and render it (F12) over the PNG in `public/vfx/`, keeping the same layout.
 
+Each sheet also has a version per element (`gun_fx_cryo.png`, `missile_fx_plasma.png`, ...): the same
+shapes in that element's colours, from the palettes in `art/vfx/palettes.py`. Render one with
+`FX_PALETTE`:
+
+```bash
+FX_PALETTE=cryo blender -b --factory-startup --python art/vfx/gun_fx.py
+```
+
 The missile model is the same idea: `art/models/missile.py` builds it and exports
 `public/models/missile.glb` (plus an editable `missile.blend`). Its colours come from the materials in
 the file. The glTF exporter needs numpy in Blender's Python; on Debian or Ubuntu that's the

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Effects } from './Effects';
-import { flickerFlame, missileFlameMesh, MissileTrails } from './MissileFx';
+import { flickerFlame, missileFlameMesh, MissileTrails, setMissileFxElement } from './MissileFx';
+import type { FxElement } from './GunFx';
 import { MissileModels } from './MissileModel';
 import { type Hittable, rayToVerticalSegment } from './Projectiles';
 import type { World } from './World';
@@ -110,6 +111,12 @@ export class MissileSystem {
    * @param target optional locked enemy: the missile steers to it, wherever it moves.
    */
   /** Remove missiles in flight (between arenas). */
+  /** Colours the missiles, their trails and explosions for the warheads' element. */
+  setElement(element: FxElement): void {
+    setMissileFxElement(element);
+    this.models.setElement(element);
+  }
+
   clear(): void {
     for (const m of this.missiles) {
       m.active = false;

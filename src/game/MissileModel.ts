@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { FxElement } from './GunFx';
 import { outlineInstanced, rimToon } from './materials';
 
 /**
@@ -22,10 +23,24 @@ const URL = './models/missile.glb';
 /** The model is drawn this much bigger than the file, so it reads from the game's high camera. */
 const SCALE = 1.35;
 
+/**
+ * The rocket's accent colours per element (the 'Nose' material also colours the fins, 'Band'
+ * is the stripe). 'fire' is what the Blender file has.
+ */
+const ACCENTS: Record<FxElement, { Nose: string; Band: string } | null> = {
+  fire: null,
+  cryo: { Nose: '#9a63ff', Band: '#6cd6ff' },
+  plasma: { Nose: '#dc1430', Band: '#ff7417' },
+  arc: { Nose: '#8a3dff', Band: '#52ecff' },
+};
+
 export class MissileModels {
   private mesh: THREE.InstancedMesh | null = null;
   private line: THREE.InstancedMesh | null = null;
   private count = 0;
+  private element: FxElement = 'fire';
+  /** Vertex ranges painted with the 'Nose' and 'Band' materials, and their colours in the file. */
+  private readonly accents: { name: 'Nose' | 'Band'; start: number; count: number; file: THREE.Color }[] = [];
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -59,6 +74,11 @@ export class MissileModels {
       const col = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
       flat.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const name = (src.material as THREE.Material).name;
+      if (name === 'Nose' || name === 'Band') {
+        const start = parts.reduce((sum, g) => sum + g.getAttribute('position').count, 0);
+        this.accents.push({ name, start, count: n, file: c.clone() });
+      }
       parts.push(flat);
     });
     const geo = mergeGeometries(parts)!;
@@ -71,6 +91,27 @@ export class MissileModels {
       m.frustumCulled = false;
       this.scene.add(m);
     }
+    this.paint();
+  }
+
+  /** Recolours every rocket's nose, fins and stripe for an element. Cheap to call every frame. */
+  setElement(element: FxElement): void {
+    if (element === this.element) return;
+    this.element = element;
+    this.paint();
+  }
+
+  private paint(): void {
+    if (!this.mesh) return;
+    const col = this.mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+    const accent = ACCENTS[this.element];
+    const c = new THREE.Color();
+    for (const a of this.accents) {
+      if (accent) c.set(accent[a.name]);
+      else c.copy(a.file);
+      for (let i = a.start; i < a.start + a.count; i++) col.setXYZ(i, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
   }
 
   /** Call once per frame before `draw`. */

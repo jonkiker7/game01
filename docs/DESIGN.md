@@ -339,6 +339,13 @@ How that works is undecided.
 ### During a sortie
 - **Power-ups:** pick 1 of 3 after a cleared mission. The families are Gun, Missile, Boost, Hull, Nova,
   Arc (lightning), Cryo (ice) and Plasma (fire), plus Duos that need two families (Hades' Duo boons).
+- **One element per projectile (owner, 2026-12-09).** Bullets carry at most one element (Arc,
+  Cryo or Plasma Rounds), and so do missiles (Warheads); bullets and missiles may differ, so the
+  Duos still work across them. Once bullets have an element, the other elements' Rounds are no
+  longer offered; instead an occasional **switch card** ("Switch to Plasma Rounds") changes the
+  element and keeps the level, so a level-2 Cryo player is never offered a level-1 Plasma. At most
+  one switch card per offer, in about half the offers. Switching away leaves the old family's
+  extras (Frostbite, Meltdown, Duos) idle until you switch back.
 - **Armory weapons** replace a weapon and then *build on it*: once you take one, later offers enhance it
   rather than offering to switch back. The options are:
   - primary: Scatter Cannon or Rail Lance;
@@ -423,6 +430,12 @@ Prices are first guesses and need tuning against real salvage income.
     random length, width and mirroring. Hits: a 4-frame spark star on enemies, big enough to read on a
     phone (doubled, owner 2026-12-09) and at varied sizes,
     sometimes with a second small spark beside it; a flash and breaking ring on the ground.
+  - **Elements recolour the weapon (owner, 2026-12-09):** the same shapes in the element's
+    colours. Fire (default) is yellow/orange into pink and black; **Cryo** is an icy white core,
+    bright baby blue, violet and a deep indigo tail; **Plasma** is white-yellow, red-orange,
+    crimson and black smoke; **Arc** is white, electric yellow and cyan, into purple. Bullets
+    follow the Rounds element, missiles (trail, flame, BOOM and the rocket's nose, fins and
+    stripe) the Warheads element. Palettes are in `art/vfx/palettes.py`.
   - **Missiles (and Swarm Rockets, Siege Bombs, bomblets):** rarer, so more elaborate. The rocket
     zig-zags in sharp straight legs, side to side and up and down, and its trail follows that path.
     The trail is mostly yellow and orange, cools into neon pink, and ends in black, broken-up smoke.
@@ -626,3 +639,9 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-09** Tracers (owner): kinks were a bit too angular, so they're about half as deep; the
   tail now cools from orange into neon pink and black smoke, tying the gun to the missile palette.
   Texture-only change, so it costs nothing at any bullet count.
+- **2026-12-09** Elements (owner): bullets and missiles each carry one element at most; other
+  elements come back only as level-keeping switch cards. It made no sense for one bullet to freeze
+  and burn, and a level-1 offer of a second element after level 2 of the first felt wasted. The
+  machine gun and missile effects now recolour per element (cryo baby blue and violet, plasma red,
+  arc cyan and purple), from per-element versions of each effects sheet (~100–150 KB each, loaded
+  only when that element is taken).

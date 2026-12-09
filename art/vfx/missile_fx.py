@@ -45,6 +45,14 @@ HOT_PINK = ((1.0, 0.42, 0.78), 1.0)  # highlight on the pink
 SMOKE = ((0.09, 0.06, 0.11), 1.0)
 SMOKE_LIT = ((0.30, 0.13, 0.30), 1.0)  # purple-ish highlight on the smoke
 
+# Swap the colours for an element ($FX_PALETTE: fire, cryo, plasma or arc; see palettes.py).
+import sys  # noqa: E402
+
+sys.path.insert(0, HERE)
+import palettes  # noqa: E402
+
+OUT_PNG, OUT_BLEND = palettes.apply(globals(), OUT_PNG, OUT_BLEND)
+
 
 def srgb_to_linear(c):
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
@@ -360,7 +368,8 @@ def main():
     os.makedirs(os.path.dirname(OUT_PNG), exist_ok=True)
     bpy.context.scene.render.filepath = OUT_PNG
     bpy.ops.render.render(write_still=True)
-    bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND, compress=True)
+    if OUT_BLEND:
+        bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND, compress=True)
     if shutil.which('pngquant'):
         subprocess.run(['pngquant', '--quality', '80-95', '--speed', '1', '--force', '--ext', '.png', OUT_PNG], check=False)
     print('wrote', OUT_PNG, OUT_BLEND)

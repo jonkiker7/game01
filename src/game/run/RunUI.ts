@@ -85,7 +85,7 @@ export class RunUI {
         <div class="cat">${cat.name}</div>
         <div class="name">${u.name}</div>
         <div class="text">${u.text}</div>
-        <div class="level">${u.category === 'weapon' ? 'EQUIP' : level > 0 ? `LEVEL ${level} → ${level + 1}` : 'NEW'}</div>`;
+        <div class="level">${u.category === 'weapon' ? 'EQUIP' : u.swap ? `SWITCH · KEEPS LEVEL ${u.swap.level(levels)}` : level > 0 ? `LEVEL ${level} → ${level + 1}` : 'NEW'}</div>`;
       card.addEventListener('pointerup', (e) => {
         e.stopPropagation();
         this.cardsEl.classList.remove('visible');

@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CameraRig } from './game/CameraRig';
 import { Effects } from './game/Effects';
-import { showFlash } from './game/GunFx';
+import { type FxElement, setGunElement, showFlash } from './game/GunFx';
 import { addOutlines, glow, toon } from './game/materials';
 import { MissileSystem } from './game/Missiles';
 import { BULLET_STYLES, Bullets, type Hittable } from './game/Projectiles';
@@ -18,7 +18,7 @@ import type { World } from './game/World';
  * gun and missiles at three drifting targets, with the game's camera angle, bloom and effect
  * code. For judging the effects without playing a mission.
  *
- * Buttons: ground colour, gun and missiles on/off, slow motion, pause. `?manual` stops the clock so a test script can
+ * Buttons: ground colour, element (fire, cryo, plasma, arc), gun and missiles on/off, slow motion, pause. `?manual` stops the clock so a test script can
  * step frames with `window.__vfx.step(dt, frames)`.
  */
 
@@ -188,6 +188,17 @@ function button(label: string, onClick: (b: HTMLButtonElement) => void): void {
   ui.appendChild(b);
 }
 for (const [name, color] of Object.entries(GROUNDS)) button(name, () => groundMat.color.set(color));
+const ELEMENTS: FxElement[] = ['fire', 'cryo', 'plasma', 'arc'];
+let element = 0;
+function setElement(i: number): void {
+  element = i;
+  setGunElement(ELEMENTS[i]);
+  missiles.setElement(ELEMENTS[i]);
+}
+button('fire', (b) => {
+  setElement((element + 1) % ELEMENTS.length);
+  b.textContent = ELEMENTS[element];
+});
 button('gun', (b) => {
   gunOn = !gunOn;
   b.classList.toggle('on', !gunOn);
@@ -227,6 +238,9 @@ Object.assign(window, {
       step(0);
       missilesOn = was;
       missileTimer = 0.9;
+    },
+    setElement(name: FxElement) {
+      setElement(ELEMENTS.indexOf(name));
     },
     setGround(name: string) {
       groundMat.color.set(GROUNDS[name] ?? name);

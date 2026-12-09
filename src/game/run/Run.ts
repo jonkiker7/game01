@@ -965,7 +965,8 @@ export class Run {
         };
         const show = (opts: Upgrade[]) => ui.chooseUpgrade(opts, this.levels, take, title, this.rerollsLeft, reroll);
         const take = (u: Upgrade) => {
-          this.levels.set(u.id, (this.levels.get(u.id) ?? 0) + 1);
+          if (u.swap) u.swap.move(this.levels);
+          else this.levels.set(u.id, (this.levels.get(u.id) ?? 0) + 1);
           this.takenNames.push(isWeapon ? `⚔ ${u.name}` : u.name);
           u.apply(this.stats);
           u.onTake?.({ heal: (n) => ship.heal(n) });
