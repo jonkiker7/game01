@@ -402,6 +402,11 @@ Prices are first guesses and need tuning against real salvage income.
 - **Station:** retro-futuristic and huge. You see a few rooms of a vast station, with sliding sci-fi doors, a grand
   Concourse, stairs, shafts in the floor and planets out the windows. Walls fade only when they hide the
   pilot.
+- **Station in Blender (2026-12-09):** the code-built station can be exported to
+  `art/station/station_from_game.glb` (`npm run export:station`) so the owner can rebuild and
+  dress it in Blender on top of the exact layout. Walkable floors, walls that fade, doors and
+  colliders still come from `src/base/Layout.ts`; see `art/station/README.md` for the rules a
+  Blender version has to keep.
 - **Ships:** the Manta is the owner's own Blender model. Ships are white or blue with twin wing-mounted
   rotors, and their engine flames grow with the throttle.
 - **Machine gun effects (2026-12-09):** traditional orange/yellow, drawn as hard-edged toon bands
@@ -579,3 +584,6 @@ Newest last. Each entry is what was decided and why.
   bullets and sphere flashes. The Manta's gun muzzles moved from under the fans to the nose (the
   hull hid the flash), so bullets now start about 3 units further forward. Scatter and rail keep
   their old look for now; the effects code takes any colour sheet, so they can get their own later.
+- **2026-12-09** Added a Blender export of the station (`npm run export:station` →
+  `art/station/station_from_game.glb`) so the owner can customise the base in Blender on top of the
+  real layout. Nothing in the game changes yet; loading a Blender-made station back in is a later step.

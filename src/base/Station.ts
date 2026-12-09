@@ -71,6 +71,7 @@ type Mats = Record<'cream' | 'creamDark' | 'orange' | 'navy' | 'teal' | 'dark', 
  */
 export function buildStation(scene: THREE.Scene): StationParts {
   const g = new THREE.Group();
+  g.name = 'Station';
   scene.add(g);
   const parts: StationParts = { walls: [], doors: [], colliders: [], holo: new THREE.Group(), planets: [], spinners: [] };
   const m: Mats = {
@@ -82,8 +83,12 @@ export function buildStation(scene: THREE.Scene): StationParts {
     dark: toon('#2a2438'),
   };
 
-  buildSpace(g, parts);
-  buildHull(g);
+  // Planets, stars and the outer hull (in their own group so the Blender export can tell them apart).
+  const backdrop = new THREE.Group();
+  backdrop.name = 'Backdrop';
+  g.add(backdrop);
+  buildSpace(backdrop, parts);
+  buildHull(backdrop);
 
   // ---- Floors (with holes cut out), stairs, and the shafts under the holes ----
   const tile = floorTexture();
@@ -139,6 +144,7 @@ export function buildStation(scene: THREE.Scene): StationParts {
   ];
   for (const [id, build] of decor) {
     const rg = new THREE.Group();
+    rg.name = `Decor_${id}`;
     rg.position.y = ROOMS.find((r) => r.id === id)!.level;
     g.add(rg);
     build(rg, parts, m);
