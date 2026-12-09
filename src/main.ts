@@ -706,6 +706,7 @@ missiles.onExplode = (pos, power) => {
   const dmg = missileDamage(power) * st.missileDamageMul * (swarm ? 0.6 : bomb ? SIEGE_BOMB_DAMAGE : 1);
   const radius = missileBlastRadius(power) * st.missileRadiusMul * (bomb ? SIEGE_BOMB_RADIUS : 1);
   enemies.damageAt(pos, radius, dmg, (t, amt) => combat.hit(t, amt, 'missile'));
+  combat.blastReach(pos, radius);
   if (bomb) effects.burst(pos, radius, '#ffb648');
   // Cluster Bomb: the blast throws out 5 bomblets that go off a moment later.
   if (st.secondary === 'cluster') {
@@ -826,9 +827,9 @@ function fireBoostCharge(): void {
     enemies.forEachNear(p.x, p.z, radius, (e) => {
       const boss = e.species === 'boss' || e.species === 'bosspart';
       if (frost) {
-        if (boss) e.chill(2);
-        else e.freeze(1.2 + 0.6 * (lv - 1));
-      } else e.ignite(8 + 5 * (lv - 1), 3);
+        if (boss) e.chill(2, lv);
+        else e.freeze(1.2 + 0.6 * (lv - 1), lv);
+      } else e.ignite(8 + 5 * (lv - 1), 3, lv);
       combat.hit(e, 4, 'burst');
     });
     effects.burst(p, radius, BURST_COLORS[st.boostCharge]);
@@ -992,6 +993,7 @@ function simulate(dt: number): void {
     bombletPos.set(bm.x, bm.y, bm.z);
     effects.missileExplosion(bombletPos, 2.8 * st.missileRadiusMul, 'bomblet');
     enemies.damageAt(bombletPos, 3.5 * st.missileRadiusMul, 22 * st.missileDamageMul, (t, amt) => combat.hit(t, amt, 'bomblet'));
+    combat.blastReach(bombletPos, 3.5 * st.missileRadiusMul);
     rig.kick(0, 0.2);
     audio.play('explosionSmall', { volume: 0.6 });
   }

@@ -84,7 +84,7 @@ export class RunUI {
       card.innerHTML = `<div class="icon">${cat.icon}</div>
         <div class="cat">${cat.name}</div>
         <div class="name">${u.name}</div>
-        <div class="text">${u.text}</div>
+        <div class="text">${u.levelText ? u.levelText(u.swap ? u.swap.level(levels) : level + 1) : u.text}</div>
         <div class="level">${u.category === 'weapon' ? 'EQUIP' : u.swap ? `SWITCH · KEEPS LEVEL ${u.swap.level(levels)}` : level > 0 ? `LEVEL ${level} → ${level + 1}` : 'NEW'}</div>`;
       card.addEventListener('pointerup', (e) => {
         e.stopPropagation();

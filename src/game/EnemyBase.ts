@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Resist } from './run/Elements';
 import type { Effects } from './Effects';
 import { glow, rimToon } from './materials';
 import type { Mortars } from './Mortars';
@@ -118,6 +119,13 @@ export abstract class Enemy implements Hittable {
   /** Burning: damage per second and seconds left. */
   burnDps = 0;
   burnTime = 0;
+  /**
+   * Element level needed for each status to take hold (see run/Elements.ts): set from the
+   * planet and the species when the enemy is placed.
+   */
+  resist: Resist = { arc: 1, cryo: 1, plasma: 1 };
+  /** When the "resisted" cue last showed (performance.now ms), so it isn't spammed. */
+  resistCueAt = 0;
   private ice: THREE.Mesh | null = null;
 
   constructor(readonly maxHp: number) {
@@ -143,25 +151,35 @@ export abstract class Enemy implements Hittable {
     return this.burnTime > 0;
   }
 
-  /** Add chill stacks; 5 stacks freezes the enemy. */
-  chill(stacks: number): void {
-    if (!this.alive) return;
-    this.chilled = 2.5;
-    this.chillStacks += stacks;
-    if (this.chillStacks >= 5) {
-      this.chillStacks = 0;
-      this.freeze(1.6);
-    }
+  /** Whether an element at this level gets past the enemy's resistance. */
+  takes(element: keyof Resist, level: number): boolean {
+    return level >= this.resist[element];
   }
 
-  freeze(seconds: number): void {
-    if (!this.alive) return;
+  /**
+   * Add chill stacks (an element `level`, for resistance); 5 stacks freezes the enemy for
+   * `freezeTime`. Returns true if this chill froze it.
+   */
+  chill(stacks: number, level: number, freezeTime = 1.6): boolean {
+    if (!this.alive || !this.takes('cryo', level)) return false;
+    this.chilled = Math.max(this.chilled, 2.5);
+    this.chillStacks += stacks;
+    if (this.chillStacks >= 4.999) {
+      this.chillStacks = 0;
+      this.freeze(freezeTime, level);
+      return true;
+    }
+    return false;
+  }
+
+  freeze(seconds: number, level: number): void {
+    if (!this.alive || !this.takes('cryo', level)) return;
     this.frozen = Math.max(this.frozen, seconds);
     this.chilled = Math.max(this.chilled, seconds + 1);
   }
 
-  ignite(dps: number, seconds: number): void {
-    if (!this.alive) return;
+  ignite(dps: number, seconds: number, level: number): void {
+    if (!this.alive || !this.takes('plasma', level)) return;
     this.burnDps = Math.max(this.burnDps, dps);
     this.burnTime = Math.max(this.burnTime, seconds);
   }
