@@ -41,6 +41,12 @@ HALO = ((1.0, 0.27, 0.02), 0.55)  # deep red-orange, see-through outer band
 ORANGE = ((1.0, 0.50, 0.10), 1.0)
 YELLOW = ((1.0, 0.82, 0.25), 1.0)
 CREAM = ((1.0, 0.98, 0.88), 1.0)
+# The tracer's tail cools like the missile trail: into neon pink, then black smoke.
+PINK = ((1.0, 0.17, 0.62), 1.0)
+PINK_HALO = ((0.78, 0.06, 0.42), 0.55)
+SMOKE = ((0.09, 0.06, 0.11), 1.0)
+SMOKE_LIT = ((0.30, 0.13, 0.30), 1.0)
+SMOKE_HALO = ((0.09, 0.06, 0.11), 0.45)
 
 
 def srgb_to_linear(c):
@@ -254,10 +260,10 @@ def build_flash(coll, px, py, seed):
 # centreline is straight lines between them, so kinks are sharp. Every drawing runs straight
 # for the last stretch so the bright head sits on the bullet's real position.
 TRACERS = [
-    (7, [(0.0, 0.03), (0.8, 0.0)], False),
-    (19, [(0.0, 0.17), (0.45, -0.13), (0.82, 0.0)], True),
-    (23, [(0.0, -0.15), (0.18, 0.14), (0.38, -0.13), (0.58, 0.09), (0.8, 0.0)], False),
-    (31, [(0.0, 0.18), (0.3, 0.08), (0.34, -0.14), (0.58, -0.06), (0.63, 0.1), (0.82, 0.0)], True),
+    (7, [(0.0, 0.02), (0.8, 0.0)], False),
+    (19, [(0.0, 0.09), (0.45, -0.07), (0.82, 0.0)], True),
+    (23, [(0.0, -0.08), (0.2, 0.07), (0.4, -0.06), (0.6, 0.04), (0.8, 0.0)], False),
+    (31, [(0.0, 0.1), (0.3, 0.04), (0.34, -0.07), (0.6, -0.03), (0.64, 0.05), (0.82, 0.0)], True),
 ]
 TRACER_CELLS = [(0, 0), (512, 0), (0, 64), (512, 64)]
 
@@ -279,7 +285,7 @@ def build_tracer(coll, index):
     def width(t):
         # Thin tail, widest just behind the head, needle tip.
         if t < head:
-            return half_w * (t / head) ** 0.7
+            return half_w * (0.12 + 0.88 * (t / head) ** 0.8)
         return half_w * (1 - (t - head) / (1 - head)) ** 0.7
 
     def centre(t):
@@ -297,7 +303,17 @@ def build_tracer(coll, index):
     # A tail dash: the streak breaks, leaving a separate sliver behind it.
     gap = (rng.uniform(0.2, 0.26), rng.uniform(0.29, 0.33)) if dash else None
 
-    def band(name, k, band_, z, lift=0.0):
+    # Where the colours change along the streak (tail = 0): black smoke below a1, neon pink up
+    # to a2, hot orange and yellow beyond. Each inner band changes a bit later than the one
+    # around it, so it cools from the outside in.
+    a1 = rng.uniform(0.2, 0.27)
+    a2 = rng.uniform(0.44, 0.52)
+
+    def band(name, k, colours, z, lift=0.0, delay=0.0):
+        """`colours`: (smoke, pink, hot) bands for the three stretches; None leaves a gap."""
+
+        def zone(t):
+            return 0 if t < a1 + delay else 1 if t < a2 + delay else 2
         pieces = [[i for i, t in enumerate(ts) if not gap or t <= gap[0]]]
         if gap:
             pieces = [[i for i, t in enumerate(ts) if t <= gap[0]], [i for i, t in enumerate(ts) if t >= gap[1]]]
@@ -308,12 +324,22 @@ def build_tracer(coll, index):
                 # Both sides of the break come to a sharp point.
                 end = -1 if pi == 0 else 0
                 top[end] = bot[end] = (top[end][0], centre(ts[idx[end]]) + lift)
-            strip(f'{name}{pi}', top, bot, band_, coll, cx, cy, z)
+            # Cut the strip where its colour changes (the cut point is shared, so no seams).
+            run = [0]
+            for j in range(1, len(idx)):
+                mid = (ts[idx[j - 1]] + ts[idx[j]]) / 2
+                end_run = j == len(idx) - 1 or zone((ts[idx[j]] + ts[idx[j + 1]]) / 2) != zone(mid)
+                run.append(j)
+                if end_run:
+                    band_ = colours[zone(mid)]
+                    if band_ is not None and len(run) > 1:
+                        strip(f'{name}{pi}_{zone(mid)}', [top[r] for r in run], [bot[r] for r in run], band_, coll, cx, cy, z)
+                    run = [j]
 
-    band(f'tracer{index}_halo', 1.45, HALO, 0.0)
-    band(f'tracer{index}_orange', 1.0, ORANGE, 0.1)
-    band(f'tracer{index}_yellow', 0.62, YELLOW, 0.2, 0.01)
-    band(f'tracer{index}_core', 0.34, CREAM, 0.3, 0.015)
+    band(f'tracer{index}_halo', 1.45, (SMOKE_HALO, PINK_HALO, HALO), 0.0, delay=-0.03)
+    band(f'tracer{index}_orange', 1.0, (SMOKE, PINK, ORANGE), 0.1)
+    band(f'tracer{index}_yellow', 0.62, (SMOKE_LIT, ORANGE, YELLOW), 0.2, 0.01, delay=0.06)
+    band(f'tracer{index}_core', 0.34, (None, None, CREAM), 0.3, 0.015, delay=0.12)
 
 
 # ---------------------------------------------------------------------------- hits
