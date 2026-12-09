@@ -19,8 +19,8 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 800, // three.js alone is ~550 kB
     rollupOptions: {
-      // Two pages: the game, and the ship design gallery.
-      input: { main: 'index.html', designs: 'designs.html' },
+      // Three pages: the game, the ship design gallery and the gun effects preview.
+      input: { main: 'index.html', designs: 'designs.html', vfx: 'vfx.html' },
     },
   },
 });

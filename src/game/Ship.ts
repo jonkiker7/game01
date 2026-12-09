@@ -6,6 +6,7 @@ import { defaultStats, type Stats } from './run/Upgrades';
 import { TUNING } from './Tuning';
 import { buildShipDesign, type ShipDesignId, type ShipParts } from './ShipDesigns';
 import type { World } from './World';
+import { showFlash } from './GunFx';
 
 // ---- Handling (speeds and rolls are in Tuning.ts; tweak these for the rest of the feel) ----
 const ACCEL = 3.6; // how quickly the ship reaches the stick's speed (higher = snappier)
@@ -20,6 +21,7 @@ export const HOVER_HEIGHT = 32.5; // well above the jungle canopy
 
 // ---- Weapons ----
 const GUN_SPEED = 0.85; // fly slightly slower while shooting
+const MUZZLE_FLASH_TIME = 0.05; // seconds a muzzle flash shows (about 3 frames)
 const CHARGE_TIME = 0.75; // seconds for a missile to reach full power
 const CHARGING_SPEED = 0.5; // fly at half speed while charging a missile
 // Missile capacity and recharge time come from the run's stats (see run/Upgrades.ts).
@@ -99,7 +101,8 @@ export class Ship {
   private time = 0;
   private boostTimer = 0;
   private hitFlash = 0;
-  private muzzleFlash = 0;
+  /** Seconds left on each barrel's muzzle flash. */
+  private readonly muzzleFlash = [0, 0];
 
   /** Which ship design is flying (decides cargo capacity). */
   design: ShipDesignId;
@@ -136,9 +139,12 @@ export class Ship {
     return this.parts.muzzles[index].getWorldPosition(out);
   }
 
-  /** Called by the gun each time a bullet leaves a barrel. */
-  flashMuzzle(): void {
-    this.muzzleFlash = 0.05;
+  /** Called by the gun each time a bullet leaves barrel `index`: a fresh flash on that barrel. */
+  flashMuzzle(index: number): void {
+    const m = this.parts.muzzles[index];
+    if (!m) return;
+    this.muzzleFlash[index] = MUZZLE_FLASH_TIME;
+    showFlash(m);
   }
 
   /** Restore armor (healing pickups). */
@@ -427,8 +433,12 @@ export class Ship {
       th.obj.scale.set(0.6 + k * 0.6, Math.max(0.01, k * flicker * 1.4), 0.6 + k * 0.6);
     }
 
-    this.muzzleFlash -= dt;
-    for (const m of this.parts.muzzles) m.visible = this.muzzleFlash > 0;
+    // Each flash lasts about 3 frames, shrinking a little on the way out.
+    this.parts.muzzles.forEach((m, i) => {
+      this.muzzleFlash[i] -= dt;
+      m.visible = this.muzzleFlash[i] > 0;
+      if (m.visible && this.muzzleFlash[i] < MUZZLE_FLASH_TIME * 0.5) m.scale.multiplyScalar(0.85);
+    });
 
     // Red flash when hit; blink while invulnerable after spawning.
     this.hitFlash = Math.max(0, this.hitFlash - dt);

@@ -754,8 +754,8 @@ function updateGun(dt: number): void {
   if (gunTimer < 0) gunTimer = 0;
 
   ship.getMuzzle(barrel, muzzlePos);
+  ship.flashMuzzle(barrel);
   barrel = 1 - barrel;
-  ship.flashMuzzle();
   audio.play(weapon === 'machinegun' ? 'gun' : weapon);
 
   // Bullets always fly level. Aim assist turns them toward where an enemy appears on screen;

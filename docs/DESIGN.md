@@ -404,6 +404,13 @@ Prices are first guesses and need tuning against real salvage income.
   pilot.
 - **Ships:** the Manta is the owner's own Blender model. Ships are white or blue with twin wing-mounted
   rotors, and their engine flames grow with the throttle.
+- **Machine gun effects (2026-12-09):** traditional orange/yellow, drawn as hard-edged toon bands
+  (cream core, yellow, orange, a see-through red-orange rim), from the owner's Pinterest board
+  (a stylised muzzle-flash tutorial and a 2D FX reel). Muzzle flash: a forward cone with spikes and
+  small curved slashes at the barrel, 4 drawings picked at random, about 3 frames per shot. Tracer:
+  a jagged, tapered streak with a needle tip. Hits: a 4-frame spark star on enemies, a flash and
+  breaking ring on the ground. Only the white-hot core blooms, so the edges stay crisp. Source
+  art is `art/vfx/` (Blender script and `.blend`); preview them on `vfx.html`.
 - **Audio:** retro-future synthwave music. Player weapons sound mechanical ("more like actual guns than
   lasers"); enemy weapons sound alien and electronic. Boss music is lower and darker, not faster
   (like a Mario dungeon). The owner plans to supply custom sounds (slots are ready).
@@ -422,6 +429,9 @@ Prices are first guesses and need tuning against real salvage income.
   under about 300 draw calls. Use instancing (a few shared models per planet), GLB with compressed
   meshes, KTX2 textures, about 100 MB of textures in total, and a shared toon palette texture
   rather than realistic texture sets. Today's code-built jungle plants are about 2–2.5k triangles each.
+- **Effects are one texture sheet and one draw call per kind:** the machine gun's flash, tracers and
+  hit sparks all draw from `public/vfx/gun_fx.png` (1024², ~90 KB), with tracers and sparks
+  instanced, because the primary weapon fills the screen.
 - Far-off enemies are hidden; rooted ones far away also stop thinking.
 - **Dev tools:** `?dev` panel (look, tuning, control layout, skip to planet or boss, reset). URL
   parameters for testing are documented in the README.
@@ -564,3 +574,8 @@ Newest last. Each entry is what was decided and why.
   middle of the arena has trees (a hive had spawned on top of one). Small hives stand at least 24
   apart (two had spawned right next to each other). Carrion Vulture health 40 → 100: it went down
   too easily.
+- **2026-12-09** New machine gun effects, made in Blender from the owner's reference board: toon
+  muzzle flash, tracer rounds and hit sparks (enemy and ground), replacing the glowing capsule
+  bullets and sphere flashes. The Manta's gun muzzles moved from under the fans to the nose (the
+  hull hid the flash), so bullets now start about 3 units further forward. Scatter and rail keep
+  their old look for now; the effects code takes any colour sheet, so they can get their own later.
