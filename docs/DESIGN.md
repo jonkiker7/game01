@@ -422,7 +422,8 @@ Prices are first guesses and need tuning against real salvage income.
   preview them on `vfx.html`.
   - **Machine gun:** traditional orange/yellow, from the owner's Pinterest board (a stylised
     muzzle-flash tutorial and a 2D FX reel). Muzzle flash: a forward cone with spikes and small
-    curved slashes, 4 drawings at random, about 3 frames per shot. Tracer: a jagged, tapered streak
+    curved slashes, 4 drawings at random, about 6 frames per shot, drawn over the ship's nose so the
+    hull never hides it (bigger and longer since 2026-12-09: it was hard to see). Tracer: a jagged, tapered streak
     with a needle tip and a white-hot, orange head that cools along the tail into neon pink and a
     black smoke tip, like the missile trail. No two bullets look alike (owner, 2026-12-09): each
     picks one of 4 drawings (straight, one gentle kink, a soft zig-zag, a small step; two break off
@@ -430,10 +431,19 @@ Prices are first guesses and need tuning against real salvage income.
     random length, width and mirroring. Hits: a 4-frame spark star on enemies, big enough to read on a
     phone (doubled, owner 2026-12-09) and at varied sizes,
     sometimes with a second small spark beside it; a flash and breaking ring on the ground.
+  - **Scatter Cannon (2026-12-09):** everything short, fat and chunky. Pellets are blunt slugs
+    with a stubby tail (4 drawings), the muzzle blast is a wide fan of stubby spikes with lumps
+    flung ahead, and hits are round "pops" that burst into flying chunks instead of thin sparks.
+  - **Rail Lance (2026-12-09):** everything long, straight and precise. The bolt is a ruler-straight
+    lance with a diamond head and chevrons riding along it, the muzzle fires a needle spike
+    through shockwave rings, and a hit is a sharp X slash with a ring snapping outward (it pierces,
+    so the hit is a cut, not a burst).
   - **Elements recolour the weapon (owner, 2026-12-09):** the same shapes in the element's
     colours. Fire (default) is yellow/orange into pink and black; **Cryo** is an icy white core,
-    bright baby blue, violet and a deep indigo tail; **Plasma** is white-yellow, red-orange,
-    crimson and black smoke; **Arc** is white, electric yellow and cyan, into purple. Bullets
+    bright baby blue, violet and a deep indigo tail; **Plasma** is a white core, red and hot pink
+    with no yellow at all, and black smoke; **Arc** is white and electric yellow with no orange,
+    and an electric purple tip at the tail (owner, 2026-12-09: plasma looked too like fire, arc too
+    like cryo). Bullets
     follow the Rounds element, missiles (trail, flame, BOOM and the rocket's nose, fins and
     stripe) the Warheads element. Palettes are in `art/vfx/palettes.py`.
   - **Missiles (and Swarm Rockets, Siege Bombs, bomblets):** rarer, so more elaborate. The rocket
@@ -645,3 +655,10 @@ Newest last. Each entry is what was decided and why.
   machine gun and missile effects now recolour per element (cryo baby blue and violet, plasma red,
   arc cyan and purple), from per-element versions of each effects sheet (~100–150 KB each, loaded
   only when that element is taken).
+- **2026-12-09** Scatter Cannon and Rail Lance get their own effects (owner: "similar but
+  different"): chunky slugs, a fan blast and bursting pops for the Scatter; a chevroned lance,
+  a needle-and-rings muzzle and X-slash hits for the Rail. Both take the element colours. Plasma
+  is now red and pink with no yellow, and Arc yellow and white with no orange, so neither looks
+  like fire or cryo. The machine gun's muzzle flash is ~40% bigger, lasts twice as long (0.1 s)
+  and draws over the hull, and the missile launch burst is bigger and slower (owner: couldn't
+  see them).

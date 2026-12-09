@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { audio } from '../audio/Audio';
 import type { Effects } from './Effects';
-import { TRACER_VARIANTS, tracerGeometry, tracerMaterial } from './GunFx';
+import { GUN_LOOK, RAIL_LOOK, SCATTER_LOOK, tracerGeometry, tracerMaterial, type WeaponLook } from './GunFx';
 import { glow } from './materials';
 
 interface Shot {
@@ -53,6 +53,8 @@ class ShotPool {
     private readonly pulse = 0,
     /** Seconds over which a shot grows to full length after firing (0 = full length at once). */
     private readonly grow = 0,
+    /** How many shot drawings there are (per-shot random pick; 0 = plain shots). */
+    private readonly variants = 0,
   ) {
     for (const layer of layers) {
       const mesh = new THREE.InstancedMesh(geo, layer.material, max);
@@ -70,9 +72,9 @@ class ShotPool {
   add(shot: Shot): void {
     if (this.shots.length >= this.max) return;
     shot.born = this.time;
-    if (this.grow > 0) {
-      // Every tracer looks a bit different: one of the drawings, its own size, maybe mirrored.
-      shot.variant = (Math.random() * TRACER_VARIANTS) | 0;
+    if (this.variants > 0) {
+      // Every shot looks a bit different: one of the drawings, its own size, maybe mirrored.
+      shot.variant = (Math.random() * this.variants) | 0;
       shot.stretch = 0.8 + Math.random() * 0.45;
       shot.breadth = (0.85 + Math.random() * 0.35) * (Math.random() < 0.5 ? -1 : 1);
     }
@@ -178,16 +180,16 @@ export interface BulletStyle {
   /** Pierces through every enemy instead of stopping at the first. */
   pierce: boolean;
   /**
-   * Drawn as a toon tracer from the gun effects sheet (see GunFx.ts), with toon hit sparks.
-   * `size` is then (width, unused, length) of the tracer.
+   * Drawn from a gun's effects sheet (see GunFx.ts): toon shots, muzzle flashes and hits.
+   * `size` is then (width, unused, length) of the shot quad.
    */
-  tracer?: boolean;
+  look?: WeaponLook;
 }
 
 export const BULLET_STYLES = {
-  machinegun: { color: '#ffe27a', size: [3.4, 1, 6.5], speed: 80, life: 0.55, pierce: false, tracer: true },
-  scatter: { color: '#ffb35c', size: [0.42, 0.42, 0.8], speed: 75, life: 0.32, pierce: false },
-  rail: { color: '#9ff4ff', size: [0.5, 0.5, 4.5], speed: 150, life: 0.38, pierce: true },
+  machinegun: { color: '#ffe27a', size: [3.4, 1, 6.5], speed: 80, life: 0.55, pierce: false, look: GUN_LOOK },
+  scatter: { color: '#ffb35c', size: [2.6, 1, 5], speed: 75, life: 0.32, pierce: false, look: SCATTER_LOOK },
+  rail: { color: '#9ff4ff', size: [3.6, 1, 16], speed: 150, life: 0.38, pierce: true, look: RAIL_LOOK },
 } satisfies Record<string, BulletStyle>;
 
 /**
@@ -209,9 +211,10 @@ export class Bullets {
     private readonly style: BulletStyle = BULLET_STYLES.machinegun,
   ) {
     const size = new THREE.Vector3(...style.size);
-    if (style.tracer) {
+    if (style.look) {
       // Grows to full length over the time it takes to fly its own length.
-      this.pool = new ShotPool(scene, tracerGeometry(160), 160, size, [{ material: tracerMaterial(), scale: 1 }], 0, style.size[2] / style.speed);
+      const look = style.look;
+      this.pool = new ShotPool(scene, tracerGeometry(look, 160), 160, size, [{ material: tracerMaterial(look), scale: 1 }], 0, style.size[2] / style.speed, look.shots.length);
     } else {
       const geo = new THREE.CapsuleGeometry(0.5, 1, 2, 6);
       geo.rotateX(Math.PI / 2); // long axis along +Z
@@ -271,7 +274,8 @@ export class Bullets {
             set.add(t);
             if (this.onHit) this.onHit(t, s.damage);
             else t.damage(s.damage);
-            this.effects.spark(this.closest, this.style.color, 1.6);
+            if (this.style.look) this.effects.gunHit(this.closest, false, this.style.look);
+            else this.effects.spark(this.closest, this.style.color, 1.6);
             continue;
           }
           const score = hit; // closest on screen to the bullet's line wins (a small part beats a big body behind it)
@@ -286,7 +290,7 @@ export class Bullets {
         rayToVerticalSegment(camera, this.ray, tp.x, tp.z, tp.y + best.hitBottom, tp.y + best.hitTop, this.closest);
         if (this.onHit) this.onHit(best, s.damage);
         else best.damage(s.damage);
-        if (this.style.tracer) this.effects.gunHit(this.closest, false);
+        if (this.style.look) this.effects.gunHit(this.closest, false, this.style.look);
         else this.effects.spark(this.closest, this.style.color, 1);
         return true;
       }
@@ -294,7 +298,7 @@ export class Bullets {
       const gy = groundY(s.x, s.z);
       if (s.y < gy + 0.2) {
         this.tmp.set(s.x, gy + 0.3, s.z);
-        if (this.style.tracer) this.effects.gunHit(this.tmp, true);
+        if (this.style.look) this.effects.gunHit(this.tmp, true, this.style.look);
         else this.effects.spark(this.tmp, '#fff2b0', 0.7);
         return true;
       }

@@ -30,8 +30,8 @@ const SCALE = 1.35;
 const ACCENTS: Record<FxElement, { Nose: string; Band: string } | null> = {
   fire: null,
   cryo: { Nose: '#9a63ff', Band: '#6cd6ff' },
-  plasma: { Nose: '#dc1430', Band: '#ff7417' },
-  arc: { Nose: '#8a3dff', Band: '#52ecff' },
+  plasma: { Nose: '#ff1f4e', Band: '#ff5fb0' },
+  arc: { Nose: '#ffe414', Band: '#9c4dff' },
 };
 
 export class MissileModels {

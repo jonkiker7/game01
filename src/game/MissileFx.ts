@@ -72,7 +72,7 @@ export class MissileBursts extends Flipbook {
       scene,
       SHEET_URL,
       [
-        { frames: CELLS.launch, frameTime: 0.04 },
+        { frames: CELLS.launch, frameTime: 0.06 },
         { frames: CELLS.boom, frameTime: 0.05 },
         { frames: CELLS.smoke, frameTime: 0.11 },
       ],
@@ -83,7 +83,7 @@ export class MissileBursts extends Flipbook {
 
   /** The kick at the launcher. */
   launch(p: THREE.Vector3, scale = 1): void {
-    this.spawn(p, LAUNCH, 3.2 * scale);
+    this.spawn(p, LAUNCH, 5.5 * scale);
   }
 
   private readonly tmp = new THREE.Vector3();

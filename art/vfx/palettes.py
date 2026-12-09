@@ -1,7 +1,7 @@
 """
 Colour palettes for the weapon effects: one per element. Every effects script draws with the
 role names below (HALO, ORANGE, PINK, SMOKE, ...); a palette swaps what colour each role is, so
-the same shapes come out in fire orange, cryo blue, plasma red or arc cyan.
+the same shapes come out in fire orange, cryo blue, plasma red and pink, or arc yellow.
 
 The game picks the sheet from the weapon's element (see src/game/FxPalette.ts). Render one with:
     FX_PALETTE=cryo blender -b --factory-startup --python art/vfx/gun_fx.py
@@ -37,31 +37,32 @@ PALETTES = {
         'SMOKE_LIT': ((0.30, 0.27, 0.62), 1.0),
         'SMOKE_HALO': ((0.13, 0.10, 0.32), 0.45),
     },
-    # Plasma: white-yellow core, red-orange body, crimson tail, black smoke.
+    # Plasma (owner, 2026-12-09): a white core, red and hot pink, no yellow at all, black smoke.
     'plasma': {
-        'CREAM': ((1.0, 1.0, 0.84), 1.0),
-        'YELLOW': ((1.0, 0.84, 0.18), 1.0),
-        'ORANGE': ((1.0, 0.33, 0.06), 1.0),
-        'HALO': ((0.92, 0.10, 0.03), 0.55),
-        'PINK': ((0.86, 0.04, 0.16), 1.0),
-        'HOT_PINK': ((1.0, 0.30, 0.24), 1.0),
-        'PINK_HALO': ((0.58, 0.02, 0.08), 0.55),
-        'SMOKE': ((0.08, 0.04, 0.04), 1.0),
-        'SMOKE_LIT': ((0.32, 0.09, 0.06), 1.0),
-        'SMOKE_HALO': ((0.08, 0.04, 0.04), 0.45),
+        'CREAM': ((1.0, 0.95, 0.96), 1.0),
+        'YELLOW': ((1.0, 0.56, 0.66), 1.0),
+        'ORANGE': ((1.0, 0.12, 0.16), 1.0),
+        'HALO': ((0.78, 0.02, 0.10), 0.55),
+        'PINK': ((1.0, 0.18, 0.62), 1.0),
+        'HOT_PINK': ((1.0, 0.50, 0.76), 1.0),
+        'PINK_HALO': ((0.70, 0.04, 0.40), 0.55),
+        'SMOKE': ((0.08, 0.03, 0.05), 1.0),
+        'SMOKE_LIT': ((0.34, 0.07, 0.18), 1.0),
+        'SMOKE_HALO': ((0.08, 0.03, 0.05), 0.45),
     },
-    # Arc: white core, electric yellow and cyan, cooling into purple.
+    # Arc (owner, 2026-12-09): white and electric yellow, no orange, with an electric purple
+    # tip at the very tail (so it can't be mistaken for cryo blue).
     'arc': {
         'CREAM': ((1.0, 1.0, 1.0), 1.0),
-        'YELLOW': ((1.0, 0.97, 0.45), 1.0),
-        'ORANGE': ((0.28, 0.93, 1.0), 1.0),
-        'HALO': ((0.14, 0.58, 1.0), 0.55),
-        'PINK': ((0.60, 0.22, 1.0), 1.0),
-        'HOT_PINK': ((0.82, 0.50, 1.0), 1.0),
-        'PINK_HALO': ((0.40, 0.10, 0.80), 0.55),
-        'SMOKE': ((0.12, 0.06, 0.20), 1.0),
-        'SMOKE_LIT': ((0.36, 0.16, 0.52), 1.0),
-        'SMOKE_HALO': ((0.12, 0.06, 0.20), 0.45),
+        'YELLOW': ((1.0, 1.0, 0.68), 1.0),
+        'ORANGE': ((1.0, 0.92, 0.12), 1.0),
+        'HALO': ((0.95, 0.90, 0.10), 0.5),
+        'PINK': ((0.62, 0.30, 1.0), 1.0),
+        'HOT_PINK': ((0.85, 0.66, 1.0), 1.0),
+        'PINK_HALO': ((0.44, 0.16, 0.84), 0.55),
+        'SMOKE': ((0.12, 0.06, 0.22), 1.0),
+        'SMOKE_LIT': ((0.38, 0.20, 0.58), 1.0),
+        'SMOKE_HALO': ((0.12, 0.06, 0.22), 0.45),
     },
 }
 
