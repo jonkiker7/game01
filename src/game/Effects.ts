@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GunHits } from './GunFx';
+import { MissileBursts } from './MissileFx';
 import { GLOW, glow, toon } from './materials';
 import { mulberry32 } from './math';
 
@@ -193,11 +194,10 @@ class Motes {
 }
 
 /**
- * All the short-lived visual effects: smoke puffs, explosions, shockwave rings, hit sparks.
+ * All the short-lived visual effects: explosions, shockwave rings, hit sparks.
  * Pooled so that big fights don't create garbage and stutter on phones.
  */
 export class Effects {
-  private readonly puffs: EffectPool;
   private readonly blasts: EffectPool;
   private readonly rings: EffectPool;
   private readonly sparks: EffectPool;
@@ -206,6 +206,7 @@ export class Effects {
   private readonly debris: Particles;
   private readonly motes: Motes;
   private readonly gunHits: GunHits;
+  private readonly missileBursts: MissileBursts;
   private readonly tmp = new THREE.Vector3();
   private readonly bolts: THREE.Mesh[] = [];
   private nextBolt = 0;
@@ -215,7 +216,6 @@ export class Effects {
     private readonly groundY: (x: number, z: number) => number,
   ) {
     const sphere = new THREE.SphereGeometry(1, 12, 8);
-    this.puffs = new EffectPool(scene, new THREE.SphereGeometry(1, 12, 8), 160);
     this.blasts = new EffectPool(scene, sphere, 32);
     this.rings = new EffectPool(scene, new THREE.RingGeometry(0.8, 1, 32), 16, true);
     this.sparks = new EffectPool(scene, new THREE.SphereGeometry(1, 6, 4), 60);
@@ -230,6 +230,7 @@ export class Effects {
     this.debris = new Particles(scene, new THREE.DodecahedronGeometry(1, 0), toon('#2c1533'), 90, 38);
     this.motes = new Motes(scene);
     this.gunHits = new GunHits(scene);
+    this.missileBursts = new MissileBursts(scene);
     // Lightning bolts: ribbons of 8 segments, reused.
     for (let i = 0; i < 16; i++) {
       const segs = 8;
@@ -333,13 +334,9 @@ export class Effects {
     }
   }
 
-  smoke(pos: THREE.Vector3, size = 1): void {
-    this.puffs.spawn(pos, '#ffcf8a', 0.45, 0.25 * size, 0.75 * size, 0.55);
-  }
-
   /** Toon machine gun hit: a spark star on an enemy, or a flash and ring on the ground. */
   gunHit(pos: THREE.Vector3, ground: boolean): void {
-    this.gunHits.spawn(pos, ground);
+    this.gunHits.hit(pos, ground);
   }
 
   /** A hit flash where a bullet connects. */
@@ -349,6 +346,26 @@ export class Effects {
   }
 
   /** Fireball + bright core + flat shockwave ring on the ground. */
+  /** The kick of a missile leaving the launcher. */
+  missileLaunch(pos: THREE.Vector3, scale = 1): void {
+    this.missileBursts.launch(pos, scale);
+  }
+
+  /**
+   * A missile (or bomblet) exploding, in the comic style: a white flash, a pink/orange BOOM
+   * that cools into black smoke chunks, smoke puffs, and solid debris thrown out.
+   */
+  missileExplosion(pos: THREE.Vector3, size: number): void {
+    this.missileBursts.boom(pos, size);
+    this.embersBurst(pos, Math.round(4 + size), 8 + size * 2.5);
+    const chunks = Math.round(3 + size);
+    for (let i = 0; i < chunks; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 6 + Math.random() * size * 2;
+      this.debris.emit(pos.x, pos.y, pos.z, Math.cos(a) * s, 10 + Math.random() * 10, Math.sin(a) * s, 1.4, 0.25 + Math.random() * 0.35);
+    }
+  }
+
   explosion(pos: THREE.Vector3, size: number, groundY: number): void {
     this.blasts.spawn(pos, '#ffb347', 0.5, size * 0.2, size, 1);
     this.blasts.spawn(pos, '#fff3c4', 0.22, size * 0.15, size * 0.55, 1);
@@ -378,10 +395,10 @@ export class Effects {
     this.debris.update(dt, this.groundY);
     this.motes.update(dt, focus);
     this.trails.update(dt);
-    this.puffs.update(dt);
     this.blasts.update(dt);
     this.rings.update(dt);
     this.sparks.update(dt);
     this.gunHits.update(dt);
+    this.missileBursts.update(dt);
   }
 }

@@ -7,16 +7,18 @@ import { CameraRig } from './game/CameraRig';
 import { Effects } from './game/Effects';
 import { showFlash } from './game/GunFx';
 import { addOutlines, glow, toon } from './game/materials';
+import { MissileSystem } from './game/Missiles';
 import { BULLET_STYLES, Bullets, type Hittable } from './game/Projectiles';
 import { HOVER_HEIGHT } from './game/Ship';
 import { buildShipDesign } from './game/ShipDesigns';
+import type { World } from './game/World';
 
 /**
- * Gun effects preview (vfx.html): the ship hovering over plain ground, firing its machine gun
- * at three drifting targets, with the game's camera angle, bloom and effect code. For judging
- * the muzzle flash, tracers and hit sparks without playing a mission.
+ * Weapon effects preview (vfx.html): the ship hovering over plain ground, firing its machine
+ * gun and missiles at three drifting targets, with the game's camera angle, bloom and effect
+ * code. For judging the effects without playing a mission.
  *
- * Buttons: ground colour, slow motion, pause. `?manual` stops the clock so a test script can
+ * Buttons: ground colour, gun and missiles on/off, slow motion, pause. `?manual` stops the clock so a test script can
  * step frames with `window.__vfx.step(dt, frames)`.
  */
 
@@ -86,6 +88,8 @@ const targets = [new Target(-9, -34, 0), new Target(4, -44, 2), new Target(13, -
 
 const effects = new Effects(scene, groundY);
 const bullets = new Bullets(scene, effects, BULLET_STYLES.machinegun);
+// Missiles only ask the world for the ground height.
+const missiles = new MissileSystem(scene, { heightAt: groundY } as unknown as World, effects);
 
 const rig = new CameraRig(window.innerWidth / window.innerHeight);
 rig.snapTo(ship.position);
@@ -112,6 +116,10 @@ let time = 0;
 let gunTimer = 0;
 let barrel = 0;
 let groundTimer = 0;
+let missileTimer = 0.3;
+let gunOn = true;
+let missilesOn = true;
+let nextTarget = 0;
 const flashLeft = [0, 0];
 const muzzle = new THREE.Vector3();
 const dir = new THREE.Vector3();
@@ -124,7 +132,7 @@ function step(dt: number): void {
 
   // Machine gun: alternate barrels, aim at each target in turn.
   gunTimer -= dt;
-  while (gunTimer <= 0) {
+  while (gunOn && gunTimer <= 0) {
     gunTimer += 1 / GUN_RATE;
     parts.muzzles[barrel].getWorldPosition(muzzle);
     showFlash(parts.muzzles[barrel]);
@@ -150,6 +158,17 @@ function step(dt: number): void {
 
   rig.camera.getWorldPosition(camPos);
   bullets.update(dt, targets, groundY, camPos);
+
+  // A missile every so often, at the next target, with a random charge (range and blast size).
+  missileTimer -= dt;
+  if (missilesOn && missileTimer <= 0) {
+    missileTimer = 0.9;
+    const t = targets[nextTarget++ % targets.length];
+    const p = t.root.position;
+    const heading = Math.atan2(-(p.x - ship.position.x), -(p.z - ship.position.z));
+    missiles.fire(ship.position, heading, 0.4 + Math.random() * 0.6, t);
+  }
+  missiles.update(dt, targets, camPos);
   effects.update(dt, ship.position);
 }
 
@@ -169,6 +188,14 @@ function button(label: string, onClick: (b: HTMLButtonElement) => void): void {
   ui.appendChild(b);
 }
 for (const [name, color] of Object.entries(GROUNDS)) button(name, () => groundMat.color.set(color));
+button('gun', (b) => {
+  gunOn = !gunOn;
+  b.classList.toggle('on', !gunOn);
+});
+button('missiles', (b) => {
+  missilesOn = !missilesOn;
+  b.classList.toggle('on', !missilesOn);
+});
 button('slow-mo', (b) => {
   speed = speed === 1 ? 0.15 : 1;
   b.classList.toggle('on', speed !== 1);
@@ -185,6 +212,9 @@ Object.assign(window, {
     step(dt: number, frames = 1) {
       for (let i = 0; i < frames; i++) step(dt);
       render();
+    },
+    setGun(on: boolean) {
+      gunOn = on;
     },
     setGround(name: string) {
       groundMat.color.set(GROUNDS[name] ?? name);

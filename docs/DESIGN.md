@@ -131,6 +131,9 @@ the next planet with at least 75% armor.
   way (2026-11-30).
 
 **Rules that came from playtesting:**
+- **Missiles weave, but land where aimed (2026-12-09).** The zig-zag fades in after launch and out
+  before the target, so the aim line still shows where the missile ends up; on the way it can stray
+  up to about 2.4 units either side of the line (less for short shots and Siege Bombs).
 - **Hits are judged on screen.** Guns fire level at flying height; a bullet hits a ground enemy if it
   crosses where that enemy *looks* on screen. Missiles hit anything in their on-screen path, and
   enemy shots hit you when they cross the ship on screen. This lets the ship fly high while combat
@@ -404,13 +407,21 @@ Prices are first guesses and need tuning against real salvage income.
   pilot.
 - **Ships:** the Manta is the owner's own Blender model. Ships are white or blue with twin wing-mounted
   rotors, and their engine flames grow with the throttle.
-- **Machine gun effects (2026-12-09):** traditional orange/yellow, drawn as hard-edged toon bands
-  (cream core, yellow, orange, a see-through red-orange rim), from the owner's Pinterest board
-  (a stylised muzzle-flash tutorial and a 2D FX reel). Muzzle flash: a forward cone with spikes and
-  small curved slashes at the barrel, 4 drawings picked at random, about 3 frames per shot. Tracer:
-  a jagged, tapered streak with a needle tip. Hits: a 4-frame spark star on enemies, a flash and
-  breaking ring on the ground. Only the white-hot core blooms, so the edges stay crisp. Source
-  art is `art/vfx/` (Blender script and `.blend`); preview them on `vfx.html`.
+- **Weapon effects: one comic-book language, a different look per weapon (owner, 2026-12-09).**
+  Every weapon's effects share a Hades-like comic style: sharp, angular, irregular shapes and paths,
+  flat colour in hard bands (no soft gradients), and only the white-hot core glows. **No outlines on
+  effects: only solid objects get outlines.** Within that, each weapon looks clearly different. The
+  source art is in `art/vfx/` (Blender scripts and `.blend` files, one texture sheet per weapon);
+  preview them on `vfx.html`.
+  - **Machine gun:** traditional orange/yellow, from the owner's Pinterest board (a stylised
+    muzzle-flash tutorial and a 2D FX reel). Muzzle flash: a forward cone with spikes and small
+    curved slashes, 4 drawings at random, about 3 frames per shot. Tracer: a jagged, tapered streak
+    with a needle tip. Hits: a 4-frame spark star on enemies, a flash and breaking ring on the ground.
+  - **Missiles (and Swarm Rockets, Siege Bombs, bomblets):** rarer, so more elaborate. The rocket
+    zig-zags in sharp straight legs, side to side and up and down, and its trail follows that path.
+    The trail is mostly yellow and orange, cools into neon pink, and ends in black, broken-up smoke.
+    Comic flame on the rocket, a launch burst, and an 8-frame BOOM (white flash, pink/orange burst,
+    fire cloud with flying shards, cooling into black smoke chunks) with lingering smoke puffs.
 - **Audio:** retro-future synthwave music. Player weapons sound mechanical ("more like actual guns than
   lasers"); enemy weapons sound alien and electronic. Boss music is lower and darker, not faster
   (like a Mario dungeon). The owner plans to supply custom sounds (slots are ready).
@@ -429,9 +440,9 @@ Prices are first guesses and need tuning against real salvage income.
   under about 300 draw calls. Use instancing (a few shared models per planet), GLB with compressed
   meshes, KTX2 textures, about 100 MB of textures in total, and a shared toon palette texture
   rather than realistic texture sets. Today's code-built jungle plants are about 2–2.5k triangles each.
-- **Effects are one texture sheet and one draw call per kind:** the machine gun's flash, tracers and
-  hit sparks all draw from `public/vfx/gun_fx.png` (1024², ~90 KB), with tracers and sparks
-  instanced, because the primary weapon fills the screen.
+- **Effects are one texture sheet per weapon and one draw call per kind of effect:** the machine
+  gun draws from `public/vfx/gun_fx.png` (1024², ~90 KB) and missiles from `public/vfx/missile_fx.png`
+  (~150 KB). Tracers, sparks and bursts are instanced, and all missile trails share one mesh.
 - Far-off enemies are hidden; rooted ones far away also stop thinking.
 - **Dev tools:** `?dev` panel (look, tuning, control layout, skip to planet or boss, reset). URL
   parameters for testing are documented in the README.
@@ -579,3 +590,8 @@ Newest last. Each entry is what was decided and why.
   bullets and sphere flashes. The Manta's gun muzzles moved from under the fans to the nose (the
   hull hid the flash), so bullets now start about 3 units further forward. Scatter and rail keep
   their old look for now; the effects code takes any colour sheet, so they can get their own later.
+- **2026-12-09** Comic missile effects (owner): missiles zig-zag in sharp legs, side to side and up
+  and down, with a trail that follows the path and cools from yellow/orange into neon pink and black
+  smoke; new launch burst, exhaust flame and comic explosion (also used by bomblets). The old soft
+  smoke puffs behind missiles are gone. Rule set by the owner: all weapon effects share a Hades-like
+  comic style but each looks different, and only solid objects get outlines, never effects.
