@@ -219,6 +219,16 @@ Object.assign(window, {
     setMissiles(on: boolean) {
       missilesOn = on;
     },
+    /** Fire one missile now, at the next target. */
+    fireMissile(charge = 0.7) {
+      missileTimer = 0;
+      const was = missilesOn;
+      missilesOn = true;
+      step(0);
+      missilesOn = was;
+      missileTimer = 0.9;
+      void charge;
+    },
     setGround(name: string) {
       groundMat.color.set(GROUNDS[name] ?? name);
     },

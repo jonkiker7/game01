@@ -416,6 +416,15 @@ blender -b --factory-startup --python art/vfx/missile_fx.py
 
 Or edit the `.blend` by hand and render it (F12) over the PNG in `public/vfx/`, keeping the same layout.
 
+The missile model is the same idea: `art/models/missile.py` builds it and exports
+`public/models/missile.glb` (plus an editable `missile.blend`). Its colours come from the materials in
+the file. The glTF exporter needs numpy in Blender's Python; on Debian or Ubuntu that's the
+`python3-numpy` package.
+
+```bash
+blender -b --factory-startup --python art/models/missile.py
+```
+
 ## Code layout
 
 - `src/main.ts`: renderer, lights, and the main loop
@@ -423,6 +432,7 @@ Or edit the `.blend` by hand and render it (F12) over the PNG in `public/vfx/`, 
 - `src/game/ShipDesigns.ts`: the four twin-rotor ship models
 - `designs.html` + `src/designs.ts`: ship design gallery page
 - `vfx.html` + `src/vfx.ts`: weapon effects preview page
+- `src/game/MissileModel.ts`: loads the missile model (`public/models/missile.glb`) and gives it toon shading and outlines
 - `src/game/GunFx.ts`: machine gun muzzle flash, tracers and hit sparks, plus the shared effects material and flipbook sprites
 - `src/game/MissileFx.ts`: missile trails, exhaust flame, launch bursts and explosions
 - `src/game/Input.ts`: touch stick, buttons (MSL doubles as an aim stick), and keyboard

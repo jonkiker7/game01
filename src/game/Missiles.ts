@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Effects } from './Effects';
-import { toon } from './materials';
 import { flickerFlame, missileFlameMesh, MissileTrails } from './MissileFx';
+import { missileModel } from './MissileModel';
 import { type Hittable, rayToVerticalSegment } from './Projectiles';
 import type { World } from './World';
 
@@ -30,6 +30,8 @@ interface Missile {
   end: THREE.Vector3;
   arc: number;
   flame: THREE.Mesh;
+  /** The rocket model (rolls as it flies). */
+  model: THREE.Object3D;
   /** Trail id (see MissileTrails). */
   trail: number;
   /**
@@ -70,19 +72,13 @@ export class MissileSystem {
     private readonly world: World,
     private readonly effects: Effects,
   ) {
-    const body = toon('#efe2c4');
-    const nose = toon('#b8233a');
     this.trails = new MissileTrails(scene);
     for (let i = 0; i < MISSILE_POOL; i++) {
       // Built pointing down +Z so Object3D.lookAt() aims it at its target.
       const obj = new THREE.Group();
-      const tube = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.0, 3, 8), body);
-      tube.rotation.x = Math.PI / 2;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), nose);
-      tip.rotation.x = Math.PI / 2;
-      tip.position.z = 0.85;
+      const model = missileModel();
       const flame = missileFlameMesh();
-      obj.add(tube, tip, flame);
+      obj.add(model, flame);
       obj.visible = false;
       scene.add(obj);
       this.missiles.push({
@@ -95,6 +91,7 @@ export class MissileSystem {
         end: new THREE.Vector3(),
         arc: 0,
         flame,
+        model,
         trail: 0,
         legs: 2,
         knotU: new Float32Array(MAX_LEGS + 1),
@@ -210,6 +207,8 @@ export class MissileSystem {
       if (this.tmp.distanceToSquared(m.obj.position) > 1e-6) m.obj.lookAt(this.tmp);
       this.trails.follow(m.trail, m.obj.position);
       flickerFlame(m.flame);
+      // Comic barrel roll: the fins spin as it weaves.
+      m.model.rotation.z += dt * 9;
 
       // Explode on the first enemy the missile flies into (or over, on screen), not just at the end.
       const hit = u > 0.03 && !m.lob ? this.findHit(this.prev, m.obj.position, enemies, camera) : null;

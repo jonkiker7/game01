@@ -26,13 +26,13 @@ const CELLS = {
 
 // ---------------------------------------------------------------------------- flame
 
-/** Exhaust flame size (in the missile's own units; the model is ~2 long). */
+/** Exhaust flame size (in the missile's own units; the model is ~3 long in the game). */
 const FLAME_LENGTH = 2.4;
 const FLAME_WIDTH = FLAME_LENGTH * 0.5;
 /** Where the flame's base is in its cell (fraction from the left). */
 const FLAME_BASE_U = 0.1;
 /** Where the flame starts on the missile (its tail). */
-const FLAME_AT = -0.7;
+const FLAME_AT = -1.35;
 
 let flameGeos: THREE.BufferGeometry[] | null = null;
 let flameMat: THREE.ShaderMaterial | null = null;
