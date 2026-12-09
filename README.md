@@ -402,18 +402,19 @@ npm run build     # type-check + production build into dist/
 npm run preview   # serve the production build
 ```
 
-## Gun effects
+## Weapon effects
 
-The machine gun's muzzle flash, tracers and hit sparks come from one texture sheet,
-`public/vfx/gun_fx.png`, made in Blender by `art/vfx/gun_fx.py` (the editable `art/vfx/gun_fx.blend`
-is saved next to it). See them firing at `vfx.html` (e.g. `https://jonkiker7.github.io/game01/vfx.html`),
-with buttons for ground colour, slow motion and pause. To remake the sheet after editing the script:
+Each weapon's effects come from one texture sheet in `public/vfx/`, made in Blender by a script in
+`art/vfx/` (the editable `.blend` is saved next to it): `gun_fx` for the machine gun (muzzle flash,
+tracers, hit sparks) and `missile_fx` for missiles (trail, flame, launch burst, explosion, smoke).
+See them firing at `vfx.html` (e.g. `https://jonkiker7.github.io/game01/vfx.html`), with buttons for
+ground colour, gun and missiles on/off, slow motion and pause. To remake a sheet after editing its script:
 
 ```bash
-blender -b --factory-startup --python art/vfx/gun_fx.py
+blender -b --factory-startup --python art/vfx/missile_fx.py
 ```
 
-Or edit the `.blend` by hand and render it (F12) over `public/vfx/gun_fx.png`, keeping the same layout.
+Or edit the `.blend` by hand and render it (F12) over the PNG in `public/vfx/`, keeping the same layout.
 
 ## Code layout
 
@@ -421,10 +422,11 @@ Or edit the `.blend` by hand and render it (F12) over `public/vfx/gun_fx.png`, k
 - `src/game/Ship.ts`: flight handling, weapons state, armor (tuning constants at the top)
 - `src/game/ShipDesigns.ts`: the four twin-rotor ship models
 - `designs.html` + `src/designs.ts`: ship design gallery page
-- `vfx.html` + `src/vfx.ts`: gun effects preview page
-- `src/game/GunFx.ts`: machine gun muzzle flash, tracers and hit sparks (one texture sheet)
+- `vfx.html` + `src/vfx.ts`: weapon effects preview page
+- `src/game/GunFx.ts`: machine gun muzzle flash, tracers and hit sparks, plus the shared effects material and flipbook sprites
+- `src/game/MissileFx.ts`: missile trails, exhaust flame, launch bursts and explosions
 - `src/game/Input.ts`: touch stick, buttons (MSL doubles as an aim stick), and keyboard
-- `src/game/Missiles.ts`: missile flight, range, and splash damage
+- `src/game/Missiles.ts`: missile flight (with its zig-zag weave), range, and splash damage
 - `src/game/Projectiles.ts`: player bullets and enemy orbs (instanced, one draw call each)
 - `src/game/Enemies.ts`: turret towers, drones, and spawning (enemies only fire while on screen)
 - `src/game/Effects.ts`: pooled smoke, explosions, shockwaves, sparks, embers, debris, and floating motes

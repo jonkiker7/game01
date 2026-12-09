@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Effects } from './Effects';
-import { glow, toon } from './materials';
+import { toon } from './materials';
+import { flickerFlame, missileFlameMesh, MissileTrails } from './MissileFx';
 import { type Hittable, rayToVerticalSegment } from './Projectiles';
 import type { World } from './World';
 
@@ -16,6 +17,8 @@ export const MISSILE_LOCK_REACH = 4;
 const PROXIMITY = 1.2;
 /** Positions checked per frame, so a fast missile can't skip past a small drone between frames. */
 const SUBSTEPS = 4;
+/** Most legs a missile's zig-zag can have. */
+const MAX_LEGS = 8;
 
 interface Missile {
   obj: THREE.Group;
@@ -26,7 +29,17 @@ interface Missile {
   start: THREE.Vector3;
   end: THREE.Vector3;
   arc: number;
-  puffTimer: number;
+  flame: THREE.Mesh;
+  /** Trail id (see MissileTrails). */
+  trail: number;
+  /**
+   * The weave: a zig-zag of straight legs, side to side and up and down. Corner i is at
+   * progress knotU[i], with offsets side[i] and up[i] (before the fade-in/out envelope).
+   */
+  legs: number;
+  knotU: Float32Array;
+  side: Float32Array;
+  up: Float32Array;
   target: Hittable | null;
   /** A lobbed Siege Bomb (lands, no proximity fuse). */
   lob: boolean;
@@ -36,6 +49,8 @@ const MISSILE_POOL = 12;
 
 /**
  * Missiles fly in a shallow arc to the end of the aim line and explode with splash damage.
+ * On the way they weave in a comic zig-zag (sharp straight legs, side to side and up and down)
+ * that fades out at both ends, so they still leave the launcher cleanly and land where aimed.
  * Pooled (created once, reused) so firing never stutters on phones.
  */
 export class MissileSystem {
@@ -48,6 +63,7 @@ export class MissileSystem {
   private readonly sample = new THREE.Vector3();
   private readonly ray = new THREE.Vector3();
   private readonly hitPoint = new THREE.Vector3();
+  private readonly trails: MissileTrails;
 
   constructor(
     scene: THREE.Scene,
@@ -56,7 +72,7 @@ export class MissileSystem {
   ) {
     const body = toon('#efe2c4');
     const nose = toon('#b8233a');
-    const flame = glow('#ffb347');
+    this.trails = new MissileTrails(scene);
     for (let i = 0; i < MISSILE_POOL; i++) {
       // Built pointing down +Z so Object3D.lookAt() aims it at its target.
       const obj = new THREE.Group();
@@ -65,10 +81,8 @@ export class MissileSystem {
       const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), nose);
       tip.rotation.x = Math.PI / 2;
       tip.position.z = 0.85;
-      const fire = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), flame);
-      fire.scale.set(1, 1, 2.5);
-      fire.position.z = -0.9;
-      obj.add(tube, tip, fire);
+      const flame = missileFlameMesh();
+      obj.add(tube, tip, flame);
       obj.visible = false;
       scene.add(obj);
       this.missiles.push({
@@ -80,7 +94,12 @@ export class MissileSystem {
         start: new THREE.Vector3(),
         end: new THREE.Vector3(),
         arc: 0,
-        puffTimer: 0,
+        flame,
+        trail: 0,
+        legs: 2,
+        knotU: new Float32Array(MAX_LEGS + 1),
+        side: new Float32Array(MAX_LEGS + 1),
+        up: new Float32Array(MAX_LEGS + 1),
         target: null,
         lob: false,
       });
@@ -97,6 +116,7 @@ export class MissileSystem {
       m.obj.visible = false;
       m.target = null;
     }
+    this.trails.clear();
   }
 
   /** Upgrade multiplier on blast size (affects the explosion effect too). */
@@ -141,10 +161,33 @@ export class MissileSystem {
     }
     m.power = charge;
     m.t = 0;
-    m.puffTimer = 0;
+    this.planWeave(m, range, lob);
     m.active = true;
     m.obj.visible = true;
     m.obj.position.copy(m.start);
+    m.trail = this.trails.start(m.start, lob ? 5.5 : 3.4 + charge * 1.4);
+    this.effects.missileLaunch(m.start, lob ? 1.5 : 1);
+  }
+
+  /**
+   * Plans the zig-zag: about one leg per 5 units of range, corners at uneven spacing, swinging
+   * side to side with uneven sizes, and up and down on its own pattern.
+   */
+  private planWeave(m: Missile, range: number, lob: boolean): void {
+    const legs = Math.max(2, Math.min(MAX_LEGS, Math.round(range / 5)));
+    m.legs = legs;
+    const amp = Math.min(2.4, 0.6 + range * 0.05) * (lob ? 0.5 : 1);
+    let sideSign = Math.random() < 0.5 ? -1 : 1;
+    let upSign = Math.random() < 0.5 ? -1 : 1;
+    for (let i = 0; i <= legs; i++) {
+      const even = i / legs;
+      m.knotU[i] = i === 0 || i === legs ? even : even + (Math.random() - 0.5) * (0.6 / legs);
+      m.side[i] = sideSign * amp * (0.45 + Math.random() * 0.55);
+      m.up[i] = upSign * amp * 0.6 * (0.3 + Math.random() * 0.7);
+      sideSign = -sideSign;
+      // Up and down doesn't flip every corner, so the two weaves don't line up.
+      if (Math.random() < 0.7) upSign = -upSign;
+    }
   }
 
   /**
@@ -165,12 +208,8 @@ export class MissileSystem {
       this.pointOnPath(m, u, m.obj.position);
       this.pointOnPath(m, Math.min(1, u + 0.02), this.tmp);
       if (this.tmp.distanceToSquared(m.obj.position) > 1e-6) m.obj.lookAt(this.tmp);
-
-      m.puffTimer -= dt;
-      if (m.puffTimer <= 0) {
-        m.puffTimer = 0.025;
-        this.effects.smoke(m.obj.position, 1.5 + m.power * 0.8);
-      }
+      this.trails.follow(m.trail, m.obj.position);
+      flickerFlame(m.flame);
 
       // Explode on the first enemy the missile flies into (or over, on screen), not just at the end.
       const hit = u > 0.03 && !m.lob ? this.findHit(this.prev, m.obj.position, enemies, camera) : null;
@@ -180,6 +219,7 @@ export class MissileSystem {
         this.detonate(m, m.end);
       }
     }
+    this.trails.update(dt, camera);
   }
 
   /**
@@ -223,13 +263,28 @@ export class MissileSystem {
     m.obj.visible = false;
     m.target = null;
     const pos = this.tmp.copy(at);
-    this.effects.explosion(pos, missileBlastRadius(m.power) * this.radiusMul, this.world.heightAt(pos.x, pos.z));
+    this.trails.end(m.trail, pos);
+    this.effects.missileExplosion(pos, missileBlastRadius(m.power) * this.radiusMul);
     this.onExplode?.(pos, m.power);
   }
 
-  /** Straight line from start to end, lifted by a sine arc. */
+  /** Straight line from start to end, lifted by a sine arc, plus the zig-zag weave. */
   private pointOnPath(m: Missile, u: number, out: THREE.Vector3): void {
     out.lerpVectors(m.start, m.end, u);
     out.y += Math.sin(u * Math.PI) * m.arc;
+    // Which leg of the zig-zag, and how far along it (straight legs make sharp corners).
+    let i = 0;
+    while (i < m.legs - 1 && u > m.knotU[i + 1]) i++;
+    const k = Math.min(1, Math.max(0, (u - m.knotU[i]) / (m.knotU[i + 1] - m.knotU[i] || 1)));
+    const side = m.side[i] + (m.side[i + 1] - m.side[i]) * k;
+    const up = m.up[i] + (m.up[i + 1] - m.up[i]) * k;
+    // Fade in from the launcher and out onto the target.
+    const env = Math.min(1, Math.sin(u * Math.PI) * 2.2);
+    const dx = m.end.x - m.start.x;
+    const dz = m.end.z - m.start.z;
+    const len = Math.hypot(dx, dz) || 1;
+    out.x += (-dz / len) * side * env;
+    out.z += (dx / len) * side * env;
+    out.y += up * env;
   }
 }

@@ -984,7 +984,7 @@ function simulate(dt: number): void {
     bomblets.splice(i, 1);
     const st = ship.stats;
     bombletPos.set(bm.x, bm.y, bm.z);
-    effects.explosion(bombletPos, 2.8 * st.missileRadiusMul, world.heightAt(bm.x, bm.z));
+    effects.missileExplosion(bombletPos, 2.8 * st.missileRadiusMul);
     enemies.damageAt(bombletPos, 3.5 * st.missileRadiusMul, 22 * st.missileDamageMul, (t, amt) => combat.hit(t, amt, 'bomblet'));
     rig.kick(0, 0.2);
     audio.play('explosionSmall', { volume: 0.6 });
