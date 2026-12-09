@@ -456,6 +456,15 @@ Prices are first guesses and need tuning against real salvage income.
     from `public/models/missile.glb`.
     Comic flame on the rocket, a launch burst, and an 8-frame BOOM (white flash, pink/orange burst,
     fire cloud with flying shards, cooling into black smoke chunks) with lingering smoke puffs.
+  - **Each missile weapon has its own rocket and effects (owner, 2026-12-09),** same family look
+    and element colours, from `art/vfx/ordnance_fx.py` and the models in `art/models/missile.py`:
+    - **Swarm Rockets:** slim three-finned darts with quick, tight zig-zags, a thin dashed trail of
+      diamonds and small 4-point sparkle pops instead of a full BOOM (a volley stays light).
+    - **Cluster Bomb:** a fat banded canister with the missile trail and BOOM; you see its bomblets
+      thrown out of the blast, spinning, and each goes off in a quick POP with rays and a ring.
+    - **Siege Bomb:** a heavy teardrop bomb with box fins, no motor flame, a lazy wobble and a thick
+      lumpy smoke trail; it lands in the BOOM plus a jagged ground slam and a broken shockwave
+      ring with flying rocks.
 - **Audio:** retro-future synthwave music. Player weapons sound mechanical ("more like actual guns than
   lasers"); enemy weapons sound alien and electronic. Boss music is lower and darker, not faster
   (like a Mario dungeon). The owner plans to supply custom sounds (slots are ready).
@@ -475,8 +484,9 @@ Prices are first guesses and need tuning against real salvage income.
   meshes, KTX2 textures, about 100 MB of textures in total, and a shared toon palette texture
   rather than realistic texture sets. Today's code-built jungle plants are about 2–2.5k triangles each.
 - **Effects are one texture sheet per weapon and one draw call per kind of effect:** the machine
-  gun draws from `public/vfx/gun_fx.png` (1024², ~100 KB) and missiles from `public/vfx/missile_fx.png`
-  (~150 KB). Tracers, sparks, bursts and missile models are instanced, and all missile trails share one mesh;
+  gun draws from `public/vfx/gun_fx.png` (1024², ~100 KB), missiles from `public/vfx/missile_fx.png`
+  (~150 KB) and the Swarm, Cluster and Siege extras from `public/vfx/ordnance_fx.png`. Each rocket
+  kind is one instanced mesh plus its outline, drawn only while one is flying. Tracers, sparks, bursts and missile models are instanced, and all missile trails share one mesh;
   when several explosions go off at once the extras draw less (see `Effects.missileExplosion`).
 - Far-off enemies are hidden; rooted ones far away also stop thinking.
 - **Dev tools:** `?dev` panel (look, tuning, control layout, skip to planet or boss, reset). URL
@@ -662,3 +672,8 @@ Newest last. Each entry is what was decided and why.
   like fire or cryo. The machine gun's muzzle flash is ~40% bigger, lasts twice as long (0.1 s)
   and draws over the hull, and the missile launch burst is bigger and slower (owner: couldn't
   see them).
+- **2026-12-09** Swarm Rockets, Cluster Bomb and Siege Bomb get their own rockets and effects (owner:
+  every weapon similar in feel but visually different). Swarm: slim darts, tight fast zig-zags, a
+  dashed trail and sparkle pops. Cluster: a fat canister whose bomblets are thrown out visibly and
+  POP. Siege: a heavy finned bomb with a smoky trail and a ground slam with a shockwave ring.
+  Bomblets now go off 0.2-0.45 s after the blast (was 0.12-0.37 s) so you can see them fly.

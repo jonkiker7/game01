@@ -646,13 +646,14 @@ ship.onMissile = (charge, heading) => {
     for (let i = 0; i < count; i++) {
       const t = targets.length ? targets[i % targets.length] : null;
       const spread = heading + (i - (count - 1) / 2) * 0.22;
-      missiles.fire(p, spread, 0.12 + charge * 0.2, t);
+      missiles.fire(p, spread, 0.12 + charge * 0.2, t, 'swarm');
     }
   } else if (ship.stats.secondary === 'bomb') {
     // Siege Bomb (Atlas): lobbed high onto the ground where you aim (or where the locked enemy is).
-    missiles.fire(p, heading, charge, missileLock(charge, heading), true);
+    missiles.fire(p, heading, charge, missileLock(charge, heading), 'bomb');
   } else {
-    missiles.fire(p, heading, charge, missileLock(charge, heading));
+    const kind = ship.stats.secondary === 'cluster' ? 'cluster' : 'missile';
+    missiles.fire(p, heading, charge, missileLock(charge, heading), kind);
   }
   rig.kick(1 + charge * 2, 0.15);
   audio.play('missile', { pitch: 1.15 - charge * 0.3 });
@@ -713,7 +714,11 @@ missiles.onExplode = (pos, power) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.8;
       const r = spreadR * (0.55 + Math.random() * 0.45);
-      bomblets.push({ x: pos.x + Math.cos(a) * r, y: pos.y, z: pos.z + Math.sin(a) * r, t: 0.12 + Math.random() * 0.25 });
+      const b = { x: pos.x + Math.cos(a) * r, y: pos.y, z: pos.z + Math.sin(a) * r, t: 0.2 + Math.random() * 0.25 };
+      bomblets.push(b);
+      // You see each bomblet thrown out of the blast, spinning, before it goes off.
+      bombletPos.set(b.x, b.y, b.z);
+      effects.bombletToss(pos, bombletPos, b.t);
     }
   }
   rig.kick(0, 0.5 + power * 0.9);
@@ -985,7 +990,7 @@ function simulate(dt: number): void {
     bomblets.splice(i, 1);
     const st = ship.stats;
     bombletPos.set(bm.x, bm.y, bm.z);
-    effects.missileExplosion(bombletPos, 2.8 * st.missileRadiusMul);
+    effects.missileExplosion(bombletPos, 2.8 * st.missileRadiusMul, 'bomblet');
     enemies.damageAt(bombletPos, 3.5 * st.missileRadiusMul, 22 * st.missileDamageMul, (t, amt) => combat.hit(t, amt, 'bomblet'));
     rig.kick(0, 0.2);
     audio.play('explosionSmall', { volume: 0.6 });

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GUN_LOOK, GunHits, PRIMARY_LOOKS, type WeaponLook } from './GunFx';
 import { MissileBursts } from './MissileFx';
+import type { MissileKind } from './MissileModel';
+import { OrdnanceBursts } from './OrdnanceFx';
 import { GLOW, glow, toon } from './materials';
 import { mulberry32 } from './math';
 
@@ -208,6 +210,7 @@ export class Effects {
   /** Each gun's hit effects (from its own sheet). */
   private readonly gunHits = new Map<WeaponLook, GunHits>();
   private readonly missileBursts: MissileBursts;
+  private readonly ordnance: OrdnanceBursts;
   private readonly tmp = new THREE.Vector3();
   private readonly bolts: THREE.Mesh[] = [];
   private nextBolt = 0;
@@ -233,6 +236,7 @@ export class Effects {
     this.debris = new Particles(scene, new THREE.DodecahedronGeometry(1, 0), toon('#2c1533'), 90, 38);
     this.motes = new Motes(scene);
     this.missileBursts = new MissileBursts(scene);
+    this.ordnance = new OrdnanceBursts(scene);
     // Lightning bolts: ribbons of 8 segments, reused.
     for (let i = 0; i < 16; i++) {
       const segs = 8;
@@ -366,13 +370,31 @@ export class Effects {
   private boomLoad = 0;
   private launchLoad = 0;
 
+  /** A Cluster bomblet thrown from `from`, spinning through the air to land at `to` in `t` s. */
+  bombletToss(from: THREE.Vector3, to: THREE.Vector3, t: number): void {
+    this.ordnance.bomblet(from, to, t);
+  }
+
   /**
-   * A missile (or bomblet) exploding, in the comic style: a white flash, a pink/orange BOOM
-   * that cools into black smoke chunks, smoke puffs, and solid debris thrown out.
+   * A missile exploding, in the comic style. Each kind has its own look:
+   *  - missile / cluster canister: a white flash, a pink/orange BOOM that cools into black smoke
+   *    chunks, smoke puffs, and solid debris thrown out.
+   *  - swarm: a small 4-point sparkle pop (a volley is many of them, so it stays light).
+   *  - bomblet: a quick POP with rays and a ring.
+   *  - bomb (Siege Bomb): the BOOM plus a jagged ground slam and a broken shockwave ring.
    */
-  missileExplosion(pos: THREE.Vector3, size: number): void {
+  missileExplosion(pos: THREE.Vector3, size: number, kind: MissileKind | 'bomblet' = 'missile'): void {
     const crowd = this.boomLoad;
+    if (kind === 'swarm' || kind === 'bomblet') {
+      this.boomLoad += 0.5;
+      if (kind === 'swarm') this.ordnance.swarmPop(pos, size);
+      else this.ordnance.clusterPop(pos, size);
+      const share = 1 / (1 + crowd);
+      this.embersBurst(pos, Math.round((2 + size) * share), 6 + size * 2);
+      return;
+    }
     this.boomLoad += 1;
+    if (kind === 'bomb') this.ordnance.siegeSlam(pos, size);
     if (crowd < 1) {
       this.missileBursts.boom(pos, size);
     } else {
@@ -432,5 +454,6 @@ export class Effects {
     this.sparks.update(dt);
     for (const hits of this.gunHits.values()) hits.update(dt);
     this.missileBursts.update(dt);
+    this.ordnance.update(dt);
   }
 }

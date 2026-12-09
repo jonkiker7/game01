@@ -5,7 +5,7 @@ import type { FxElement } from './GunFx';
 import { outlineInstanced, rimToon } from './materials';
 
 /**
- * The missile model: a faceted comic rocket made in Blender (art/models/missile.py, with the
+ * The missile models: faceted comic rocket made in Blender (art/models/missile.py, with the
  * .blend next to it), loaded from public/models/missile.glb. It points down +Z, and is about
  * 2.3 units long with its nozzle at z = -1.05 (drawn 1.35x that in the game).
  *
@@ -18,7 +18,8 @@ import { outlineInstanced, rimToon } from './materials';
  * as one missile).
  */
 
-const URL = './models/missile.glb';
+/** The rocket kinds, each its own model in public/models/<kind>.glb (art/models/missile.py). */
+export type MissileKind = 'missile' | 'swarm' | 'cluster' | 'bomb';
 
 /** The model is drawn this much bigger than the file, so it reads from the game's high camera. */
 const SCALE = 1.35;
@@ -45,8 +46,9 @@ export class MissileModels {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly max: number,
+    kind: MissileKind = 'missile',
   ) {
-    new GLTFLoader().load(URL, (gltf) => this.build(gltf.scene));
+    new GLTFLoader().load(`./models/${kind}.glb`, (gltf) => this.build(gltf.scene));
   }
 
   /** One rocket's transform holder: aim, roll and place it, then pass it to `draw` each frame. */
@@ -130,6 +132,7 @@ export class MissileModels {
   end(): void {
     if (!this.mesh || !this.line) return;
     this.mesh.count = this.line.count = this.count;
+    this.mesh.visible = this.line.visible = this.count > 0;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
