@@ -8,8 +8,11 @@ export const TUNING = {
    * health, so each fight is a duel with time to rest in between. Set both to 1 to go back.
    */
   enemies: {
-    count: 0.5, // × wave sizes and rates, hives, plants, waiting enemies, packs, squads, saboteurs
+    count: 0.5, // × wave sizes and rates, hives, plants, waiting enemies, packs, squads
     health: 2, // × each enemy's health
+    flyerHealth: 2, // flyers (drones, swarmers, Lancers, Snipers, Mine Layers, Vultures, Owls): × this on top
+    towerHealth: 0.75, // hives and rooted plants (Thornbloom, Sporecap, Pulsar): × this on top
+    healDrops: 0.5, // × each enemy's chance to drop a healing orb (upgrades' bonus unchanged)
   },
   ship: {
     maxSpeed: 52, // units per second at full stick

@@ -731,7 +731,7 @@ enemies.onKill = (kind, pos, enemy) => {
   coach.notify('kill');
   combat.onKill(enemy, pos, world.heightAt(pos.x, pos.z));
   // Sometimes a wreck drops a healing orb that floats up to flying height.
-  if (Math.random() < enemy.dropChance + ship.stats.dropBonus) {
+  if (Math.random() < enemy.dropChance * TUNING.enemies.healDrops + ship.stats.dropBonus) {
     enemies.projectToPlane(pos, pickupTarget);
     pickups.drop(pos, pickupTarget);
   }

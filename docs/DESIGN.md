@@ -267,11 +267,14 @@ planets doesn't slow the game down; keep each planet's draw cost within the jung
 
 **Fewer, tougher enemies (trial since 2026-12-09).** Every count below is halved and every enemy has
 double health: wave caps (and waves arrive half as often), hives, garden plants, desert Pulsars and
-waiting enemies, swarmer packs (3, not 5), warm-up drone squads, saboteurs and the Hive's swarmers.
+waiting enemies, swarmer packs (3, not 5), warm-up drone squads and the Hive's swarmers. Saboteurs
+still come in pairs. On top of the doubling, flyers have 2× again (4× their base health) and towers
+(hives and rooted plants) ×0.75 (1.5× their base). Healing orbs drop half as often (upgrade bonuses
+unchanged).
 Bosses and mission objectives (the big hive, the fortress and its pylons) are unchanged, and so is
 how hard enemies hit. The owner felt like they were "in a field of bullets"; the aim is to fight each
-enemy in turn, with time to rest between fights. Both numbers live in `TUNING.enemies` (count 0.5,
-health 2): set them to 1 to undo it.
+enemy in turn, with time to rest between fights. The numbers live in `TUNING.enemies` (count 0.5,
+health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo it.
 
 | Enemy | Role | Notes |
 |---|---|---|
@@ -714,3 +717,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-09** Trial: half as many enemies everywhere, each with double health (bosses and mission
   objectives unchanged). Fights felt like a field of bullets; the aim is one enemy at a time with
   rests in between. The owner may revert it: `TUNING.enemies` count and health back to 1.
+- **2026-12-09** Trial tuned after play: flyers twice as tough again, towers (hives, plants) at 75%,
+  healing orbs drop half as often, and saboteurs back to pairs (one at a time made Defend and Escort
+  too easy). The trial felt better; flyers went down too fast and towers were the slog.

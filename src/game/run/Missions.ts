@@ -795,7 +795,7 @@ class Defend extends Mission {
     for (let i = this.saboteurs.length - 1; i >= 0; i--) if (!this.saboteurs[i].alive) this.saboteurs.splice(i, 1);
     if (this.spawnTimer <= 0 && this.timer > 3) {
       this.spawnTimer = 6;
-      for (let i = 0; i < fewer(2); i++) {
+      for (let i = 0; i < 2; i++) { // always a pair (not thinned by TUNING.enemies.count)
         const a = Math.random() * Math.PI * 2;
         const e = new Saboteur(this.hpMul, () => this.pos, (amount) => this.drain(amount));
         this.saboteurs.push(e);
@@ -998,7 +998,7 @@ class Escort extends Mission {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && this.progress < 0.95) {
       this.spawnTimer = 5.5;
-      for (let i = 0; i < fewer(2); i++) {
+      for (let i = 0; i < 2; i++) { // always a pair (not thinned by TUNING.enemies.count)
         const a = Math.random() * Math.PI * 2;
         const e = new Saboteur(this.hpMul, () => this.convoyTarget(), (amount) => this.drain(amount));
         this.saboteurs.push(e);
