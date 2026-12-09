@@ -720,3 +720,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-09** Trial tuned after play: flyers twice as tough again, towers (hives, plants) at 75%,
   healing orbs drop half as often, and saboteurs back to pairs (one at a time made Defend and Escort
   too easy). The trial felt better; flyers went down too fast and towers were the slog.
+- **2026-12-09** "SHIP FULL!" moved from under the objective panel to the bottom centre of the screen,
+  bigger and blinking. It was hard to notice up in the corner.
