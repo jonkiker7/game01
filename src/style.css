@@ -136,8 +136,8 @@ body {
   --size: 0.85;
 }
 #btn-missile {
-  right: 159px;
-  bottom: 54px;
+  right: 162px;
+  bottom: 16px;
   --tilt: -15deg;
 }
 /* The four dash buttons: crescents in a ring around GUN, each bulging the way it dashes
@@ -283,8 +283,8 @@ body {
 }
 
 #btn-special {
-  right: 207px;
-  bottom: 4px;
+  right: 240px;
+  bottom: 0px;
   --tilt: -12deg;
   --size: 0.85;
   width: 52px;
@@ -586,8 +586,8 @@ body {
 /* ---------- Missile ammo pips around the MSL button ---------- */
 #msl-pips {
   position: absolute;
-  right: 159px;
-  bottom: 54px;
+  right: 162px;
+  bottom: 16px;
   width: 58px;
   height: 58px;
   pointer-events: none;

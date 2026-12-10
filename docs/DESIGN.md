@@ -754,3 +754,5 @@ Newest last. Each entry is what was decided and why.
   95 → 115 and they slow down less during the dodge. The owner found them underwhelming, not enough
   to get clear of attacks.
 - **2026-12-10** Default layout updated to the owner's tweak: bigger dash crescents (1.55–1.6×).
+- **2026-12-10** Default layout: MSL moved down beside the dash ring and NOVA further left, per the
+  owner's layout.
