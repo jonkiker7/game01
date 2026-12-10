@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from 'three';
 
 /**
  * Tally marks: groups of four upright strokes with a fifth slashed across. `partial` (0..1) draws
@@ -15,7 +15,7 @@ export function drawTally(
   perRow = 10,
 ): void {
   c.strokeStyle = color;
-  c.lineCap = "round";
+  c.lineCap = 'round';
   c.lineWidth = Math.max(2, size * 0.09);
   const gap = size * 0.28; // between strokes
   const groupW = gap * 3 + size * 0.75; // a group of five and the space after it
@@ -53,7 +53,7 @@ const BOARD_MARKS = 70;
  */
 export class RunLogSign {
   readonly root = new THREE.Group();
-  private readonly canvas = document.createElement("canvas");
+  private readonly canvas = document.createElement('canvas');
   private readonly texture: THREE.CanvasTexture;
 
   constructor() {
@@ -70,7 +70,7 @@ export class RunLogSign {
     );
     screen.userData.noOutline = true;
     screen.userData.noHalo = true;
-    const frameMat = new THREE.MeshToonMaterial({ color: "#e2733a" });
+    const frameMat = new THREE.MeshToonMaterial({ color: '#e2733a' });
     const bar = (w: number, h: number, x: number, y: number) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), frameMat);
       m.position.set(x, y, -0.06);
@@ -87,29 +87,29 @@ export class RunLogSign {
 
   /** `beatOn`: the run you first beat the game on (0 = not yet, or not recorded). */
   draw(runs: number, wins: number, beatGame: boolean, beatOn: number): void {
-    const c = this.canvas.getContext("2d")!;
+    const c = this.canvas.getContext('2d')!;
     const { width: w, height: h } = this.canvas;
-    c.fillStyle = "#1d2a22"; // a chalkboard
+    c.fillStyle = '#1d2a22'; // a chalkboard
     c.fillRect(0, 0, w, h);
-    c.fillStyle = "rgba(255, 255, 255, 0.03)";
+    c.fillStyle = 'rgba(255, 255, 255, 0.03)';
     for (let i = 0; i < 40; i++)
       c.fillRect((i * 263) % w, (i * 151) % h, 90, 2);
 
-    c.textBaseline = "middle";
-    c.textAlign = "center";
-    c.fillStyle = "#f2c46d";
-    c.font = "900 66px Georgia, serif";
-    c.fillText("SORTIE LOG", w / 2, 58);
-    c.fillStyle = "rgba(242, 196, 109, 0.45)";
+    c.textBaseline = 'middle';
+    c.textAlign = 'center';
+    c.fillStyle = '#f2c46d';
+    c.font = '900 66px Georgia, serif';
+    c.fillText('SORTIE LOG', w / 2, 58);
+    c.fillStyle = 'rgba(242, 196, 109, 0.45)';
     c.fillRect(60, 102, w - 120, 4);
 
-    c.textAlign = "left";
-    c.fillStyle = "#efe9f7";
-    c.font = "800 56px Georgia, serif";
-    c.fillText("RUNS FLOWN", 60, 170);
-    c.textAlign = "right";
-    c.fillStyle = "#6ff7ff";
-    c.font = "900 104px Georgia, serif";
+    c.textAlign = 'left';
+    c.fillStyle = '#efe9f7';
+    c.font = '800 56px Georgia, serif';
+    c.fillText('RUNS FLOWN', 60, 170);
+    c.textAlign = 'right';
+    c.fillStyle = '#6ff7ff';
+    c.font = '900 104px Georgia, serif';
     c.fillText(String(runs), w - 60, 172);
 
     drawTally(
@@ -119,23 +119,23 @@ export class RunLogSign {
       80,
       240,
       70,
-      "rgba(255, 255, 255, 0.88)",
+      'rgba(255, 255, 255, 0.88)',
       7,
     );
     if (runs === 0) {
-      c.textAlign = "center";
-      c.fillStyle = "rgba(255, 255, 255, 0.45)";
-      c.font = "italic 600 44px Georgia, serif";
-      c.fillText("No sorties yet", w / 2, 300);
+      c.textAlign = 'center';
+      c.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      c.font = 'italic 600 44px Georgia, serif';
+      c.fillText('No sorties yet', w / 2, 300);
     }
 
-    c.fillStyle = "rgba(242, 196, 109, 0.45)";
+    c.fillStyle = 'rgba(242, 196, 109, 0.45)';
     c.fillRect(60, h - 108, w - 120, 4);
-    c.textAlign = "center";
-    c.font = "800 52px Georgia, serif";
+    c.textAlign = 'center';
+    c.font = '800 52px Georgia, serif';
     if (beatGame) {
-      c.fillStyle = "#f2c46d";
-      const first = beatOn > 0 ? `BEATEN ON RUN #${beatOn}` : "GAME BEATEN";
+      c.fillStyle = '#f2c46d';
+      const first = beatOn > 0 ? `BEATEN ON RUN #${beatOn}` : 'GAME BEATEN';
       c.fillText(
         wins > 1 ? `${first}  ·  WINS: ${wins}` : first,
         w / 2,
@@ -143,8 +143,8 @@ export class RunLogSign {
         w - 100,
       );
     } else {
-      c.fillStyle = "rgba(255, 255, 255, 0.55)";
-      c.fillText("NOT BEATEN YET", w / 2, h - 54);
+      c.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      c.fillText('NOT BEATEN YET', w / 2, h - 54);
     }
     this.texture.needsUpdate = true;
   }
