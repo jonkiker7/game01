@@ -120,7 +120,7 @@ the next planet with at least 75% armor.
 - **MSL (missile):** hold to charge, drag to aim; an aim line grows with the charge (inspired by Hades'
   bow). Short charge = close range, almost in front of the ship. 3 missiles carried, each
   recharging in 5 s one after another, shown as pips around the button.
-- **Dashes:** a blue ring around GUN (it follows GUN in the layout editor); tap anywhere on it to
+- **Dashes:** a blue ring around GUN (it moves and resizes on its own in the layout editor); tap anywhere on it to
   dash that way *on screen*, at any angle. How the ship moves depends on its facing (it keeps facing its aim):
   within 45° of the nose it's the long, fast **boost** (160 speed); within 45° of the tail a quick
   **backflip** (the ship loops nose-up over the top); otherwise a **barrel roll** to that side. The
@@ -789,3 +789,5 @@ Newest last. Each entry is what was decided and why.
   Quarters, so players know how many runs they've flown and how many it took to beat the game.
 - **2026-12-10** Rook's shop has a "Sell Back All Upgrades" row: every permanent upgrade returns 75%
   of what it cost (two taps to confirm), so players can respec without losing all their salvage.
+- **2026-12-10** The dash ring is no longer tied to GUN: it's its own item (DASH RING) in the layout
+  editor, moved and resized about its own middle. Owner's layout: MSL 1.35× at 181/39, NOVA 1.15× at 271/8.
