@@ -47,7 +47,7 @@ function write(id: string, p: Placement): void {
   e.style.bottom = `${Math.round(p.bottom)}px`;
   if (ROLLS.includes(id)) e.style.transformOrigin = '50% 50%';
   if (id === 'msl-pips') {
-    e.style.transform = `scale(${p.size})`; // the pips stay upright
+    e.style.setProperty('--size', String(p.size)); // the pips scale (in CSS) but stay upright
   } else {
     e.style.setProperty('--tilt', `${p.tilt}deg`);
     e.style.setProperty('--size', String(p.size));

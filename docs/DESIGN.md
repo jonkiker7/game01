@@ -768,3 +768,4 @@ Newest last. Each entry is what was decided and why.
   follows GUN's place and size. Facing still picks boost, roll or backflip.
 - **2026-12-10** Dash ring made thinner (inner edge moved out) so there's a clear gap between it and
   GUN.
+- **2026-12-10** Default layout: MSL bigger (1.3×), MSL and NOVA nudged, per the owner's layout.
