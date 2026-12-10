@@ -598,11 +598,19 @@ const input = new Input({
   stickZone: $('stick-zone'),
   stickBase: $('stick-base'),
   stickKnob: $('stick-knob'),
-  buttons: { gun: $('btn-gun'), missile: $('btn-missile'), boost: $('btn-boost'), special: $('btn-special'), rollL: $('btn-roll-l'), rollR: $('btn-roll-r') },
+  buttons: {
+    gun: $('btn-gun'),
+    missile: $('btn-missile'),
+    special: $('btn-special'),
+    dashU: $('btn-dash-u'),
+    dashD: $('btn-dash-d'),
+    dashL: $('btn-dash-l'),
+    dashR: $('btn-dash-r'),
+  },
 });
 
 // ---------- Events ----------
-// Ramjet upgrade: each boost damages every enemy it passes through, once.
+// Ramjet upgrade: each dash damages every enemy it passes through, once.
 const rammed = new Set<object>();
 ship.onBoost = () => {
   rammed.clear();
@@ -614,6 +622,7 @@ ship.onBoost = () => {
   fireBoostCharge();
 };
 ship.onRoll = (dir) => {
+  rammed.clear();
   audio.play('roll', { pan: dir * 0.5 });
   coach.notify('roll');
   fireBoostCharge();
@@ -918,11 +927,10 @@ const enginePos = new THREE.Vector3();
 let perfTime = 0;
 let perfFrames = 0;
 let elapsed = 0;
-const boostBtn = $('btn-boost');
+const dashBtns = [$('btn-dash-u'), $('btn-dash-d'), $('btn-dash-l'), $('btn-dash-r')];
 const boostCharges = document.createElement('span');
 boostCharges.className = 'charges';
-boostBtn.appendChild(boostCharges);
-const rollBtns = [$('btn-roll-l'), $('btn-roll-r')];
+dashBtns[0].appendChild(boostCharges);
 const specialBtn = $('btn-special');
 const aimLead = new THREE.Vector2();
 const camTarget = new THREE.Vector3();
@@ -966,8 +974,8 @@ function simulate(dt: number): void {
     if (coach.active && ship.alive) coach.update(ship.root.position.x, ship.root.position.z);
     updateGun(dt);
   }
-  // Ramjet: damage enemies the ship boosts through.
-  if (ship.isBoosting && ship.stats.ramDamage > 0) {
+  // Ramjet: damage enemies the ship dashes through.
+  if (ship.isDashing && ship.stats.ramDamage > 0) {
     const p = ship.root.position;
     enemies.forEachNear(p.x, p.z, 3, (e) => {
       if (rammed.has(e)) return;
@@ -1064,10 +1072,10 @@ renderer.setAnimationLoop((now: number) => {
   sunShadows.follow(rig.lookTarget.x, rig.lookTarget.z);
 
   // The sweep shows the next charge coming back only once every boost charge is spent.
-  boostBtn.style.setProperty('--cd', String(ship.boostStock > 0 ? 0 : ship.boostCooldown / ship.stats.boostCooldown));
+  const dashCd = String(ship.boostStock > 0 ? 0 : ship.boostCooldown / ship.stats.boostCooldown);
+  for (const b of dashBtns) b.style.setProperty('--cd', dashCd);
   const pips = ship.stats.boostCharges > 1 ? '●'.repeat(ship.boostStock) + '○'.repeat(ship.stats.boostCharges - ship.boostStock) : '';
   if (boostCharges.textContent !== pips) boostCharges.textContent = pips;
-  for (const b of rollBtns) b.style.setProperty('--cd', String(ship.rollCooldown / TUNING.ship.rollCooldown));
   hud.setArmor(ship.armor, ship.stats.maxArmor);
   hud.setMissiles(ship.missiles, ship.missileRecharge, ship.stats.missileMax);
   hud.setSalvage(run.salvage);

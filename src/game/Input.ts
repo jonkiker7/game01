@@ -1,5 +1,5 @@
 import { uiScale } from './UiScale';
-export type ButtonName = 'gun' | 'missile' | 'boost' | 'special' | 'rollL' | 'rollR';
+export type ButtonName = 'gun' | 'missile' | 'special' | 'dashU' | 'dashD' | 'dashL' | 'dashR';
 /** Buttons that double as aiming sticks (hold and drag). */
 export type AimButton = 'gun' | 'missile';
 
@@ -25,11 +25,12 @@ const AIM_DEADZONE = 14; // px: drags shorter than this keep aiming straight ahe
 const KEY_BUTTONS: Record<string, ButtonName> = {
   KeyJ: 'gun',
   KeyK: 'missile',
-  KeyL: 'boost',
-  Space: 'boost',
   KeyU: 'special',
-  KeyQ: 'rollL',
-  KeyE: 'rollR',
+  // The four dashes (screen directions); movement stays on WASD.
+  ArrowUp: 'dashU',
+  ArrowDown: 'dashD',
+  ArrowLeft: 'dashL',
+  ArrowRight: 'dashR',
 };
 
 /**
@@ -47,7 +48,7 @@ export class Input {
   private stickOriginY = 0;
   private readonly stickRadius = 60;
 
-  private readonly touchHeld: Record<ButtonName, boolean> = { gun: false, missile: false, boost: false, special: false, rollL: false, rollR: false };
+  private readonly touchHeld: Record<ButtonName, boolean> = { gun: false, missile: false, special: false, dashU: false, dashD: false, dashL: false, dashR: false };
   private readonly keys = new Set<string>();
   private readonly pressed = new Set<ButtonName>();
   private readonly released = new Set<ButtonName>();
@@ -83,8 +84,8 @@ export class Input {
 
   /** Movement direction. x = right, y = up on screen. Length is 0..1. */
   getMove(): { x: number; y: number } {
-    const kx = (this.key('KeyD', 'ArrowRight') ? 1 : 0) - (this.key('KeyA', 'ArrowLeft') ? 1 : 0);
-    const ky = (this.key('KeyW', 'ArrowUp') ? 1 : 0) - (this.key('KeyS', 'ArrowDown') ? 1 : 0);
+    const kx = (this.key('KeyD') ? 1 : 0) - (this.key('KeyA') ? 1 : 0);
+    const ky = (this.key('KeyW') ? 1 : 0) - (this.key('KeyS') ? 1 : 0);
     if (kx !== 0 || ky !== 0) {
       const len = Math.hypot(kx, ky);
       return { x: kx / len, y: ky / len };

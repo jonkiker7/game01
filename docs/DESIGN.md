@@ -120,9 +120,14 @@ the next planet with at least 75% armor.
 - **MSL (missile):** hold to charge, drag to aim; an aim line grows with the charge (inspired by Hades'
   bow). Short charge = close range, almost in front of the ship. 3 missiles carried, each
   recharging in 5 s one after another, shown as pips around the button.
-- **BOOST:** a fast dash toward the stick with brief invulnerability; a wide crescent button (the rolls'
-  shape on its side) that can sit over the top of GUN. **Barrel rolls:** two crescent buttons either
-  side of BOOST, rolling to the *ship's* left or right (relative to its nose), also briefly invulnerable.
+- **Dashes:** four crescent buttons in a ring around GUN, marked with double arrows, dash up, down,
+  left or right *on screen*. How the ship moves depends on its facing (it keeps facing its aim):
+  within 45° of the nose it's the long, fast **boost** (160 speed); within 45° of the tail a quick
+  **backflip** (the ship loops nose-up over the top); otherwise a **barrel roll** to that side. The
+  flip and roll are shorter dodges (95 speed). All four share the boost charges and cooldown
+  (Twin Thrusters adds charges, Afterburner speeds it up) and give brief invulnerability; Ramjet
+  and the boost-charge upgrades (Frost/Flame/Arc Burst) fire on every dash. Keyboard: arrow keys
+  dash, WASD moves.
 - **NOVA:** a big blast around the ship. 10 s cooldown after firing, shortened by dealing damage.
 - **Camera:** top-down at a fixed angle with the ship flying high (5× its original height). The default
   camera distance is 1.25×.
@@ -736,3 +741,7 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** Barrel rolls are relative to the ship's nose again (left roll = the ship's left), not
   screen left/right (2026-11-24); the owner prefers it. BOOST became a wide crescent like the roll
   buttons turned on their side, so it can sit over GUN in the owner's new button layout.
+- **2026-12-10** Directional dashes replace BOOST and the two rolls: four crescent buttons around GUN
+  dash in screen directions, and the ship's facing picks the move (boost toward the nose, backflip
+  toward the tail, barrel roll to the side). One shared cooldown; the forward boost stays longer and
+  faster, the other three are quicker dodges. The owner wants boosting to be more of a skill.

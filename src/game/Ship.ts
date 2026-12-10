@@ -15,8 +15,16 @@ const TURN_RATE_FIRING = 1.3; // slow turning while firing without aiming, so yo
 const AIM_TURN_RATE = 12; // the ship snaps quickly toward where you're aiming
 const BOOST_TIME = 0.38; // seconds of dash
 const BOOST_INVULNERABLE = 0.45; // dodge through enemy shots while dashing
-const ROLL_TIME = 0.42; // seconds per roll (one full spin)
+const ROLL_TIME = 0.42; // seconds per dodge (one full spin or flip)
 const ROLL_INVULNERABLE = 0.4;
+/** Screen direction of each dash button, as world (x, z): screen up = -Z, screen right = +X. */
+const DASHES = [
+  { button: 'dashU', x: 0, z: -1 },
+  { button: 'dashD', x: 0, z: 1 },
+  { button: 'dashL', x: -1, z: 0 },
+  { button: 'dashR', x: 1, z: 0 },
+] as const;
+const DASH_CONE = Math.cos(Math.PI / 4); // within 45° of the nose: boost; of the tail: flip
 export const HOVER_HEIGHT = 32.5; // well above the jungle canopy
 
 // ---- Weapons ----
@@ -51,9 +59,9 @@ export class Ship {
   secondWinds = 0;
   /** Called when Second Wind saves the ship. */
   onSecondWind?: () => void;
-  rollCooldown = 0;
   private rollTimer = 0;
-  private rollDir = 0; // -1 left, +1 right
+  private rollDir = 0; // -1 left, +1 right (0 while flipping)
+  private flipping = false; // the current dodge is a backflip, not a roll
 
   readonly radius = 1.7;
   readonly hitBottom = -2;
@@ -129,6 +137,11 @@ export class Ship {
     return this.boostTimer > 0;
   }
 
+  /** Any dash: a forward boost, a barrel roll or a backflip. */
+  get isDashing(): boolean {
+    return this.boostTimer > 0 || this.rollTimer > 0;
+  }
+
   /** World position of engine 0 or 1 (for the boost trail). */
   getEngine(index: number, out: THREE.Vector3): THREE.Vector3 {
     return this.parts.engines[index].getWorldPosition(out);
@@ -192,9 +205,7 @@ export class Ship {
     if (!this.alive) {
       // Drain button events while the wreck burns (the run decides what happens next).
       input.consumePress('missile');
-      input.consumePress('boost');
-      input.consumePress('rollL');
-      input.consumePress('rollR');
+      for (const d of DASHES) input.consumePress(d.button);
       return;
     }
 
@@ -205,8 +216,9 @@ export class Ship {
     const mag = Math.hypot(dirX, dirZ);
     this.throttle = Math.min(1, mag);
 
-    // --- Boost: a short dash toward the stick (or straight ahead if centered) ---
-    // Boost charges come back one at a time.
+    // --- Dash: four buttons, one per screen direction, sharing the boost charges. ---
+    // Facing decides the move: toward the nose it's the long boost; toward the tail a quick
+    // backflip; to the side a barrel roll. The ship keeps facing where it was aiming.
     const maxStock = this.stats.boostCharges;
     if (this.boostStock < maxStock) {
       this.boostCooldown -= dt;
@@ -215,38 +227,38 @@ export class Ship {
         this.boostCooldown = this.boostStock < maxStock ? this.stats.boostCooldown : 0;
       }
     } else this.boostCooldown = 0;
-    if (input.consumePress('boost') && this.boostStock > 0) {
-      let bx = -Math.sin(this.heading);
-      let bz = -Math.cos(this.heading);
-      if (mag > 0.2) {
-        bx = dirX / mag;
-        bz = dirZ / mag;
-      }
-      this.velocity.set(bx * TUNING.ship.boostSpeed, bz * TUNING.ship.boostSpeed);
-      this.boostTimer = BOOST_TIME;
+    let dash: (typeof DASHES)[number] | null = null;
+    for (const d of DASHES) if (input.consumePress(d.button) && !dash) dash = d;
+    if (dash && this.boostStock > 0) {
       if (this.boostStock === maxStock) this.boostCooldown = this.stats.boostCooldown;
       this.boostStock--;
-      this.invulnerable = Math.max(this.invulnerable, BOOST_INVULNERABLE);
-      this.onBoost?.();
-    }
-
-    // --- Barrel roll: a quick sideways dodge relative to the ship's nose (left roll = the ship's left) ---
-    this.rollCooldown = Math.max(0, this.rollCooldown - dt);
-    const rollL = input.consumePress('rollL');
-    const rollR = input.consumePress('rollR');
-    if ((rollL || rollR) && this.rollCooldown <= 0 && this.boostTimer <= 0) {
-      this.rollDir = rollR ? 1 : -1;
-      const rx = Math.cos(this.heading) * this.rollDir; // the ship's right (or left)
-      const rz = -Math.sin(this.heading) * this.rollDir;
-      // Keep the forward momentum, add a hard sideways kick.
       const fx = -Math.sin(this.heading);
       const fz = -Math.cos(this.heading);
-      const forward = Math.max(0, this.velocity.x * fx + this.velocity.y * fz);
-      this.velocity.set(fx * forward + rx * TUNING.ship.rollSpeed, fz * forward + rz * TUNING.ship.rollSpeed);
-      this.rollTimer = ROLL_TIME;
-      this.rollCooldown = TUNING.ship.rollCooldown;
-      this.invulnerable = Math.max(this.invulnerable, ROLL_INVULNERABLE);
-      this.onRoll?.(this.rollDir);
+      const along = dash.x * fx + dash.z * fz; // 1 = straight ahead, -1 = straight back
+      if (along > DASH_CONE) {
+        // Forward: the long, fast boost.
+        this.velocity.set(dash.x * TUNING.ship.boostSpeed, dash.z * TUNING.ship.boostSpeed);
+        this.boostTimer = BOOST_TIME;
+        this.rollTimer = 0;
+        this.invulnerable = Math.max(this.invulnerable, BOOST_INVULNERABLE);
+        this.onBoost?.();
+      } else {
+        // Backward or sideways: a quicker dodge. Momentum across the dash is kept, momentum
+        // along it is replaced by the kick.
+        const v = this.velocity.x * dash.x + this.velocity.y * dash.z;
+        this.velocity.set(
+          this.velocity.x - v * dash.x + dash.x * TUNING.ship.rollSpeed,
+          this.velocity.y - v * dash.z + dash.z * TUNING.ship.rollSpeed,
+        );
+        this.flipping = along < -DASH_CONE;
+        // Which side of the ship the dash goes (ship-right = (cos h, -sin h)).
+        const side = dash.x * Math.cos(this.heading) - dash.z * Math.sin(this.heading);
+        this.rollDir = this.flipping ? 0 : side > 0 ? 1 : -1;
+        this.boostTimer = 0;
+        this.rollTimer = ROLL_TIME;
+        this.invulnerable = Math.max(this.invulnerable, ROLL_INVULNERABLE);
+        this.onRoll?.(this.rollDir);
+      }
     }
 
     // --- Missile ammo: refills one at a time, each taking stats.missileRecharge seconds ---
@@ -345,12 +357,16 @@ export class Ship {
     this.pitch = damp(this.pitch, clamp(-forwardSpeed * 0.022, -0.55, 0.55), 6, dt);
     this.roll = damp(this.roll, clamp(-sideSpeed * 0.03, -0.6, 0.6), 6, dt);
     // A barrel roll spins the ship once around its nose (eased so it snaps out of the spin).
+    // A backflip loops it nose-up over the top and back round to facing the same way.
     let spin = 0;
+    let flip = 0;
     if (this.rollTimer > 0) {
       const u = 1 - this.rollTimer / ROLL_TIME;
-      spin = -this.rollDir * Math.PI * 2 * (1 - (1 - u) * (1 - u));
+      const turn = Math.PI * 2 * (1 - (1 - u) * (1 - u));
+      if (this.flipping) flip = turn;
+      else spin = -this.rollDir * turn;
     }
-    this.tilt.rotation.set(this.pitch, 0, this.roll + spin);
+    this.tilt.rotation.set(this.pitch + flip, 0, this.roll + spin);
 
     this.updateVisuals(dt, world.surfaceAt(p.x, p.z)); // the blob shadow lands down in canyons too
   }
@@ -364,8 +380,8 @@ export class Ship {
     this.missileRecharge = 0;
     this.boostCooldown = 0;
     this.boostStock = stats.boostCharges;
-    this.rollCooldown = 0;
     this.rollTimer = 0;
+    this.flipping = false;
     this.isCharging = false;
     this.charge = 0;
     this.invulnerable = SPAWN_INVULNERABLE;
@@ -426,7 +442,7 @@ export class Ship {
       const i = th.side < 0 ? 0 : 1;
       let want = Math.max(0, th.side > 0 ? turn : -turn) + Math.max(0, th.side > 0 ? -drift : drift) * 0.6;
       if (rolling && Math.sign(this.rollDir) === -th.side) want = 1;
-      if (this.isBoosting) want = 1;
+      if (this.isBoosting || (rolling && this.flipping)) want = 1;
       want = Math.min(1, want < 0.12 ? 0 : want);
       this.thrust[i] = damp(this.thrust[i], want, want > this.thrust[i] ? 25 : 8, dt);
       const k = this.thrust[i];
