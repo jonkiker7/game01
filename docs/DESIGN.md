@@ -399,7 +399,7 @@ How that works is undecided.
   tally mark is chalked in. The first time you beat the game it adds "GAME BEATEN IN N RUNS!"
   (BOLT's hard-mode offer waits until the card closes); after that it notes "First beaten on
   run #N".
-- A **Sortie Log** chalkboard in the Pilot Quarters (between the bunk and the locker) shows the
+- A **Sortie Log** chalkboard in the Pilot Quarters (filling the west wall) shows the
   run count, tally marks, and the run you first beat the game on (plus total wins). Walk up and
   press READ for the card. Saves from before this started don't know the first-win run, so they
   just say GAME BEATEN.
@@ -795,3 +795,6 @@ Newest last. Each entry is what was decided and why.
   the owner's thumb was missing the thin ring and dashes didn't always register.
 - **2026-12-10** The ship can't be hurt once a mission or boss is beaten (until the next one starts):
   the Jungle Titan's last bombs were still landing after it died and hitting the owner.
+- **2026-12-10** Coming back from a sortie when a new build went live: the reload now lands straight at
+  the station with the run tally (no TAP TO START, which is only for a fresh launch). Pilot Quarters
+  redesigned: bunk and locker moved to the north wall, so the Sortie Log fills the west wall (1.75x).

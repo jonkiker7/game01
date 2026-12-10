@@ -48,7 +48,7 @@ export function drawTally(
 const BOARD_MARKS = 70;
 
 /**
- * The run log on the wall of your quarters, between the bunk and the locker: how many sorties you've flown, as
+ * The run log filling the west wall of your quarters: how many sorties you've flown, as
  * tally marks, and on which run you first beat the game. Redrawn whenever you get back.
  */
 export class RunLogSign {

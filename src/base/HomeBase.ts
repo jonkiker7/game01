@@ -65,8 +65,8 @@ interface Npc {
 type Target = { kind: 'npc'; npc: Npc } | { kind: 'ship' } | { kind: 'runLog' };
 
 /** Where you stand to read the run log in your quarters (in front of it). */
-const RUN_LOG_SPOT = { x: -30.5, z: 25.6 };
-const RUN_LOG_RANGE = 3.5;
+const RUN_LOG_SPOT = { x: -30, z: 24.5 };
+const RUN_LOG_RANGE = 4.5;
 
 /** A spot on the way between areas (doorways); `areas` are the rooms/corridors it joins. */
 interface Waypoint {
@@ -234,10 +234,11 @@ export class HomeBase {
     this.board.root.position.set(0, top.y - half * Math.cos(tilt), top.z + half * Math.sin(tilt));
     this.scene.add(this.board.root);
     this.refreshBoard();
-    // The run log: a chalkboard on the west wall of your quarters (floor at -2), between the bunk
-    // and the locker, facing into the room and toward the camera.
-    this.runLog.root.position.set(-33.5, -2 + 2.6, 25.6);
+    // The run log: a big chalkboard filling most of the west wall of your quarters (floor at -2),
+    // facing into the room and toward the camera. The furniture lines the north wall instead.
+    this.runLog.root.position.set(-33.5, -2 + 2.85, 24.5);
     this.runLog.root.rotation.y = Math.PI / 2;
+    this.runLog.root.scale.setScalar(1.75); // 7.3 x 4.5
     this.scene.add(this.runLog.root);
     this.drawRunLog();
     this.parkShip();

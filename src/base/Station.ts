@@ -837,30 +837,31 @@ function hangar(g: THREE.Group, parts: StationParts, m: Mats): void {
 }
 
 function quarters(g: THREE.Group, parts: StationParts, m: Mats): void {
-  // Bunk bed against the west wall.
+  // The west wall is kept clear for the big Sortie Log board (HomeBase); the furniture lines the
+  // north wall: locker in the corner, bunk bed, then the desk.
+  // Bunk bed along the north wall.
   for (const y of [0.9, 3]) {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 5.4), m.navy);
-    frame.position.set(-32.3, y, 20.5);
-    const mattress = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 5.1), m.cream);
-    mattress.position.set(-32.3, y + 0.35, 20.5);
-    const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.2, 3), m.orange);
-    blanket.position.set(-32.3, y + 0.55, 21.5);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.4, 2.4), m.navy);
+    frame.position.set(-28.2, y, 16.6);
+    const mattress = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.35, 2.2), m.cream);
+    mattress.position.set(-28.2, y + 0.35, 16.6);
+    const blanket = new THREE.Mesh(new THREE.BoxGeometry(3, 0.2, 2.25), m.orange);
+    blanket.position.set(-27.2, y + 0.55, 16.6);
     g.add(frame, mattress, blanket);
   }
-  for (const z of [17.9, 23.1]) {
+  for (const x of [-30.8, -25.6]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4, 0.3), m.navy);
-    post.position.set(-31.2, 2, z);
+    post.position.set(x, 2, 17.7);
     g.add(post);
   }
-  parts.colliders.push({ x: -32.3, z: 19, r: 1.8 }, { x: -32.3, z: 22, r: 1.8 });
-  // Locker, desk with a lamp, and a photo frame.
+  parts.colliders.push({ x: -29.5, z: 16.6, r: 1.8 }, { x: -26.9, z: 16.6, r: 1.8 });
+  // Locker in the north-west corner, desk with a lamp, and a photo frame.
   const locker = new THREE.Mesh(new THREE.BoxGeometry(1.8, 4, 1.4), m.teal);
-  locker.position.set(-32.6, 2, 28.6);
+  locker.position.set(-32.6, 2, 16.2);
   const vent = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.1), m.dark);
-  vent.position.set(-31.7, 3.2, 28.6);
-  vent.rotation.y = Math.PI / 2;
+  vent.position.set(-32.6, 3.2, 16.95);
   g.add(locker, vent);
-  parts.colliders.push({ x: -32.6, z: 28.6, r: 1.3 });
+  parts.colliders.push({ x: -32.6, z: 16.2, r: 1.3 });
   const desk = new THREE.Mesh(new THREE.BoxGeometry(4, 1.3, 1.8), m.cream);
   desk.position.set(-21.5, 0.65, 16.6);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), glow(STATION.amber, {}, 1.8));
