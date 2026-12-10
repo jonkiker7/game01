@@ -120,8 +120,9 @@ the next planet with at least 75% armor.
 - **MSL (missile):** hold to charge, drag to aim; an aim line grows with the charge (inspired by Hades'
   bow). Short charge = close range, almost in front of the ship. 3 missiles carried, each
   recharging in 5 s one after another, shown as pips around the button.
-- **BOOST:** a fast dash toward the stick with brief invulnerability. **Barrel rolls:** two crescent
-  buttons either side of BOOST, rolling *screen* left or right (not ship-relative), also briefly invulnerable.
+- **BOOST:** a fast dash toward the stick with brief invulnerability; a wide crescent button (the rolls'
+  shape on its side) that can sit over the top of GUN. **Barrel rolls:** two crescent buttons either
+  side of BOOST, rolling to the *ship's* left or right (relative to its nose), also briefly invulnerable.
 - **NOVA:** a big blast around the ship. 10 s cooldown after firing, shortened by dealing damage.
 - **Camera:** top-down at a fixed angle with the ship flying high (5× its original height). The default
   camera distance is 1.25×.
@@ -732,3 +733,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** The mission box is wider (420) and at the very top, with the clock on the progress
   line, so it takes two lines, not three. The fps / quality readout moved to the bottom centre and
   the sound button sits just right of the box.
+- **2026-12-10** Barrel rolls are relative to the ship's nose again (left roll = the ship's left), not
+  screen left/right (2026-11-24); the owner prefers it. BOOST became a wide crescent like the roll
+  buttons turned on their side, so it can sit over GUN in the owner's new button layout.

@@ -139,11 +139,27 @@ body {
   --tilt: -15deg;
 }
 /* Boost with a crescent barrel-roll button on each side, all tilted to follow the thumb's arc
-   (layout made in the dev panel's control layout editor). */
+   (layout made in the dev panel's control layout editor). Boost is a wide crescent, like the
+   rolls turned on their side, so it can sit over the top of GUN. */
 #btn-boost {
-  right: 72px;
-  bottom: 117px;
+  right: 68px;
+  bottom: 131px;
   --tilt: -22deg;
+  --size: 1.3;
+  transform-origin: 50% 50%;
+  width: 66px;
+  height: 31px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  overflow: visible;
+  font-size: 9px;
+  clip-path: path('M8.5 8.9A54 54 0 0 1 57.5 8.9A10 10 0 0 1 48.4 26.7A34 34 0 0 0 17.6 26.7A10 10 0 0 1 8.5 8.9Z');
+}
+#btn-boost span {
+  left: 50%;
+  top: 13px;
 }
 #btn-roll-l,
 #btn-roll-r {
@@ -269,13 +285,9 @@ body {
   }
 }
 
-/* Boost cooldown: a dark wedge that sweeps away as boost recharges. */
+/* Boost cooldown: a dark shade that drains away left to right as boost recharges. */
 #btn-boost::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(rgba(0, 0, 0, 0.65) calc(var(--cd, 0) * 360deg), transparent 0);
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.65) calc(var(--cd, 0) * 100%), transparent 0);
 }
 
 /* Bottom centre, out of the mission box's way (tap it to change the graphics quality). */
@@ -2374,7 +2386,10 @@ body.layout-edit #hard-badge {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 9px;
+  bottom: 3px;
+  top: auto;
+  transform: none;
+  text-align: center;
   font-size: 9px;
   letter-spacing: 2px;
   line-height: 1;
