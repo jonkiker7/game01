@@ -842,6 +842,7 @@ body.mode-base #btn-missile,
 body.mode-base #btn-dash,
 body.mode-base #btn-special,
 body.mode-base #msl-pips,
+body.mode-base #loadout,
 body.mode-base .aim-ring {
   display: none;
 }
@@ -2449,4 +2450,95 @@ body.layout-edit #hard-badge {
   color: #bff6ff;
   background: rgba(20, 70, 90, 0.85);
   border-color: #5fd8ff;
+}
+
+/* ---------- Loadout column (left edge, in sorties): an icon per slot, +N power-ups ---------- */
+#loadout {
+  position: absolute;
+  top: calc(104px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+}
+
+#loadout .slot {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold-dim);
+  background: rgba(20, 6, 18, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#loadout .slot .ico {
+  width: 19px;
+  height: 19px;
+}
+
+#loadout .slot.empty {
+  opacity: 0.45;
+}
+
+#loadout .slot b {
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold);
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
+
+/* Pause menu: power-ups grouped by slot, each with its icon. */
+#pause .slot-group {
+  margin-bottom: 8px;
+}
+
+#pause .slot-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-size: 12px;
+  color: var(--gold);
+  letter-spacing: 0.06em;
+}
+
+#pause .slot-head .ico {
+  width: 24px;
+  height: 24px;
+}
+
+#pause .slot-head em,
+#pause .up em {
+  font-style: normal;
+  color: #6ff7ff;
+}
+
+#pause .up {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 0 14px;
+  font-size: 11px;
+  color: #e8dfcc;
+}
+
+#pause .up .ico {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+#pause .up small {
+  display: block;
+  opacity: 0.7;
+  font-size: 10px;
 }

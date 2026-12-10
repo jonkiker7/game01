@@ -1,3 +1,6 @@
+import { bySlot, CORE_SLOTS, SLOT_NAMES, slotIcon, SLOTS } from './run/UpgradeIcons';
+import { roundsElement, type Stats, warheadsElement } from './run/Upgrades';
+
 /**
  * A row of charge pips on an arc round a button: gold when ready, empty when spent, and the next
  * one fills up (glowing cyan) as it recharges, with a little pop when it's back. Used for missiles
@@ -83,7 +86,8 @@ export class Hud {
        <div id="ship-full">SHIP FULL!</div>
        <div id="message"></div>
        <div id="damage"></div>
-       <div id="boss-bar"><div class="name"></div><div class="bar"><div class="fill"></div></div></div>`,
+       <div id="boss-bar"><div class="name"></div><div class="bar"><div class="fill"></div></div></div>
+       <div id="loadout"></div>`,
     );
     this.armorFill = root.querySelector('#armor .fill') as HTMLElement;
     this.objective = root.querySelector('#objective') as HTMLElement;
@@ -145,6 +149,27 @@ export class Hud {
     const k = armor / max;
     this.armorFill.style.transform = `scaleX(${k})`;
     this.armorFill.classList.toggle('low', k <= 0.3);
+  }
+
+  private lastLoadout = '';
+  /**
+   * The loadout column down the left: an icon per slot (primary weapon, secondary weapon, boost,
+   * armor; nova and other once they have something) showing what's fitted, with +N for how many
+   * power-ups that slot has this sortie.
+   */
+  setLoadout(levels: Map<string, number>, s: Stats): void {
+    let key = `${s.primary}|${s.secondary}|${s.boostCharge}|${roundsElement(s)}|${warheadsElement(s)}`;
+    for (const [id, n] of levels) key += `|${id}:${n}`;
+    if (key === this.lastLoadout) return;
+    this.lastLoadout = key;
+    const groups = bySlot(levels);
+    const el = document.getElementById('loadout');
+    if (!el) return;
+    el.innerHTML = SLOTS.map((slot) => {
+      const n = groups.get(slot)!.reduce((sum, [, lv]) => sum + lv, 0);
+      if (!n && !CORE_SLOTS.includes(slot)) return '';
+      return `<div class="slot${n ? '' : ' empty'}" title="${SLOT_NAMES[slot]}">${slotIcon(slot, s)}${n ? `<b>+${n}</b>` : ''}</div>`;
+    }).join('');
   }
 
   setScore(points: number): void {
