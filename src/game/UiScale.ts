@@ -59,7 +59,29 @@ function apply(): void {
 }
 
 /** Group the HUD's widgets into scaled corner groups (call once the HUD is built). */
+/**
+ * Which side of the screen the phone's camera is on in landscape (iOS reports its margin on both
+ * sides): `cam-left` / `cam-right` on <html>, so the other side's HUD can sit closer to the edge.
+ */
+function trackCameraSide(): void {
+  const update = () => {
+    const o = screen.orientation as ScreenOrientation | undefined;
+    const legacy = (window as unknown as { orientation?: number }).orientation;
+    const angle = o && typeof o.angle === 'number' ? o.angle : typeof legacy === 'number' ? legacy : 0;
+    const a = ((angle % 360) + 360) % 360;
+    const root = document.documentElement.classList;
+    // Turned 90° (counter-clockwise): the top of the phone, with the camera, is on the left.
+    root.toggle('cam-left', a === 90);
+    root.toggle('cam-right', a === 270);
+  };
+  update();
+  screen.orientation?.addEventListener?.('change', update);
+  window.addEventListener('orientationchange', update);
+  window.addEventListener('resize', update);
+}
+
 export function setupUiScale(hud: HTMLElement): void {
+  trackCameraSide();
   // Groups go early in the HUD, so menus and overlays added later still draw on top of them.
   const anchor = document.getElementById('stick-zone')?.nextSibling ?? hud.firstChild;
   for (const [name, g] of Object.entries(GROUPS)) {

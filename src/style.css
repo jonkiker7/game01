@@ -1,3 +1,17 @@
+/* Side margins for the phone's screen edges. In landscape, iOS reports the camera cut-out's margin on
+   BOTH sides, though the camera is only on one: the side without it keeps just a little (for the
+   rounded corners), so the HUD can spread out (UiScale.ts sets cam-left / cam-right). */
+:root {
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+:root.cam-left {
+  --safe-r: min(env(safe-area-inset-right, 0px), 10px);
+}
+:root.cam-right {
+  --safe-l: min(env(safe-area-inset-left, 0px), 10px);
+}
+
 :root {
   --gold: #f2c46d;
   --gold-dim: rgba(242, 196, 109, 0.55);
@@ -58,7 +72,7 @@ body {
   width: 128px;
   height: 128px;
   margin: -64px 0 0 -64px;
-  left: calc(110px * var(--ui, 1) + env(safe-area-inset-left));
+  left: calc(110px * var(--ui, 1) + var(--safe-l));
   top: calc(100% - 110px * var(--ui, 1) - env(safe-area-inset-bottom));
   border-radius: 50%;
   border: 2px solid var(--gold-dim);
@@ -87,7 +101,7 @@ body {
 /* ---------- Right thumb: action buttons in an arc ---------- */
 #buttons {
   position: absolute;
-  right: env(safe-area-inset-right);
+  right: var(--safe-r);
   bottom: env(safe-area-inset-bottom);
   width: 260px;
   height: 260px;
@@ -297,7 +311,7 @@ body {
   font-family: var(--display);
   position: absolute;
   top: calc(12px + env(safe-area-inset-top));
-  left: calc(16px + env(safe-area-inset-left));
+  left: calc(16px + var(--safe-l));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -339,7 +353,7 @@ body {
   font-family: var(--display);
   position: absolute;
   top: calc(34px + env(safe-area-inset-top));
-  left: calc(16px + env(safe-area-inset-left));
+  left: calc(16px + var(--safe-l));
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -352,7 +366,7 @@ body {
   font-family: var(--display);
   position: absolute;
   top: calc(39px + env(safe-area-inset-top));
-  left: calc(70px + env(safe-area-inset-left));
+  left: calc(70px + var(--safe-l));
   white-space: nowrap;
   font-size: 7px;
   font-weight: 800;
@@ -412,7 +426,7 @@ body {
 /* The mission box's width: up to 420px, but always leaving a gap beside the armor bar (which ends
    about 230px in from the screen edge, plus the notch's safe area) on both sides. */
 :root {
-  --obj-w: min(420px, calc(100% / var(--ui, 1) - 2 * (max(env(safe-area-inset-left), env(safe-area-inset-right)) + 242px)));
+  --obj-w: min(420px, calc(100% / var(--ui, 1) - 2 * (max(var(--safe-l), var(--safe-r)) + 242px)));
 }
 #objective {
   font-family: var(--display);
@@ -440,7 +454,7 @@ body {
 #radar {
   position: absolute;
   top: calc(12px + env(safe-area-inset-top));
-  right: calc(21px + env(safe-area-inset-right));
+  right: calc(21px + var(--safe-r));
   border-radius: 50%;
   box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.4);
 }
@@ -864,7 +878,7 @@ body.mode-base #btn-gun.idle {
 #base-salvage {
   position: absolute;
   top: calc(12px + env(safe-area-inset-top));
-  left: calc(16px + env(safe-area-inset-left));
+  left: calc(16px + var(--safe-l));
   font-family: var(--display);
   font-size: 14px;
   font-weight: 800;
@@ -1083,13 +1097,13 @@ body.in-convo #base-salvage {
 }
 
 #convo .portrait.left {
-  left: max(1vw, env(safe-area-inset-left));
+  left: max(1vw, var(--safe-l));
   transform: translateX(-8%);
   animation: slide-left 0.35s ease-out;
 }
 
 #convo .portrait.right {
-  right: max(1vw, env(safe-area-inset-right));
+  right: max(1vw, var(--safe-r));
   transform: translateX(8%);
   animation: slide-right 0.35s ease-out;
 }
@@ -1399,7 +1413,7 @@ body.in-convo #guide-tag {
   /* On the left, below the armor bar and pause button, so the ship (centre) stays visible. */
   position: fixed;
   top: calc(100px + env(safe-area-inset-top));
-  left: calc(8px + env(safe-area-inset-left));
+  left: calc(8px + var(--safe-l));
   width: 250px;
   max-height: calc(100vh - 110px - env(safe-area-inset-top));
   overflow-y: auto;
@@ -1412,7 +1426,7 @@ body.in-convo #guide-tag {
 #btn-pause {
   position: absolute;
   top: calc(56px + env(safe-area-inset-top));
-  left: calc(14px + env(safe-area-inset-left));
+  left: calc(14px + var(--safe-l));
   width: 38px;
   height: 38px;
   border-radius: 50%;
@@ -1698,7 +1712,7 @@ body:not(.mode-base) .speech {
 #btn-tutorial {
   display: none;
   position: absolute;
-  right: calc(24px + env(safe-area-inset-right));
+  right: calc(24px + var(--safe-r));
   bottom: 150px;
   padding: 6px 12px;
   border-radius: 999px;
@@ -2042,7 +2056,7 @@ body.layout-edit #tutorial {
   display: none;
   position: absolute;
   top: calc(60px + env(safe-area-inset-top));
-  left: calc(62px + env(safe-area-inset-left));
+  left: calc(62px + var(--safe-l));
   padding: 7px 12px;
   border-radius: 999px;
   border: 2px solid #ff6b6b;
@@ -2064,7 +2078,7 @@ body.training #ship-full {
 }
 body.training #objective {
   left: auto;
-  right: calc(150px + env(safe-area-inset-right));
+  right: calc(150px + var(--safe-r));
   transform: none;
   width: 118px;
 }
@@ -2315,7 +2329,7 @@ h1.returned {
 #hard-badge {
   display: none;
   position: absolute;
-  right: calc(24px + env(safe-area-inset-right));
+  right: calc(24px + var(--safe-r));
   bottom: 186px;
   padding: 5px 11px;
   border-radius: 999px;
@@ -2456,7 +2470,7 @@ body.layout-edit #hard-badge {
 #loadout {
   position: absolute;
   top: calc(104px + env(safe-area-inset-top));
-  left: calc(16px + env(safe-area-inset-left));
+  left: calc(16px + var(--safe-l));
   display: flex;
   flex-direction: column;
   gap: 5px;
