@@ -369,15 +369,14 @@ body {
   text-shadow: 0 1px 2px #000;
 }
 
+/* Small, beside the salvage count under the armor bar (its left is set in Hud.placeScore). */
 #score {
   font-family: var(--display);
   position: absolute;
-  top: calc(24px + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(39px + env(safe-area-inset-top));
+  left: calc(70px + env(safe-area-inset-left));
   white-space: nowrap;
-  text-align: center;
-  font-size: 14px;
+  font-size: 7px;
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--gold);
@@ -435,10 +434,11 @@ body {
 #objective {
   font-family: var(--display);
   position: absolute;
-  /* Beside the radar (left of it), clear of the boost / roll buttons below. */
-  top: calc(14px + env(safe-area-inset-top));
-  right: calc(150px + env(safe-area-inset-right));
-  width: 150px;
+  /* Top centre, under the fps / sound line. */
+  top: calc(28px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 220px;
   box-sizing: border-box;
   padding: 4px 8px;
   border-radius: 10px;
@@ -2078,6 +2078,9 @@ body.training #ship-full {
   display: none;
 }
 body.training #objective {
+  left: auto;
+  right: calc(150px + env(safe-area-inset-right));
+  transform: none;
   width: 118px;
 }
 body.training #score,

@@ -118,6 +118,18 @@ export class Hud {
     if (p === this.lastScore) return;
     this.lastScore = p;
     this.score.textContent = `SCORE ${p.toLocaleString('en-US')}`;
+    this.placeScore();
+  }
+
+  /** The score sits just right of the salvage count (whose width changes with the number). */
+  private placeScore(): void {
+    if (this.salvage.offsetWidth) this.score.style.left = `${this.salvage.offsetLeft + this.salvage.offsetWidth + 10}px`;
+  }
+
+  /** The boss bar sits just under the mission box at the top centre. */
+  private placeBossBar(): void {
+    const el = document.getElementById('boss-bar');
+    if (el && this.objective.offsetHeight) el.style.top = `${this.objective.offsetTop + this.objective.offsetHeight + 16}px`;
   }
 
   /** A short breakdown of points earned (e.g. when a sector is cleared). */
@@ -141,9 +153,9 @@ export class Hud {
     if (amount === this.lastSalvage) return;
     this.lastSalvage = amount;
     this.salvage.textContent = `⬢ ${amount}`;
+    this.placeScore();
   }
 
-  /** The current mission objective, shown under the radar. */
   private bossShown = '';
 
   /** The boss's name and health bar across the top (null hides it). */
@@ -152,6 +164,7 @@ export class Hud {
     if ((name ?? '') !== this.bossShown) {
       this.bossShown = name ?? '';
       el.classList.toggle('visible', !!name);
+      this.placeBossBar();
       (el.querySelector('.name') as HTMLElement).textContent = name ?? '';
     }
     if (name) (el.querySelector('.fill') as HTMLElement).style.transform = `scaleX(${Math.max(0, fraction)})`;
@@ -167,10 +180,12 @@ export class Hud {
     el.classList.toggle('show', full);
   }
 
+  /** The current mission objective, in the box at the top centre. */
   setObjective(text: string): void {
     if (text === this.lastObjective) return;
     this.lastObjective = text;
     this.objective.textContent = text;
+    this.placeBossBar();
   }
 
   show(text: string, seconds = 2.2, big = false): void {
