@@ -1044,6 +1044,10 @@ function sandWarn(): THREE.MeshBasicMaterial {
  *   Sinkhole    as it digs back down it leaves a swirling quicksand pit that drags you toward
  *               the middle, which hurts (phase 2: pulls from twice as far and harder, a 4× hurting middle, lasts longer).
  */
+/** The Sandworm's health and how hard all its attacks hit (owner: ×3 health, ×2 damage). */
+const WORM_HP = 2700;
+const WORM_HURT = 2;
+
 export class Sandworm extends Boss {
   readonly id = 'worm';
   readonly kind = 'ground';
@@ -1102,7 +1106,7 @@ export class Sandworm extends Boss {
   }
 
   constructor(hpMul = 1) {
-    super(900 * hpMul);
+    super(WORM_HP * hpMul);
     this.salvage = 150;
     this.weight = 0;
     this.dropChance = 0;
@@ -1262,7 +1266,7 @@ export class Sandworm extends Boss {
           this.go('emerge');
           effects.explosion(this.tmp.set(p.x, p.y + 2, p.z), 7, p.y);
           const d = Math.hypot(s.x - p.x, s.z - p.z);
-          if (ship.alive && ship.invulnerable <= 0 && d < 8 + ship.radius) ship.damage(22);
+          if (ship.alive && ship.invulnerable <= 0 && d < 8 + ship.radius) ship.damage(22 * WORM_HURT);
         }
         break;
       case 'emerge':
@@ -1297,7 +1301,7 @@ export class Sandworm extends Boss {
         this.tick -= dt;
         if (this.tick <= 0 && ship.alive && ship.invulnerable <= 0) {
           if (this.coneAngles(centre).some((a) => this.inWedge(s.x - p.x, s.z - p.z, a))) {
-            ship.damage(5);
+            ship.damage(5 * WORM_HURT);
             this.tick = 0.25;
           }
         }
@@ -1407,7 +1411,7 @@ export class Sandworm extends Boss {
     }
     this.vortexTick -= dt;
     if (d < 4.5 * this.vortexCore && this.vortexTick <= 0 && ship.alive && ship.invulnerable <= 0 && grow > 0.5) {
-      ship.damage(6);
+      ship.damage(6 * WORM_HURT);
       this.vortexTick = 0.5;
     }
     if (this.vortexT > life) this.vortexT = -1;

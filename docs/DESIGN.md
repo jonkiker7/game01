@@ -249,7 +249,8 @@ creatures, the boss, the look, and how hard it is.
 - Carrion Vulture: circles, then dives down a red lane and wheels back for a second pass. It attacks
   twice as often when you're below 40% armor, so it punishes a wounded pilot.
 - **Sandworm:** tunnels under a dust cloud and can only be hit above ground. Sweeping sand breath,
-  quicksand sinkholes. It has a fixed ring arena with a canyon-free middle.
+  quicksand sinkholes. It has a fixed ring arena with a canyon-free middle. Health 2700 (before planet
+  scaling), and its attacks hit hard: emerge 44, breath 10 per tick, sinkhole 12.
 - A second native (Stingwing) is a liked candidate.
 
 ### Ice: read the battlefield (direction suggested, not final)
@@ -756,3 +757,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** Default layout updated to the owner's tweak: bigger dash crescents (1.55–1.6×).
 - **2026-12-10** Default layout: MSL moved down beside the dash ring and NOVA further left, per the
   owner's layout.
+- **2026-12-10** Sandworm: 3× health (900 → 2700 before planet scaling) and 2× damage on all its
+  attacks (emerge 44, breath 10 per tick, sinkhole 12). The owner found it too easy.
