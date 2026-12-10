@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { audio, type Volumes } from '../../audio/Audio';
 import { addOutlines, glow } from '../materials';
 import { buildShipDesign, type ShipDesignId } from '../ShipDesigns';
+import { bySlot, SLOT_NAMES, slotIcon, upgradeIcon } from './UpgradeIcons';
 import { PRIMARY_NAMES, SECONDARY_NAMES, type Stats, UPGRADES } from './Upgrades';
 
 export interface PauseInfo {
@@ -158,11 +159,21 @@ export class PauseMenu {
       ? `<div class="line contract">◆ ${i.contract.title} <small>(sector ${i.contract.sector})</small>${i.contract.status ? ` — ${i.contract.status}` : ''}</div>`
       : '<div class="line dim">No contract taken</div>';
     this.body('.missions', missions + contract);
-    const taken = [...i.levels.entries()]
-      .map(([id, n]) => {
-        const u = UPGRADES.find((x) => x.id === id);
-        const text = u?.levelText ? u.levelText(n) : u?.text;
-        return u ? `<div class="chip" title="${text}"><b>${u.name}</b>${n > 1 ? ` ×${n}` : ''}<small>${text}</small></div>` : '';
+    // Power-ups by slot: the slot's icon and +N, then a row per power-up with its own icon.
+    const slotTitle: Record<string, string> = { ...SLOT_NAMES, primary: PRIMARY_NAMES[s.primary], secondary: SECONDARY_NAMES[s.secondary] };
+    const taken = [...bySlot(i.levels)]
+      .filter(([, ups]) => ups.length)
+      .map(([slot, ups]) => {
+        const total = ups.reduce((sum, [, n]) => sum + n, 0);
+        const rows = ups
+          .map(([id, n]) => {
+            const u = UPGRADES.find((x) => x.id === id);
+            if (!u) return '';
+            const text = u.levelText ? u.levelText(n) : u.text;
+            return `<div class="up">${upgradeIcon(id)}<div><b>${u.name}</b>${n > 1 ? ` <em>×${n}</em>` : ''}<small>${text}</small></div></div>`;
+          })
+          .join('');
+        return `<div class="slot-group"><div class="slot-head">${slotIcon(slot, s)}<b>${slotTitle[slot]}</b><em>+${total}</em></div>${rows}</div>`;
       })
       .join('');
     this.body('.perks', taken || '<div class="line dim">None yet: clear a sector and grab its power orb</div>');

@@ -14,7 +14,7 @@ const KEY = 'star-rotor-ui-scale';
 
 /** Which widgets belong to which corner group. */
 const GROUPS: Record<string, { origin: string; ids: string[] }> = {
-  tl: { origin: '0 0', ids: ['armor', 'salvage', 'score', 'btn-pause', 'btn-exit-training', 'base-salvage'] },
+  tl: { origin: '0 0', ids: ['armor', 'salvage', 'score', 'btn-pause', 'btn-exit-training', 'base-salvage', 'loadout'] },
   tr: { origin: '100% 0', ids: ['radar'] },
   tc: { origin: '50% 0', ids: ['objective', 'btn-sound', 'boss-bar'] },
   mc: { origin: '50% 50%', ids: ['score-pop'] },

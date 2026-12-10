@@ -129,6 +129,12 @@ the next planet with at least 75% armor.
   (Twin Thrusters adds charges, Afterburner speeds it up) and give brief invulnerability; Ramjet
   and the boost-charge upgrades (Frost/Flame/Arc Burst) fire on every dash. Keyboard: arrow keys
   dash, WASD moves.
+- **Loadout column (Hades-style):** down the left edge in sorties, an icon per slot (primary weapon,
+  secondary weapon, boost, armor; nova and "other" appear once they have something) showing what's
+  fitted (the weapon's shape, its element's colour) with **+N** power-ups taken for that slot. The
+  pause menu lists power-ups grouped by slot, each with its own icon: a base shape in its slot's
+  colour (bullet, missile, chevrons, shield, nova star) plus a corner badge for the kind of upgrade
+  (faster, bigger, +1, recharge); element ones take the element's colour (Cryo Rounds = blue bullet).
 - **NOVA:** a big blast around the ship. 10 s cooldown after firing, shortened by dealing damage.
 - **Camera:** top-down at a fixed angle with the ship flying high (5× its original height). The default
   camera distance is 1.25×.
@@ -803,3 +809,5 @@ Newest last. Each entry is what was decided and why.
   charge, for a consistent HUD. Replaces the small dots that only showed with Twin Thrusters.
 - **2026-12-10** Bonus round: 25% more enemies (at most 10 alive, was 8, and one every 0.64 s, was 0.8,
   both before the enemy-count trial's x0.5) and healing orbs drop twice as often there.
+- **2026-12-10** Loadout column on the left in sorties (slot icons with +N) and power-up icons grouped
+  by slot in the pause menu, so it's easy to see what you've taken (owner's request, like Hades).
