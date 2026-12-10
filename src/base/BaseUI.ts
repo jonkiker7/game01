@@ -1,4 +1,5 @@
-import { audio } from '../audio/Audio';
+import { drawTally } from "./RunLog";
+import { audio } from "../audio/Audio";
 export interface ShopRow {
   name: string;
   text: string;
@@ -21,54 +22,139 @@ export class BaseUI {
 
   constructor(root: HTMLElement) {
     root.insertAdjacentHTML(
-      'beforeend',
+      "beforeend",
       `<div id="base-salvage"></div>
        <div id="room-toast"><h3></h3><span></span></div>
        <div id="guide-tag"></div>
        <div id="shop" class="overlay"><div class="panel"><div class="head"><h2></h2><span class="wallet"></span><button class="x" aria-label="Close">✕</button></div><div class="body"><div class="rows"></div></div><button class="close">DONE ▸</button></div></div>`,
     );
-    this.shop = root.querySelector('#shop') as HTMLElement;
-    this.salvage = root.querySelector('#base-salvage') as HTMLElement;
+    this.shop = root.querySelector("#shop") as HTMLElement;
+    this.salvage = root.querySelector("#base-salvage") as HTMLElement;
     // Close with DONE, the ✕, or by tapping outside the panel.
-    for (const sel of ['.close', '.x']) {
-      this.shop.querySelector(sel)!.addEventListener('pointerup', (e) => {
+    for (const sel of [".close", ".x"]) {
+      this.shop.querySelector(sel)!.addEventListener("pointerup", (e) => {
         e.stopPropagation();
         this.closeShop();
       });
     }
-    this.shop.addEventListener('pointerup', (e) => {
+    this.shop.addEventListener("pointerup", (e) => {
       if (e.target === this.shop) this.closeShop();
     });
   }
 
   get busy(): boolean {
-    return this.shop.classList.contains('visible');
+    return this.shop.classList.contains("visible");
   }
 
   private toastTimer = 0;
+  /** The run tally pop-up is showing. */
+  tallyOpen = false;
+
+  /**
+   * Back from a sortie: a card with the run count ticking up by one and a new tally mark drawn in.
+   * `beatOn` (> 0) adds which run the game was first beaten on; `firstWin` makes that the headline.
+   * Closes itself after a few seconds, or on a tap; then `onClose`.
+   */
+  showRunTally(
+    runs: number,
+    beatOn: number,
+    firstWin: boolean,
+    onClose?: () => void,
+    tick = true,
+  ): void {
+    document.getElementById("run-tally")?.remove();
+    const el = document.createElement("div");
+    el.id = "run-tally";
+    el.innerHTML = `<div class="card"><span class="label">SORTIES FLOWN</span><b class="num"></b><canvas></canvas><span class="beat"></span></div>`;
+    document.getElementById("hud")!.appendChild(el);
+    this.tallyOpen = true;
+    const num = el.querySelector(".num") as HTMLElement;
+    const beat = el.querySelector(".beat") as HTMLElement;
+    const canvas = el.querySelector("canvas") as HTMLCanvasElement;
+    const marks = Math.min(runs, 50); // five rows of ten fit the card; the number tells the rest
+    const groups = Math.ceil(Math.max(1, marks) / 5);
+    const perRow = 5;
+    const rows = Math.ceil(groups / perRow);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const size = 26;
+    canvas.width = Math.round(
+      perRow * (size * 0.28 * 3 + size * 0.75) * dpr + 20 * dpr,
+    );
+    canvas.height = Math.round((rows * size * 1.35 + 8) * dpr);
+    canvas.style.width = `${canvas.width / dpr}px`;
+    const ctx = canvas.getContext("2d")!;
+    const paint = (k: number) => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawTally(ctx, marks - 1, k, 12, 4, size, "#f2c46d", perRow);
+    };
+    num.textContent = String(tick ? runs - 1 : runs);
+    if (tick) paint(0);
+    else {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawTally(ctx, marks, 0, 12, 4, size, "#f2c46d", perRow);
+    }
+    if (firstWin)
+      beat.textContent = `GAME BEATEN IN ${beatOn} ${beatOn === 1 ? "RUN" : "RUNS"}!`;
+    else if (beatOn > 0) beat.textContent = `First beaten on run #${beatOn}`;
+    beat.classList.toggle("big", firstWin);
+    requestAnimationFrame(() => el.classList.add("show"));
+
+    // After a beat, the new mark is drawn in and the number ticks up.
+    const t0 = performance.now() + 550;
+    let ticked = false;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / 380));
+      if (k > 0) paint(k);
+      if (k >= 1 && !ticked) {
+        ticked = true;
+        num.textContent = String(runs);
+        num.classList.add("pop");
+        if (firstWin) beat.classList.add("show");
+      }
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    if (tick) raf = requestAnimationFrame(step);
+    if (!firstWin) beat.classList.add("show");
+
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      el.classList.remove("show");
+      window.setTimeout(() => el.remove(), 300);
+      this.tallyOpen = false;
+      onClose?.();
+    };
+    const timer = window.setTimeout(close, firstWin ? 4800 : 3200);
+    el.addEventListener("pointerup", close);
+  }
 
   /** Big room name that fades in when you walk into a room. */
   toast(title: string, sub: string): void {
-    const t = document.getElementById('room-toast')!;
-    t.querySelector('h3')!.textContent = title;
-    t.querySelector('span')!.textContent = sub;
-    t.classList.remove('show');
+    const t = document.getElementById("room-toast")!;
+    t.querySelector("h3")!.textContent = title;
+    t.querySelector("span")!.textContent = sub;
+    t.classList.remove("show");
     void t.offsetWidth;
-    t.classList.add('show');
+    t.classList.add("show");
     window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => t.classList.remove('show'), 2200);
+    this.toastTimer = window.setTimeout(() => t.classList.remove("show"), 2200);
   }
 
   /** "Guiding to …" readout while BOLT's waypoint is active (null hides it). */
   setGuide(text: string | null): void {
-    const g = document.getElementById('guide-tag')!;
-    g.textContent = text ?? '';
-    g.classList.toggle('show', !!text);
+    const g = document.getElementById("guide-tag")!;
+    g.textContent = text ?? "";
+    g.classList.toggle("show", !!text);
   }
 
   setSalvage(n: number): void {
     this.salvage.textContent = `⬢ ${n} SALVAGE`;
-    const wallet = this.shop.querySelector('.wallet');
+    const wallet = this.shop.querySelector(".wallet");
     if (wallet) wallet.textContent = `⬢ ${n}`;
   }
 
@@ -78,37 +164,42 @@ export class BaseUI {
    * Open a shop. `side` is an optional panel shown to the right of the list (the Outfitter's
    * pilot preview); rows with `preview` show themselves there when tapped.
    */
-  openShop(title: string, rows: () => ShopRow[], onClose?: () => void, side?: HTMLElement): void {
-    (this.shop.querySelector('h2') as HTMLElement).textContent = title;
+  openShop(
+    title: string,
+    rows: () => ShopRow[],
+    onClose?: () => void,
+    side?: HTMLElement,
+  ): void {
+    (this.shop.querySelector("h2") as HTMLElement).textContent = title;
     this.onShopClose = onClose ?? null;
-    const body = this.shop.querySelector('.body') as HTMLElement;
-    body.querySelector('.preview')?.remove();
+    const body = this.shop.querySelector(".body") as HTMLElement;
+    body.querySelector(".preview")?.remove();
     if (side) body.appendChild(side);
-    this.shop.classList.toggle('with-preview', !!side);
+    this.shop.classList.toggle("with-preview", !!side);
     const render = () => {
-      const list = this.shop.querySelector('.rows') as HTMLElement;
+      const list = this.shop.querySelector(".rows") as HTMLElement;
       list.replaceChildren();
       for (const r of rows()) {
-        const row = document.createElement('div');
-        row.className = r.selected ? 'row selected' : 'row';
+        const row = document.createElement("div");
+        row.className = r.selected ? "row selected" : "row";
         if (r.preview) {
-          row.classList.add('tappable');
-          row.addEventListener('pointerup', (e) => {
+          row.classList.add("tappable");
+          row.addEventListener("pointerup", (e) => {
             e.stopPropagation();
-            audio.play('uiTap');
+            audio.play("uiTap");
             r.preview!();
             render();
           });
         }
         row.innerHTML = `<div class="info"><b>${r.name}</b><span>${r.text}</span></div><div class="status">${r.status}</div>`;
         if (r.button) {
-          const b = document.createElement('button');
+          const b = document.createElement("button");
           b.textContent = r.button;
           b.disabled = !!r.disabled;
-          b.addEventListener('pointerup', (e) => {
+          b.addEventListener("pointerup", (e) => {
             e.stopPropagation();
-            if (b.disabled) return void audio.play('uiDeny');
-            audio.play(r.button?.startsWith('⬢') ? 'buy' : 'uiConfirm');
+            if (b.disabled) return void audio.play("uiDeny");
+            audio.play(r.button?.startsWith("⬢") ? "buy" : "uiConfirm");
             r.onClick?.();
             r.preview?.();
             render();
@@ -119,11 +210,11 @@ export class BaseUI {
       }
     };
     render();
-    this.shop.classList.add('visible');
+    this.shop.classList.add("visible");
   }
 
   closeShop(): void {
-    this.shop.classList.remove('visible');
+    this.shop.classList.remove("visible");
     const cb = this.onShopClose;
     this.onShopClose = null;
     cb?.();

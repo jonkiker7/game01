@@ -393,6 +393,17 @@ How that works is undecided.
 - **Rewards and gates:** a power-up, a weapon, +Armor (+10% maximum armor for the sortie, then a heal
   of 30% of it) or salvage.
 
+### Run tracker (2026-12-10)
+- Every sortie counts as a run (winning, being shot down or leaving early; flight training doesn't).
+- Back at the station, a card pops up: **SORTIES FLOWN**, the number ticking up by one as a new
+  tally mark is chalked in. The first time you beat the game it adds "GAME BEATEN IN N RUNS!"
+  (BOLT's hard-mode offer waits until the card closes); after that it notes "First beaten on
+  run #N".
+- A **Sortie Log** chalkboard in the Pilot Quarters (between the bunk and the locker) shows the
+  run count, tally marks, and the run you first beat the game on (plus total wins). Walk up and
+  press READ for the card. Saves from before this started don't know the first-win run, so they
+  just say GAME BEATEN.
+
 ### Ships (play styles, 2026-12-02)
 Each ship flies differently (`applyShipLoadout` in `src/game/run/Upgrades.ts`):
 
@@ -774,3 +785,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** Mission objectives (salvage crystals, crew, cargo, zones…) are always placed at least 10
   units inside the arena's edge, and healing orbs from wrecks outside the edge float back inside:
   a Salvage Sweep crystal had spawned out in the trees where the ship couldn't reach it.
+- **2026-12-10** Run tracker: a tally card after every sortie and a Sortie Log board in the Pilot
+  Quarters, so players know how many runs they've flown and how many it took to beat the game.
