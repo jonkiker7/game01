@@ -815,3 +815,6 @@ Newest last. Each entry is what was decided and why.
   bottom), so it never covers a button; checked clear of NOVA on four phone sizes.
 - **2026-12-10** Reinforced Hull's icon is now a shield inside a second shield's outline (it looked too
   like Nano Repair's shield with a +).
+- **2026-12-10** HUD margins: iOS reports the camera cut-out's margin on both sides in landscape, so
+  the HUD was pushed in on both. Now only the camera's side keeps it (detected from the screen's
+  orientation); the other side sits about 10px from the edge, spreading the HUD out.
