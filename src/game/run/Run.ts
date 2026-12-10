@@ -1194,7 +1194,7 @@ export class Run {
     });
   }
 
-  /** What the HUD should say under the radar. */
+  /** What the mission box at the top centre says: the name, then one line of progress and the clock. */
   objective(): string {
     if (this.training) return 'TRAINING\nPRACTICE';
     if (this.kind === 'bonus' && this.phase === 'fight') return `BONUS ROUND\nKILLS ${this.bonusKills} · ⏱ ${clock(Math.max(0, this.timer))}`;
@@ -1202,7 +1202,7 @@ export class Run {
     let text = this.baseObjective();
     // The mission clock (a hard limit, or the time bonus counting down).
     const left = this.phase === 'fight' ? this.timeLeft() : null;
-    if (left !== null) text += `\n${CLOCK[this.kind]!.fail ? '⏱' : '⏱ BONUS'} ${clock(left)}`;
+    if (left !== null) text += ` · ${CLOCK[this.kind]!.fail ? '⏱' : '⏱ BONUS'} ${clock(left)}`;
     return line && this.phase !== 'over' ? `${text}\n${line}` : text;
   }
 
