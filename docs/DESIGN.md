@@ -747,3 +747,5 @@ Newest last. Each entry is what was decided and why.
   faster, the other three are quicker dodges. The owner wants boosting to be more of a skill.
 - **2026-12-10** Dash buttons show two wide stacked chevrons instead of double-arrow characters, at the
   owner's request.
+- **2026-12-10** The owner's own control layout is the default: the dash ring is turned 25° to follow
+  the thumb, GUN and NOVA are a little smaller (0.85×), and MSL sits higher, left of the ring.
