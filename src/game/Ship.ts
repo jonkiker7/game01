@@ -17,6 +17,7 @@ const BOOST_TIME = 0.38; // seconds of dash
 const BOOST_INVULNERABLE = 0.45; // dodge through enemy shots while dashing
 const ROLL_TIME = 0.42; // seconds per dodge (one full spin or flip)
 const ROLL_INVULNERABLE = 0.4;
+const ROLL_DRAG = 0.5; // how fast a dodge slows down (low: it carries the ship well clear)
 /** Screen direction of each dash button, as world (x, z): screen up = -Z, screen right = +X. */
 const DASHES = [
   { button: 'dashU', x: 0, z: -1 },
@@ -307,7 +308,7 @@ export class Ship {
       this.velocity.multiplyScalar(Math.exp(-1.5 * dt));
     } else if (this.rollTimer > 0) {
       this.rollTimer -= dt;
-      this.velocity.multiplyScalar(Math.exp(-2.2 * dt));
+      this.velocity.multiplyScalar(Math.exp(-ROLL_DRAG * dt));
     } else {
       const k = 1 - Math.exp(-ACCEL * dt);
       const top = TUNING.ship.maxSpeed * this.stats.speedMul * speedScale;
