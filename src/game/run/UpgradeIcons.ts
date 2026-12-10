@@ -22,8 +22,8 @@ export const SLOT_NAMES: Record<Slot, string> = {
 
 /** The slots in the order they're listed (the left column and the pause menu). */
 export const SLOTS: Slot[] = ['primary', 'secondary', 'boost', 'armor', 'nova', 'other'];
-/** Always shown in the left column, even with nothing taken yet; the others only once they have something. */
-export const CORE_SLOTS: Slot[] = ['primary', 'secondary', 'boost', 'armor'];
+/** Always shown in the left column, even with nothing taken yet; 'other' only once it has something. */
+export const CORE_SLOTS: Slot[] = ['primary', 'secondary', 'boost', 'armor', 'nova'];
 
 const GOLD = '#f2c46d';
 const BOOST_BLUE = '#6fb4ff';

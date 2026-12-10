@@ -130,7 +130,7 @@ the next planet with at least 75% armor.
   and the boost-charge upgrades (Frost/Flame/Arc Burst) fire on every dash. Keyboard: arrow keys
   dash, WASD moves.
 - **Loadout column (Hades-style):** down the left edge in sorties, an icon per slot (primary weapon,
-  secondary weapon, boost, armor; nova and "other" appear once they have something) showing what's
+  secondary weapon, boost, armor, nova; "other" appears once it has something) showing what's
   fitted (the weapon's shape, its element's colour) with **+N** power-ups taken for that slot. The
   pause menu lists power-ups grouped by slot, each with its own icon: a base shape in its slot's
   colour (bullet, missile, chevrons, shield, nova star) plus a corner badge for the kind of upgrade
@@ -818,3 +818,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** HUD margins: iOS reports the camera cut-out's margin on both sides in landscape, so
   the HUD was pushed in on both. Now only the camera's side keeps it (detected from the screen's
   orientation); the other side sits about 10px from the edge, spreading the HUD out.
+- **2026-12-10** The Nova slot (Capacitor, Overload) is always shown in the loadout column, as a fifth
+  icon (it used to appear only once taken). The owner may fold it into another slot later.
