@@ -133,6 +133,11 @@ type EncounterKind = 'outpost' | 'survive' | 'stronghold' | 'boss' | 'relays' | 
 /** The bonus round after the boss: how long it lasts, and extra salvage per kill. */
 const BONUS_TIME = 45;
 const BONUS_SALVAGE_PER_KILL = 5;
+/** The bonus round's waves: at most this many alive, a new one every this many seconds. */
+const BONUS_MAX = 10;
+const BONUS_INTERVAL = 0.64;
+/** Healing orbs drop this many times as often in the bonus round. */
+export const BONUS_HEAL_DROPS = 2;
 /** After a planet's bonus round, the next planet starts with at least this much armor. */
 const NEXT_PLANET_ARMOR = 0.75;
 /** The jungle garden: one plant per this many square units of arena, at most GARDEN_MAX. */
@@ -239,6 +244,10 @@ export class Run {
   private readonly takenNames: string[] = [];
 
   private kind: EncounterKind = 'outpost';
+  /** In a bonus round's fight. */
+  get inBonusRound(): boolean {
+    return this.kind === 'bonus' && this.phase === 'fight';
+  }
   /** Last round's type (so the next one is different). */
   private lastRoundKind: EncounterKind | null = null;
   /** This zone's enemy types (more on later planets). */
@@ -572,7 +581,7 @@ export class Run {
       enemies.spawnTurrets(cx, cz, 3, 22, 62, away);
     } else if (this.kind === 'bonus') {
       // Drones and swarmers, fast and plenty, for as long as the clock runs.
-      enemies.configure(bounds, armor, { types: ['drone', 'swarmer'], max: 8, interval: 0.8 });
+      enemies.configure(bounds, armor, { types: ['drone', 'swarmer'], max: BONUS_MAX, interval: BONUS_INTERVAL });
       this.timer = BONUS_TIME;
       this.bonusKills = 0;
     } else if (this.kind === 'boss') {

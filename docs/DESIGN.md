@@ -801,3 +801,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** Dash charges use the missile pips' look and behaviour (gold when ready, empty when
   spent, filling cyan as one recharges), on an arc outside the dash ring, always shown even with one
   charge, for a consistent HUD. Replaces the small dots that only showed with Twin Thrusters.
+- **2026-12-10** Bonus round: 25% more enemies (at most 10 alive, was 8, and one every 0.64 s, was 0.8,
+  both before the enemy-count trial's x0.5) and healing orbs drop twice as often there.

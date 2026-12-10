@@ -32,7 +32,7 @@ import { Combat } from './game/Combat';
 import { Mortars } from './game/Mortars';
 import { ArenaVisual } from './game/run/Arena';
 import { ContractTracker } from './game/run/Contracts';
-import { HARD_MODE, Run } from './game/run/Run';
+import { BONUS_HEAL_DROPS, HARD_MODE, Run } from './game/run/Run';
 import { applyShipLoadout, defaultStats, roundsElement, warheadsElement } from './game/run/Upgrades';
 import { setGunElement } from './game/GunFx';
 import { RunUI } from './game/run/RunUI';
@@ -750,7 +750,8 @@ enemies.onKill = (kind, pos, enemy) => {
   coach.notify('kill');
   combat.onKill(enemy, pos, world.heightAt(pos.x, pos.z));
   // Sometimes a wreck drops a healing orb that floats up to flying height.
-  if (Math.random() < enemy.dropChance * TUNING.enemies.healDrops + ship.stats.dropBonus) {
+  const healDrops = TUNING.enemies.healDrops * (run.inBonusRound ? BONUS_HEAL_DROPS : 1);
+  if (Math.random() < enemy.dropChance * healDrops + ship.stats.dropBonus) {
     enemies.projectToPlane(pos, pickupTarget);
     // Wrecks can fall outside the arena's edge: the orb floats back in where the ship can reach it.
     const reach = pullInside(world.shape, pickupTarget.x, pickupTarget.z, 8);
