@@ -46,6 +46,7 @@ type Shape =
   | 'boost'
   | 'ring'
   | 'shield'
+  | 'shield2'
   | 'nova'
   | 'bolt'
   | 'snow'
@@ -73,6 +74,11 @@ const SHAPES: Record<Shape, { fill?: string; line?: string; accent?: string }> =
   boost: { line: 'M5 12.5 12 5.5l7 7M5 19.5l7-7 7 7' },
   ring: { line: 'M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8' },
   shield: { fill: 'M12 2.5l7.5 3v6.2c0 4.7-3.2 8.2-7.5 9.8-4.3-1.6-7.5-5.1-7.5-9.8V5.5z', line: 'M12 6v11' },
+  // A shield inside a second shield's outline (Reinforced Hull).
+  shield2: {
+    accent: 'M12 1l9 3.5v7.3c0 5.5-3.8 9.6-9 11.4-5.2-1.8-9-5.9-9-11.4V4.5z',
+    fill: 'M12 5.2l5.3 2.1v4.3c0 3.3-2.2 5.8-5.3 6.9-3.1-1.1-5.3-3.6-5.3-6.9V7.3z',
+  },
   nova: { fill: 'M12 1.5l2.4 7.1 7.1 2.4-7.1 2.4L12 20.5l-2.4-7.1L2.5 11l7.1-2.4z', line: 'M5.5 4.5l2.5 2.5M18.5 4.5 16 7M5.5 17.5 8 15M18.5 17.5 16 15' },
   bolt: { fill: 'M14 1.5 4.5 13.5H11L9.5 22.5l10-13H13z' },
   snow: { line: 'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5' },
@@ -161,7 +167,7 @@ export function upgradeIcon(id: string): string {
     case 'big-bang':
       return icon('missile', GOLD, 'big');
     case 'reinforced-hull':
-      return icon('shield', ARMOR_GREEN, 'plus');
+      return icon('shield2', ARMOR_GREEN);
     case 'nano-repair':
       return icon('shield', ARMOR_GREEN, 'heal');
     case 'salvager':

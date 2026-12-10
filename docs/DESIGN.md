@@ -813,3 +813,5 @@ Newest last. Each entry is what was decided and why.
   by slot in the pause menu, so it's easy to see what you've taken (owner's request, like Hades).
 - **2026-12-10** SHIP FULL! sign smaller (13px, was 17) and raised above NOVA's height (92px from the
   bottom), so it never covers a button; checked clear of NOVA on four phone sizes.
+- **2026-12-10** Reinforced Hull's icon is now a shield inside a second shield's outline (it looked too
+  like Nano Repair's shield with a +).
