@@ -29,8 +29,12 @@ interface PlanetSpec {
   warmups: number;
   /** Regular missions before this planet's boss. */
   missions: number;
-  /** Enemies' armor and damage, × the jungle's (the desert's 1.5×, the ice planet's 2×). */
+  /** Enemies' health (bosses included), × the jungle's. */
+  armor: number;
+  /** How hard enemies hit, × the jungle's. */
   power: number;
+  /** Extra weight for some species in this planet's waves (the rest count 1). */
+  waveWeights?: Partial<Record<Species, number>>;
   /**
    * How many of the planet's own enemy types (from `pool`) each mission adds to the constants:
    * drones, swarmers and the planet's native creature are in every mission's waves.
@@ -58,15 +62,17 @@ export const CONSTANT_SPECIES: Species[] = ['drone', 'swarmer'];
 const JUNGLE_POOL: Species[] = ['sporecap'];
 /** How often each type comes in the jungle's waves: mostly flyers, each plant just 1 spawn in 10. */
 const JUNGLE_WAVES: Partial<Record<Species, number>> = { drone: 5, swarmer: 3, thornbloom: 1, sporecap: 1 };
+/** The ice planet's Snow Owls turn up 4× as often as each other type. */
+const ICE_WAVES: Partial<Record<Species, number>> = { owl: 4 };
 /** Ice (for now): the rest of the common enemies. */
 const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.includes(s));
 /** The desert: the same, but its Pulsars are only the few placed at the start (they never come in waves). */
 const DESERT_POOL: Species[] = COMMON_POOL.filter((s) => s !== 'pulsar');
 
 export const PLANETS: PlanetSpec[] = [
-  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, power: 1, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: DESERT_POOL },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, power: 2, types: 2, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
+  { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, armor: 1, power: 1, waveWeights: JUNGLE_WAVES, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: DESERT_POOL },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 6, power: 4, waveWeights: ICE_WAVES, types: 2, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -538,7 +544,8 @@ export class Run {
     const warmup = WARMUP_KINDS.includes(this.kind);
     const level = this.stage.level; // 1 = the planet's first regular mission
     const power = this.planet.power * this.hard;
-    const hpMul = warmup ? WARMUP_HP * this.hard : (1 + 0.15 * (level - 1)) * power;
+    const armor = this.planet.armor * this.hard;
+    const hpMul = warmup ? WARMUP_HP * this.hard : (1 + 0.15 * (level - 1)) * armor;
     // This planet's enemy colours, and how hard they hit.
     setEnemyPalette(this.planet.palette);
     this.d.ship.incomingMul = warmup ? this.hard : power;
@@ -547,8 +554,10 @@ export class Run {
     const away = { x: this.d.ship.root.position.x, z: this.d.ship.root.position.z, r: 75 };
     // This planet's waves: `spawn` × as many at once, arriving `spawn` × as often.
     const more = this.planet.spawn;
-    // The jungle's waves are mostly flyers (its garden is where the plants are).
-    const waveTypes: Species[] = this.planet.id === 'jungle' ? types.flatMap((t) => Array<Species>(JUNGLE_WAVES[t] ?? 1).fill(t)) : types;
+    // Some planets weight their waves: the jungle's are mostly flyers (its garden is where the
+    // plants are); the ice planet's are thick with Snow Owls.
+    const weights = this.planet.waveWeights ?? {};
+    const waveTypes: Species[] = types.flatMap((t) => Array<Species>(weights[t] ?? 1).fill(t));
     const waves = (max: number, interval: number) => ({ types: waveTypes, max: Math.round(max * more), interval: interval / more });
     this.boss = null;
     if (this.kind === 'relays') {
@@ -557,7 +566,7 @@ export class Run {
       enemies.spawnTurrets(cx, cz, 3, 22, 62, away);
     } else if (this.kind === 'bonus') {
       // Drones and swarmers, fast and plenty, for as long as the clock runs.
-      enemies.configure(bounds, power, { types: ['drone', 'swarmer'], max: 8, interval: 0.8 });
+      enemies.configure(bounds, armor, { types: ['drone', 'swarmer'], max: 8, interval: 0.8 });
       this.timer = BONUS_TIME;
       this.bonusKills = 0;
     } else if (this.kind === 'boss') {

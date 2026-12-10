@@ -205,9 +205,10 @@ creatures, the boss, the look, and how hard it is.
 |---|---|---|---|
 | Order | 1st (where you learn) | 2nd | 3rd (final) |
 | Missions | 3 warm-ups + 4, boss, bonus | 5, boss, bonus | 5, boss, bonus |
-| Enemy strength | ×1 | ×1.5 | ×2 |
+| Enemy health | ×1 | ×1.5 | ×6 |
+| Enemy damage | ×1 | ×1.5 | ×4 |
 | Spawns | ×1.5 | ×2.5 | ×2 |
-| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl + 2 common types |
+| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl (weight 4) + 2 common types: about half of all spawns are owls |
 | Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl |
 | Boss | Jungle Titan | Sandworm | Frost Wyrm |
 | Enemy colours | orange `#fe8200` / red `#fe002f` | purple | crimson |
@@ -759,3 +760,6 @@ Newest last. Each entry is what was decided and why.
   owner's layout.
 - **2026-12-10** Sandworm: 3× health (900 → 2700 before planet scaling) and 2× damage on all its
   attacks (emerge 44, breath 10 per tick, sinkhole 12). The owner found it too easy.
+- **2026-12-10** Ice planet: enemy health 2× → 6× and damage 2× → 4× (3× and 2× what they were),
+  bosses included; planets now set health and damage separately. Snow Owls are 4× as likely in the
+  ice waves (about half of all spawns): the owner saw only about one per mission.
