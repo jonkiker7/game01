@@ -13,6 +13,8 @@ export interface ShopRow {
   preview?: () => void;
   /** Highlighted as the one being previewed. */
   selected?: boolean;
+  /** An extra class for the row (e.g. 'sellback'). */
+  className?: string;
 }
 
 /** Home base overlays: the salvage readout and the shop panels (conversations are in Conversation.ts). */
@@ -166,6 +168,7 @@ export class BaseUI {
       for (const r of rows()) {
         const row = document.createElement('div');
         row.className = r.selected ? 'row selected' : 'row';
+        if (r.className) row.classList.add(r.className);
         if (r.preview) {
           row.classList.add('tappable');
           row.addEventListener('pointerup', (e) => {

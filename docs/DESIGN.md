@@ -185,7 +185,7 @@ the next planet with at least 75% armor.
 | Name | Role | Where | Does |
 |---|---|---|---|
 | **BOLT** | Info-desk robot | Concourse | Directions (green guide arrow), contracts board, mission tutorials, flight training, pilot name, hard mode, game reset |
-| **Rook** | Quartermaster | Armory | Sells permanent upgrades |
+| **Rook** | Quartermaster | Armory | Sells permanent upgrades; buys them all back for 75% of their cost (a respec) |
 | **Juno** | Outfitter | Boutique | Sells pilot suits and helmets (try-on preview) |
 | **Pip** | Mechanic | Hangar Bay | Sells and swaps ships |
 
@@ -787,3 +787,5 @@ Newest last. Each entry is what was decided and why.
   a Salvage Sweep crystal had spawned out in the trees where the ship couldn't reach it.
 - **2026-12-10** Run tracker: a tally card after every sortie and a Sortie Log board in the Pilot
   Quarters, so players know how many runs they've flown and how many it took to beat the game.
+- **2026-12-10** Rook's shop has a "Sell Back All Upgrades" row: every permanent upgrade returns 75%
+  of what it cost (two taps to confirm), so players can respec without losing all their salvage.

@@ -206,6 +206,19 @@ function levelCosts(base: number, levels: number, growth = 1.8): number[] {
   });
 }
 
+/** Selling upgrades back to the Quartermaster returns this share of what they cost. */
+export const PERK_REFUND = 0.75;
+
+/** What selling every upgrade back returns: PERK_REFUND of the salvage spent on them, rounded down. */
+export function perkRefund(perks: Record<string, number>): number {
+  let spent = 0;
+  for (const p of PERKS) {
+    const n = Math.min(perks[p.id] ?? 0, p.costs.length);
+    for (let i = 0; i < n; i++) spent += p.costs[i];
+  }
+  return Math.floor(spent * PERK_REFUND);
+}
+
 /** Permanent upgrades: bought with salvage, applied at the start of every sortie. */
 export const PERKS: Perk[] = [
   // ---- Hull: staying alive

@@ -2443,3 +2443,15 @@ body.layout-edit #hard-badge {
 #run-tally .beat:empty {
   display: none;
 }
+
+/* The Quartermaster's sell-back row: set apart from the upgrades above it. */
+#shop .row.sellback {
+  margin-top: 6px;
+  border-top: 1px dashed var(--gold-dim);
+}
+
+#shop .row.sellback button {
+  color: #bff6ff;
+  background: rgba(20, 70, 90, 0.85);
+  border-color: #5fd8ff;
+}
