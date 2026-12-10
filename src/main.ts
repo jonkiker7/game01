@@ -43,6 +43,7 @@ import { Tutorial } from './game/Tutorial';
 import { TrainingCoach } from './game/Training';
 import { setupUiScale } from './game/UiScale';
 import { PLANET_LOOKS } from './game/PlanetLook';
+import { pullInside } from './game/ArenaShape';
 import { applySavedControlLayout, openControlLayoutEditor, syncDashRing } from './game/ControlLayout';
 import { readChoice, writeChoice } from './game/Choices';
 import { getPilotName, setPilotName } from './content/characters';
@@ -740,6 +741,10 @@ enemies.onKill = (kind, pos, enemy) => {
   // Sometimes a wreck drops a healing orb that floats up to flying height.
   if (Math.random() < enemy.dropChance * TUNING.enemies.healDrops + ship.stats.dropBonus) {
     enemies.projectToPlane(pos, pickupTarget);
+    // Wrecks can fall outside the arena's edge: the orb floats back in where the ship can reach it.
+    const reach = pullInside(world.shape, pickupTarget.x, pickupTarget.z, 8);
+    pickupTarget.x = reach.x;
+    pickupTarget.z = reach.z;
     pickups.drop(pos, pickupTarget);
   }
   const big = kind !== 'drone';

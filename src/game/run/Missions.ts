@@ -10,6 +10,7 @@ import { approachAngle } from '../math';
 import type { Blip } from '../Radar';
 import { HOVER_HEIGHT, type Ship } from '../Ship';
 import type { World } from '../World';
+import { pullInside } from '../ArenaShape';
 import { fewer } from '../Tuning';
 
 /*
@@ -129,6 +130,8 @@ class Beacon {
 
 /** Pick-up radius for crew and cargo (fly inside this ring). */
 const PICKUP_R = 7;
+/** Objectives sit at least this far inside the arena's edge (the ship stops 3 short of it). */
+const REACH_MARGIN = 10;
 
 /**
  * A gold ring at flying height, above a pickup, showing where to fly to grab it (like the green
@@ -440,11 +443,17 @@ export abstract class Mission {
    * you arrived; if none is, the farthest one tried.
    */
   protected farSpot(pick: (anywhere: boolean) => { x: number; z: number }): { x: number; z: number } {
-    let best = pick(false);
+    // Every spot is pulled inside the arena's edge, where the ship can reach it (the edge is
+    // organic, so a point within the radius can still be out in the trees).
+    const inside = (anywhere: boolean) => {
+      const p = pick(anywhere);
+      return pullInside(this.d.world.shape, p.x, p.z, REACH_MARGIN);
+    };
+    let best = inside(false);
     let bestD = Math.hypot(best.x - this.start.x, best.z - this.start.z);
     for (let i = 0; i < 40 && bestD < OBJECTIVE_MIN_DIST; i++) {
       // After a few tries, it may go anywhere around the arena (not just its own direction).
-      const p = pick(i >= 6);
+      const p = inside(i >= 6);
       const d = Math.hypot(p.x - this.start.x, p.z - this.start.z);
       if (d > bestD) [best, bestD] = [p, d];
     }
