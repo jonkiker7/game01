@@ -17,8 +17,7 @@ export const TUNING = {
   ship: {
     maxSpeed: 52, // units per second at full stick
     boostSpeed: 160,
-    rollSpeed: 95, // sideways kick of a barrel roll
-    rollCooldown: 0.9,
+    rollSpeed: 95, // kick of a sideways or backward dash (barrel roll / backflip)
   },
   /**
    * Score. Balanced so finishing fast beats farming: the time bonus per second left on the clock

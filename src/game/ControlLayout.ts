@@ -23,9 +23,10 @@ const GROUPS: { name: string; ids: string[] }[] = [
   { name: 'GUN', ids: ['btn-gun'] },
   { name: 'MSL', ids: ['btn-missile', 'msl-pips'] },
   { name: 'NOVA', ids: ['btn-special'] },
-  { name: 'BOOST', ids: ['btn-boost'] },
-  { name: 'ROLL LEFT', ids: ['btn-roll-l'] },
-  { name: 'ROLL RIGHT', ids: ['btn-roll-r'] },
+  { name: 'DASH UP', ids: ['btn-dash-u'] },
+  { name: 'DASH DOWN', ids: ['btn-dash-d'] },
+  { name: 'DASH LEFT', ids: ['btn-dash-l'] },
+  { name: 'DASH RIGHT', ids: ['btn-dash-r'] },
 ];
 const ALL_IDS = GROUPS.flatMap((g) => g.ids);
 
@@ -63,7 +64,7 @@ function clear(id: string): void {
   for (const prop of ['right', 'bottom', 'transform', 'transform-origin', '--tilt', '--size']) e.style.removeProperty(prop);
 }
 
-const ROLLS = ['btn-roll-l', 'btn-roll-r'];
+const ROLLS = ['btn-dash-u', 'btn-dash-d', 'btn-dash-l', 'btn-dash-r'];
 
 /** Switch a roll to turning about its own middle, without it visibly moving. */
 function ownPivot(id: string): void {

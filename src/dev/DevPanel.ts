@@ -222,8 +222,7 @@ export function openDevPanel(h: DevHooks): void {
   const ship = play.addFolder('Ship');
   ship.add(TUNING.ship, 'maxSpeed', 10, 120, 1).name('top speed').onChange(changed);
   ship.add(TUNING.ship, 'boostSpeed', 40, 300, 5).name('boost speed').onChange(changed);
-  ship.add(TUNING.ship, 'rollSpeed', 20, 200, 5).name('roll speed').onChange(changed);
-  ship.add(TUNING.ship, 'rollCooldown', 0.1, 3, 0.05).name('roll cooldown s').onChange(changed);
+  ship.add(TUNING.ship, 'rollSpeed', 20, 200, 5).name('dodge speed').onChange(changed);
   const sc = play.addFolder('Score');
   sc.add(TUNING.score, 'perDamage', 0, 5, 0.1).name('points per damage').onChange(changed);
   sc.add(TUNING.score, 'perSecond', 0, 100, 1).name('time bonus per second').onChange(changed);
