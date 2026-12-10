@@ -771,3 +771,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** Default layout: MSL bigger (1.3×), MSL and NOVA nudged, per the owner's layout.
 - **2026-12-10** The mission box narrows on smaller screens (and beside a notch) so there's always a
   gap between it and the armor bar; up to 420px wide as before.
+- **2026-12-10** Mission objectives (salvage crystals, crew, cargo, zones…) are always placed at least 10
+  units inside the arena's edge, and healing orbs from wrecks outside the edge float back inside:
+  a Salvage Sweep crystal had spawned out in the trees where the ship couldn't reach it.
