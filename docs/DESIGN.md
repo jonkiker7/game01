@@ -120,7 +120,7 @@ the next planet with at least 75% armor.
 - **MSL (missile):** hold to charge, drag to aim; an aim line grows with the charge (inspired by Hades'
   bow). Short charge = close range, almost in front of the ship. 3 missiles carried, each
   recharging in 5 s one after another, shown as pips around the button.
-- **Dashes:** four crescent buttons in a ring around GUN, marked with double arrows, dash up, down,
+- **Dashes:** four crescent buttons in a ring around GUN, marked with two stacked wide chevrons, dash up, down,
   left or right *on screen*. How the ship moves depends on its facing (it keeps facing its aim):
   within 45° of the nose it's the long, fast **boost** (160 speed); within 45° of the tail a quick
   **backflip** (the ship loops nose-up over the top); otherwise a **barrel roll** to that side. The
@@ -745,3 +745,5 @@ Newest last. Each entry is what was decided and why.
   dash in screen directions, and the ship's facing picks the move (boost toward the nose, backflip
   toward the tail, barrel roll to the side). One shared cooldown; the forward boost stays longer and
   faster, the other three are quicker dodges. The owner wants boosting to be more of a skill.
+- **2026-12-10** Dash buttons show two wide stacked chevrons instead of double-arrow characters, at the
+  owner's request.
