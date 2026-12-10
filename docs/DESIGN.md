@@ -729,3 +729,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** HUD: the mission box moved from beside the radar to the top centre (the boss bar
   sits under it), and the score shrank to half size, beside the salvage count under the armor bar.
   The score was in the most prominent spot but matters least mid-mission.
+- **2026-12-10** The mission box is wider (420) and at the very top, with the clock on the progress
+  line, so it takes two lines, not three. The fps / quality readout moved to the bottom centre and
+  the sound button sits just right of the box.
