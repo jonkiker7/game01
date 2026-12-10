@@ -136,23 +136,24 @@ body {
   --size: 0.85;
 }
 #btn-missile {
-  right: 166px;
-  bottom: 19px;
+  right: 181px;
+  bottom: 39px;
   --tilt: -15deg;
-  --size: 1.3;
+  --size: 1.35;
 }
-/* The dash ring: a blue ring around GUN; tap anywhere on it to dash that way (360°). It follows
-   GUN's place and size (ControlLayout.syncDashRing); only the ring itself takes touches, so GUN's
-   middle still fires. */
+/* The dash ring: a blue ring around GUN; tap anywhere on it to dash that way (360°). It moves and
+   resizes on its own in the layout editor (about its own middle); by default it's centred on GUN.
+   Only the ring itself takes touches, so GUN's middle still fires. */
 #btn-dash {
   position: absolute;
-  right: -9px; /* around GUN at its default spot */
+  right: -9px; /* centred on GUN's default spot (GUN's box is 82px, the ring's 172px) */
   bottom: -2px;
   width: 172px;
   height: 172px;
   border-radius: 50%;
   pointer-events: none;
-  transform: scale(var(--size, 0.85));
+  --size: 0.85; /* GUN's default size */
+  transform: scale(var(--size));
 }
 #btn-dash svg {
   position: absolute;
@@ -217,10 +218,10 @@ body {
 }
 
 #btn-special {
-  right: 242px;
-  bottom: 6px;
+  right: 271px;
+  bottom: 8px;
   --tilt: -12deg;
-  --size: 0.85;
+  --size: 1.15;
   width: 52px;
   height: 52px;
   font-size: 10px;
@@ -525,9 +526,9 @@ body {
 /* ---------- Missile ammo pips around the MSL button ---------- */
 #msl-pips {
   position: absolute;
-  right: 166px;
-  bottom: 19px;
-  --size: 1.3; /* the same as MSL, so the pips ring it */
+  right: 181px;
+  bottom: 39px;
+  --size: 1.35; /* the same as MSL, so the pips ring it */
   transform: scale(var(--size));
   width: 58px;
   height: 58px;

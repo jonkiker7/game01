@@ -44,7 +44,7 @@ import { TrainingCoach } from './game/Training';
 import { setupUiScale } from './game/UiScale';
 import { PLANET_LOOKS } from './game/PlanetLook';
 import { pullInside } from './game/ArenaShape';
-import { applySavedControlLayout, openControlLayoutEditor, syncDashRing } from './game/ControlLayout';
+import { applySavedControlLayout, openControlLayoutEditor } from './game/ControlLayout';
 import { readChoice, writeChoice } from './game/Choices';
 import { getPilotName, setPilotName } from './content/characters';
 import { submitScore } from './base/OnlineBoard';
@@ -493,7 +493,6 @@ soundBtn.addEventListener('pointerdown', (e) => {
 });
 
 applySavedControlLayout(); // a layout saved from the dev panel's editor
-syncDashRing(); // the dash ring sits around GUN, wherever GUN is
 
 // ---------- Pause menu ----------
 const pauseMenu = new PauseMenu($('hud'));
