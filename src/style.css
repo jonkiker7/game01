@@ -535,7 +535,7 @@ body {
   pointer-events: none;
 }
 
-#msl-pips .pip {
+.pips .pip {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -550,7 +550,7 @@ body {
 }
 
 /* Fills from the tail up while recharging; solid gold when ready. */
-#msl-pips .pip-fill {
+.pips .pip-fill {
   position: absolute;
   inset: 0;
   transform-origin: bottom center;
@@ -559,17 +559,17 @@ body {
   opacity: 0.8;
 }
 
-#msl-pips .pip.ready {
+.pips .pip.ready {
   border-color: var(--gold);
   box-shadow: 0 0 8px rgba(242, 196, 109, 0.7);
 }
 
-#msl-pips .pip.ready .pip-fill {
+.pips .pip.ready .pip-fill {
   background: linear-gradient(#fff1c9, var(--gold) 55%, #b07a26);
   opacity: 1;
 }
 
-#msl-pips .pip.pop {
+.pips .pip.pop {
   animation: pip-pop 0.35s ease-out;
 }
 
@@ -609,12 +609,12 @@ body {
 
 
 /* The missile that's recharging glows and pulses so its fill is easy to follow. */
-#msl-pips .pip.charging {
+.pips .pip.charging {
   border-color: #6ff7ff;
   animation: pip-charging 0.9s ease-in-out infinite alternate;
 }
 
-#msl-pips .pip.charging .pip-fill {
+.pips .pip.charging .pip-fill {
   background: linear-gradient(#e6feff, #6ff7ff 60%, #2aa7c9);
   opacity: 1;
 }
@@ -2349,17 +2349,11 @@ body.layout-edit #hard-badge {
   cursor: pointer;
 }
 
-/* Twin Thrusters: dots at the top of the dash ring, one per dash charge ready. */
-#btn-dash .charges {
+/* Dash charges: the missile pips' look, on an arc outside the top-left of the dash ring. */
+#dash-pips {
   position: absolute;
-  left: 50%;
-  top: 22px;
-  transform: translate(-50%, -50%);
-  color: #cfe6ff;
-  font-size: 10px;
-  letter-spacing: 2px;
-  line-height: 1;
-  white-space: nowrap;
+  inset: 0;
+  pointer-events: none;
 }
 
 /* ---------- Run tally (back from a sortie) ---------- */

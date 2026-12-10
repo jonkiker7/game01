@@ -942,9 +942,6 @@ let perfTime = 0;
 let perfFrames = 0;
 let elapsed = 0;
 const dashCdArc = $('dash-cd');
-const boostCharges = document.createElement('span');
-boostCharges.className = 'charges';
-$('btn-dash').appendChild(boostCharges);
 const specialBtn = $('btn-special');
 const aimLead = new THREE.Vector2();
 const camTarget = new THREE.Vector3();
@@ -1092,8 +1089,10 @@ renderer.setAnimationLoop((now: number) => {
     dashCdArc.dataset.cd = dashCd;
     dashCdArc.style.strokeDasharray = `${dashCd} 1`;
   }
-  const pips = ship.stats.boostCharges > 1 ? '●'.repeat(ship.boostStock) + '○'.repeat(ship.stats.boostCharges - ship.boostStock) : '';
-  if (boostCharges.textContent !== pips) boostCharges.textContent = pips;
+  // Dash charge pips, like the missiles': empty when spent, filling up as each comes back.
+  const dashMax = ship.stats.boostCharges;
+  const dashFill = ship.boostStock < dashMax && ship.stats.boostCooldown > 0 ? 1 - ship.boostCooldown / ship.stats.boostCooldown : 0;
+  hud.setDashCharges(ship.boostStock, Math.max(0, Math.min(1, dashFill)), dashMax);
   hud.setArmor(ship.armor, ship.stats.maxArmor);
   hud.setMissiles(ship.missiles, ship.missileRecharge, ship.stats.missileMax);
   hud.setSalvage(run.salvage);

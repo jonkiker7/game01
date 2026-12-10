@@ -798,3 +798,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** Coming back from a sortie when a new build went live: the reload now lands straight at
   the station with the run tally (no TAP TO START, which is only for a fresh launch). Pilot Quarters
   redesigned: bunk and locker moved to the north wall, so the Sortie Log fills the west wall (1.75x).
+- **2026-12-10** Dash charges use the missile pips' look and behaviour (gold when ready, empty when
+  spent, filling cyan as one recharges), on an arc outside the dash ring, always shown even with one
+  charge, for a consistent HUD. Replaces the small dots that only showed with Twin Thrusters.

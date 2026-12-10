@@ -1,19 +1,72 @@
-/** On-screen readouts: armor bar, salvage, mission objective, big messages, missile pips, and the red damage flash. */
+/**
+ * A row of charge pips on an arc round a button: gold when ready, empty when spent, and the next
+ * one fills up (glowing cyan) as it recharges, with a little pop when it's back. Used for missiles
+ * (around MSL) and dash charges (around the dash ring), so they look and behave the same.
+ */
+class PipArc {
+  private readonly pips: { el: HTMLElement; fill: HTMLElement }[] = [];
+  private last = -1;
+
+  /** `place(i, count)`: the CSS transform that puts pip `i` of `count` on its arc. */
+  constructor(
+    readonly el: HTMLElement,
+    private readonly place: (i: number, count: number) => string,
+  ) {}
+
+  private build(count: number): void {
+    this.el.replaceChildren();
+    this.pips.length = 0;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('div');
+      el.className = 'pip';
+      el.style.transform = this.place(i, count);
+      const fill = document.createElement('div');
+      fill.className = 'pip-fill';
+      el.appendChild(fill);
+      this.el.appendChild(el);
+      this.pips.push({ el, fill });
+    }
+    this.last = -1;
+  }
+
+  /** @returns true if the number ready changed. */
+  set(ready: number, progress: number, max: number): boolean {
+    if (max !== this.pips.length) this.build(max);
+    this.pips.forEach((p, i) => {
+      const isReady = i < ready;
+      const charging = i === ready;
+      p.el.classList.toggle('ready', isReady);
+      p.el.classList.toggle('charging', charging && ready < max);
+      p.fill.style.transform = `scaleY(${isReady ? 1 : charging ? progress : 0})`;
+    });
+    if (ready === this.last) return false;
+    // A little pop when a charge comes back.
+    if (ready > this.last && this.last >= 0) {
+      const p = this.pips[ready - 1];
+      p.el.classList.remove('pop');
+      void p.el.offsetWidth;
+      p.el.classList.add('pop');
+    }
+    this.last = ready;
+    return true;
+  }
+}
+
+/** On-screen readouts: armor bar, salvage, mission objective, big messages, missile and dash pips, and the red damage flash. */
 export class Hud {
   private readonly armorFill: HTMLElement;
   private readonly objective: HTMLElement;
   private readonly message: HTMLElement;
   private readonly damage: HTMLElement;
-  private readonly pips: { el: HTMLElement; fill: HTMLElement }[] = [];
   private readonly missileBtn: HTMLElement | null;
-  private readonly pipRing: HTMLElement;
+  private readonly missilePips: PipArc;
+  private readonly dashPips: PipArc | null = null;
   private readonly salvage: HTMLElement;
   private readonly score: HTMLElement;
   private readonly scorePop: HTMLElement;
   private lastScore = -1;
   private popTimer = 0;
   private lastSalvage = -1;
-  private lastMissiles = -1;
   private messageTimer = 0;
   private lastArmor = -1;
   private lastMaxArmor = -1;
@@ -44,28 +97,28 @@ export class Hud {
     this.missileBtn = root.querySelector('#btn-missile');
     const ring = document.createElement('div');
     ring.id = 'msl-pips';
+    ring.className = 'pips';
     (root.querySelector('#buttons') ?? root).appendChild(ring);
-    this.pipRing = ring;
-    this.buildPips(3);
+    // One pip per missile slot, on an arc over the top-left of the MSL button.
+    this.missilePips = new PipArc(ring, (i, n) => `rotate(${-150 + i * (n > 3 ? 26 : 32)}deg) translateX(40px) rotate(90deg)`);
+    this.missilePips.set(3, 0, 3);
+
+    // Dash charges: the same pips, on an arc just outside the top-left of the dash ring (its
+    // 200px box; the ring's outer edge is 99px out). Drawn larger, as the ring is shown smaller
+    // than MSL, so they match the missile pips on screen.
+    const dash = root.querySelector('#btn-dash');
+    if (dash) {
+      const arc = document.createElement('div');
+      arc.id = 'dash-pips';
+      arc.className = 'pips';
+      dash.appendChild(arc);
+      this.dashPips = new PipArc(arc, (i, n) => `rotate(${-135 - (n - 1) * 6 + i * 12}deg) translateX(112px) rotate(90deg) scale(1.55)`);
+    }
   }
 
-  /** One pip per missile slot, on an arc over the top-left of the MSL button. */
-  private buildPips(count: number): void {
-    this.pipRing.replaceChildren();
-    this.pips.length = 0;
-    const step = count > 3 ? 26 : 32;
-    for (let i = 0; i < count; i++) {
-      const angle = -150 + i * step; // degrees, sweeping over the top of the button
-      const el = document.createElement('div');
-      el.className = 'pip';
-      el.style.transform = `rotate(${angle}deg) translateX(40px) rotate(90deg)`;
-      const fill = document.createElement('div');
-      fill.className = 'pip-fill';
-      el.appendChild(fill);
-      this.pipRing.appendChild(el);
-      this.pips.push({ el, fill });
-    }
-    this.lastMissiles = -1;
+  /** Dash charges: @param ready charges ready; @param progress 0..1 on the next one; @param max charges. */
+  setDashCharges(ready: number, progress: number, max: number): void {
+    this.dashPips?.set(ready, progress, max);
   }
 
   /**
@@ -73,26 +126,7 @@ export class Hud {
    * @param max missile capacity (upgrades can raise it).
    */
   setMissiles(ready: number, progress: number, max: number): void {
-    if (max !== this.pips.length) this.buildPips(max);
-    const MISSILE_MAX = max;
-    this.pips.forEach((p, i) => {
-      const isReady = i < ready;
-      const charging = i === ready;
-      p.el.classList.toggle('ready', isReady);
-      p.el.classList.toggle('charging', charging && ready < MISSILE_MAX);
-      p.fill.style.transform = `scaleY(${isReady ? 1 : charging ? progress : 0})`;
-    });
-    if (ready !== this.lastMissiles) {
-      // A little pop when a missile comes back.
-      if (ready > this.lastMissiles && this.lastMissiles >= 0) {
-        const p = this.pips[ready - 1];
-        p.el.classList.remove('pop');
-        void p.el.offsetWidth;
-        p.el.classList.add('pop');
-      }
-      this.lastMissiles = ready;
-      this.missileBtn?.classList.toggle('empty', ready === 0);
-    }
+    if (this.missilePips.set(ready, progress, max)) this.missileBtn?.classList.toggle('empty', ready === 0);
   }
 
   /** Shake the MSL button when it's pressed with no missiles. */
