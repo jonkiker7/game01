@@ -11,6 +11,7 @@ import type { BaseUI, ShopRow } from './BaseUI';
 import type { ConversationUI, EndOption } from './Conversation';
 import { CORRIDORS, DESTINATIONS, heightAt, HOLES, inRect, type Rect, ROOMS, roomAt, SPOTS, WALKABLE } from './Layout';
 import { LeaderboardSign } from './Leaderboard';
+import { RunLogSign } from './RunLog';
 import { WardrobePreview } from './WardrobePreview';
 import { SpeechBubbles } from './SpeechBubbles';
 import { ItemPreview } from './ItemPreview';
@@ -61,7 +62,11 @@ interface Npc {
   markerY: number;
 }
 
-type Target = { kind: 'npc'; npc: Npc } | { kind: 'ship' };
+type Target = { kind: 'npc'; npc: Npc } | { kind: 'ship' } | { kind: 'runLog' };
+
+/** Where you stand to read the run log in your quarters (in front of it). */
+const RUN_LOG_SPOT = { x: -30.5, z: 25.6 };
+const RUN_LOG_RANGE = 3.5;
 
 /** A spot on the way between areas (doorways); `areas` are the rooms/corridors it joins. */
 interface Waypoint {
@@ -229,6 +234,12 @@ export class HomeBase {
     this.board.root.position.set(0, top.y - half * Math.cos(tilt), top.z + half * Math.sin(tilt));
     this.scene.add(this.board.root);
     this.refreshBoard();
+    // The run log: a chalkboard on the west wall of your quarters (floor at -2), between the bunk
+    // and the locker, facing into the room and toward the camera.
+    this.runLog.root.position.set(-33.5, -2 + 2.6, 25.6);
+    this.runLog.root.rotation.y = Math.PI / 2;
+    this.scene.add(this.runLog.root);
+    this.drawRunLog();
     this.parkShip();
     this.setShip(save.ship);
 
@@ -241,6 +252,22 @@ export class HomeBase {
 
   /** Arrive at the base: wake up in your quarters (first load) or step off the ship (after a sortie). */
   private readonly board = new LeaderboardSign();
+  /** Your sortie count (and the run you first beat the game on), in your quarters. */
+  private readonly runLog = new RunLogSign();
+
+  private drawRunLog(): void {
+    const s = this.save;
+    this.runLog.draw(s.runs, s.wins, s.beatGame, s.firstWinRun);
+  }
+
+  /** Back from a sortie: the run tally ticks up (and, the first time you win, how many it took). */
+  celebrateRun(firstWin: boolean): void {
+    this.drawRunLog();
+    this.ui.showRunTally(this.save.runs, this.save.firstWinRun, firstWin, () => {
+      // BOLT's hard-mode offer waits until the tally has been seen.
+      if (this.save.beatGame && !this.save.hardOffered) window.setTimeout(() => this.offerHardMode(), 300);
+    });
+  }
   /** "Hello!" bubbles over the crew as you walk up. */
   private readonly bubbles = new SpeechBubbles(document.getElementById('hud')!);
 
@@ -267,6 +294,7 @@ export class HomeBase {
   enter(spawn: Spawn = 'wake'): void {
     this.launching = -1;
     this.refreshBoard(); // new scores from the sortie you just flew
+    this.drawRunLog();
     this.pilot.root.visible = true;
     this.pilot.root.scale.setScalar(1);
     const at = SPOTS[spawn];
@@ -290,7 +318,7 @@ export class HomeBase {
 
   /** BOLT congratulates you and offers hard mode (the first time you get back after winning). */
   private offerHardMode(): void {
-    if (this.save.hardOffered) return;
+    if (this.save.hardOffered || this.ui.tallyOpen) return; // (the tally calls it again once it closes)
     this.save.hardOffered = true;
     writeSave(this.save);
     this.bubbles.hideAll();
@@ -344,7 +372,7 @@ export class HomeBase {
   get actionLabel(): string | null {
     if (this.launching >= 0 || this.busy) return null;
     if (!this.target) return null;
-    return this.target.kind === 'ship' ? 'LAUNCH' : 'TALK';
+    return this.target.kind === 'ship' ? 'LAUNCH' : this.target.kind === 'runLog' ? 'READ' : 'TALK';
   }
 
   update(dt: number, input: Input): void {
@@ -404,6 +432,7 @@ export class HomeBase {
       }
     }
     if (Math.hypot(p.x - PAD.x, p.z - PAD.z) < LAUNCH_RANGE && !this.target) this.target = { kind: 'ship' };
+    if (Math.hypot(p.x - RUN_LOG_SPOT.x, p.z - RUN_LOG_SPOT.z) < RUN_LOG_RANGE && !this.target) this.target = { kind: 'runLog' };
 
     if (input.consumePress('gun') && this.target && !this.busy) this.act(this.target);
 
@@ -532,6 +561,11 @@ export class HomeBase {
   }
 
   private act(t: Target): void {
+    if (t.kind === 'runLog') {
+      // The run log up close: the same card you see after a sortie, without the tick.
+      if (!this.ui.tallyOpen) this.ui.showRunTally(this.save.runs, this.save.firstWinRun, false, undefined, false);
+      return;
+    }
     if (t.kind === 'ship') {
       // The first time you launch, BOLT offers the flight tutorial.
       if (!this.save.tutorialAsked) this.offerTutorial(true);

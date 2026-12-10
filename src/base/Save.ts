@@ -39,6 +39,8 @@ export interface SaveData {
   nameAsked: boolean;
   /** Beaten the last planet's boss at least once (unlocks the harder difficulty). */
   beatGame: boolean;
+  /** Which run you first beat the game on (0 = not yet; saves from before this was kept have 0). */
+  firstWinRun: number;
   /** Whether BOLT has offered the harder difficulty yet, and whether it's on. */
   hardOffered: boolean;
   hardMode: boolean;
@@ -114,6 +116,7 @@ function fresh(): SaveData {
     pilotName: '',
     nameAsked: false,
     beatGame: false,
+    firstWinRun: 0,
     hardOffered: false,
     hardMode: false,
     leaderboard: SEED_LEADERBOARD.map((e) => ({ ...e })),

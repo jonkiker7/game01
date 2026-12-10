@@ -2360,3 +2360,86 @@ body.layout-edit #hard-badge {
   line-height: 1;
   white-space: nowrap;
 }
+
+/* ---------- Run tally (back from a sortie) ---------- */
+#run-tally {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  background: rgba(8, 6, 18, 0.35);
+  opacity: 0;
+  transition: opacity 0.25s;
+  z-index: 40;
+}
+#run-tally.show {
+  opacity: 1;
+}
+#run-tally .card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 26px 12px;
+  border: 2px solid var(--gold-dim);
+  border-radius: 12px;
+  background: linear-gradient(#1d2a22, #142019);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  font-family: var(--display);
+  transform: scale(0.9);
+  transition: transform 0.25s;
+}
+#run-tally.show .card {
+  transform: scale(1);
+}
+#run-tally .label {
+  font-size: 12px;
+  letter-spacing: 0.25em;
+  color: #e8dfcc;
+}
+#run-tally .num {
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1;
+  color: #6ff7ff;
+  text-shadow: 0 0 14px rgba(111, 247, 255, 0.5);
+}
+#run-tally .num.pop {
+  animation: tally-pop 0.45s ease-out;
+}
+@keyframes tally-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+#run-tally canvas {
+  max-width: 70vw;
+  height: auto;
+  width: auto;
+}
+#run-tally .beat {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #f2c46d;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+#run-tally .beat.show {
+  opacity: 1;
+}
+#run-tally .beat.big {
+  font-size: 16px;
+  font-weight: 900;
+  text-shadow: 0 0 12px rgba(242, 196, 109, 0.6);
+}
+#run-tally .beat:empty {
+  display: none;
+}

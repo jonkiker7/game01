@@ -281,13 +281,21 @@ const run = new Run({
     const newBest = r.score > save.best;
     const prevBest = save.best;
     if (newBest) save.best = r.score;
+    const firstWin = r.won && !save.beatGame;
     if (r.won) {
       save.wins++;
       save.beatGame = true; // all the way through: BOLT offers hard mode back at the station
+      if (!save.firstWinRun) save.firstWinRun = save.runs;
     }
     else if (!r.returned) save.deaths++; // leaving early isn't being shot down
     writeSave(save);
-    runUI.showEnd({ ...r, totalSalvage: save.salvage, best: Math.max(prevBest, r.score), newBest }, () => runUI.fade(() => goToBase('landed')), 'RETURN TO STATION ▸');
+    // Back at the station, the run tally ticks up.
+    const back = () =>
+      runUI.fade(() => {
+        goToBase('landed');
+        base.celebrateRun(firstWin);
+      });
+    runUI.showEnd({ ...r, totalSalvage: save.salvage, best: Math.max(prevBest, r.score), newBest }, back, 'RETURN TO STATION ▸');
   },
   releaseInput: () => input.releaseAll(),
 });
