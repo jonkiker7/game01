@@ -726,3 +726,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-09** The Repair reward (heal 40%) became +Armor: +10% maximum armor for the rest of the
   sortie and a heal of 30% of it. You never know whether you'll need a repair, so a power-up was
   always the better pick; +Armor is worth taking even at full health.
+- **2026-12-10** HUD: the mission box moved from beside the radar to the top centre (the boss bar
+  sits under it), and the score shrank to half size, beside the salvage count under the armor bar.
+  The score was in the most prominent spot but matters least mid-mission.
