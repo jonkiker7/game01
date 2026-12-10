@@ -43,7 +43,7 @@ import { Tutorial } from './game/Tutorial';
 import { TrainingCoach } from './game/Training';
 import { setupUiScale } from './game/UiScale';
 import { PLANET_LOOKS } from './game/PlanetLook';
-import { applySavedControlLayout, openControlLayoutEditor } from './game/ControlLayout';
+import { applySavedControlLayout, openControlLayoutEditor, syncDashRing } from './game/ControlLayout';
 import { readChoice, writeChoice } from './game/Choices';
 import { getPilotName, setPilotName } from './content/characters';
 import { submitScore } from './base/OnlineBoard';
@@ -484,6 +484,7 @@ soundBtn.addEventListener('pointerdown', (e) => {
 });
 
 applySavedControlLayout(); // a layout saved from the dev panel's editor
+syncDashRing(); // the dash ring sits around GUN, wherever GUN is
 
 // ---------- Pause menu ----------
 const pauseMenu = new PauseMenu($('hud'));
@@ -602,10 +603,7 @@ const input = new Input({
     gun: $('btn-gun'),
     missile: $('btn-missile'),
     special: $('btn-special'),
-    dashU: $('btn-dash-u'),
-    dashD: $('btn-dash-d'),
-    dashL: $('btn-dash-l'),
-    dashR: $('btn-dash-r'),
+    dash: $('dash-hit'),
   },
 });
 
@@ -927,10 +925,10 @@ const enginePos = new THREE.Vector3();
 let perfTime = 0;
 let perfFrames = 0;
 let elapsed = 0;
-const dashBtns = [$('btn-dash-u'), $('btn-dash-d'), $('btn-dash-l'), $('btn-dash-r')];
+const dashCdArc = $('dash-cd');
 const boostCharges = document.createElement('span');
 boostCharges.className = 'charges';
-dashBtns[0].appendChild(boostCharges);
+$('btn-dash').appendChild(boostCharges);
 const specialBtn = $('btn-special');
 const aimLead = new THREE.Vector2();
 const camTarget = new THREE.Vector3();
@@ -1072,8 +1070,12 @@ renderer.setAnimationLoop((now: number) => {
   sunShadows.follow(rig.lookTarget.x, rig.lookTarget.z);
 
   // The sweep shows the next charge coming back only once every boost charge is spent.
-  const dashCd = String(ship.boostStock > 0 ? 0 : ship.boostCooldown / ship.stats.boostCooldown);
-  for (const b of dashBtns) b.style.setProperty('--cd', dashCd);
+  // The ring's dark sweep shows the next dash charge coming back once every charge is spent.
+  const dashCd = (ship.boostStock > 0 ? 0 : ship.boostCooldown / ship.stats.boostCooldown).toFixed(3);
+  if (dashCdArc.dataset.cd !== dashCd) {
+    dashCdArc.dataset.cd = dashCd;
+    dashCdArc.style.strokeDasharray = `${dashCd} 1`;
+  }
   const pips = ship.stats.boostCharges > 1 ? '●'.repeat(ship.boostStock) + '○'.repeat(ship.stats.boostCharges - ship.boostStock) : '';
   if (boostCharges.textContent !== pips) boostCharges.textContent = pips;
   hud.setArmor(ship.armor, ship.stats.maxArmor);

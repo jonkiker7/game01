@@ -18,13 +18,6 @@ const BOOST_INVULNERABLE = 0.45; // dodge through enemy shots while dashing
 const ROLL_TIME = 0.42; // seconds per dodge (one full spin or flip)
 const ROLL_INVULNERABLE = 0.4;
 const ROLL_DRAG = 0.5; // how fast a dodge slows down (low: it carries the ship well clear)
-/** Screen direction of each dash button, as world (x, z): screen up = -Z, screen right = +X. */
-const DASHES = [
-  { button: 'dashU', x: 0, z: -1 },
-  { button: 'dashD', x: 0, z: 1 },
-  { button: 'dashL', x: -1, z: 0 },
-  { button: 'dashR', x: 1, z: 0 },
-] as const;
 const DASH_CONE = Math.cos(Math.PI / 4); // within 45° of the nose: boost; of the tail: flip
 export const HOVER_HEIGHT = 32.5; // well above the jungle canopy
 
@@ -206,7 +199,7 @@ export class Ship {
     if (!this.alive) {
       // Drain button events while the wreck burns (the run decides what happens next).
       input.consumePress('missile');
-      for (const d of DASHES) input.consumePress(d.button);
+      input.consumePress('dash');
       return;
     }
 
@@ -217,7 +210,7 @@ export class Ship {
     const mag = Math.hypot(dirX, dirZ);
     this.throttle = Math.min(1, mag);
 
-    // --- Dash: four buttons, one per screen direction, sharing the boost charges. ---
+    // --- Dash: tap the ring around GUN to dash that way on screen (any angle). ---
     // Facing decides the move: toward the nose it's the long boost; toward the tail a quick
     // backflip; to the side a barrel roll. The ship keeps facing where it was aiming.
     const maxStock = this.stats.boostCharges;
@@ -228,8 +221,8 @@ export class Ship {
         this.boostCooldown = this.boostStock < maxStock ? this.stats.boostCooldown : 0;
       }
     } else this.boostCooldown = 0;
-    let dash: (typeof DASHES)[number] | null = null;
-    for (const d of DASHES) if (input.consumePress(d.button) && !dash) dash = d;
+    // Screen right = world +X, screen down = world +Z.
+    const dash = input.consumePress('dash') ? { x: input.dashDir.x, z: input.dashDir.y } : null;
     if (dash && this.boostStock > 0) {
       if (this.boostStock === maxStock) this.boostCooldown = this.stats.boostCooldown;
       this.boostStock--;

@@ -30,8 +30,8 @@ const STEPS: Step[] = [
   },
   { text: 'Try a MISSILE: hold MSL, slide toward the drone to aim (it locks on), then let go to fire.', glow: ['btn-missile'], demo: 'btn-missile', done: ['missile'] },
   {
-    text: 'Try DASHING: the four arrow buttons around GUN dash up, down, left or right. Toward your nose is a long boost; any other way is a quick dodge.',
-    glow: ['btn-dash-u', 'btn-dash-d', 'btn-dash-l', 'btn-dash-r'],
+    text: 'Try DASHING: tap the blue ring around GUN to dash that way. Toward your nose is a long boost; any other way is a quick dodge.',
+    glow: ['btn-dash'],
     done: ['boost', 'roll'],
   },
   { text: 'NOVA is charged: tap it to blast everything around you. It recharges over time.', glow: ['btn-special'], done: ['nova'] },

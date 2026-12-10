@@ -1,5 +1,5 @@
 import { uiScale } from './UiScale';
-export type ButtonName = 'gun' | 'missile' | 'special' | 'dashU' | 'dashD' | 'dashL' | 'dashR';
+export type ButtonName = 'gun' | 'missile' | 'special' | 'dash';
 /** Buttons that double as aiming sticks (hold and drag). */
 export type AimButton = 'gun' | 'missile';
 
@@ -22,15 +22,18 @@ const DEADZONE = 0.12;
 const AIM_RADIUS = 70; // px: how far the thumb can drag from the MSL button
 const AIM_DEADZONE = 14; // px: drags shorter than this keep aiming straight ahead
 
+/** The screen direction each arrow key dashes (x right, y down). */
+const KEY_DASH: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
 const KEY_BUTTONS: Record<string, ButtonName> = {
   KeyJ: 'gun',
   KeyK: 'missile',
   KeyU: 'special',
-  // The four dashes (screen directions); movement stays on WASD.
-  ArrowUp: 'dashU',
-  ArrowDown: 'dashD',
-  ArrowLeft: 'dashL',
-  ArrowRight: 'dashR',
+  // Dashes up, down, left or right on screen; movement stays on WASD.
+  ArrowUp: 'dash',
+  ArrowDown: 'dash',
+  ArrowLeft: 'dash',
+  ArrowRight: 'dash',
 };
 
 /**
@@ -38,7 +41,8 @@ const KEY_BUTTONS: Record<string, ButtonName> = {
  * - Left half of the screen: a floating stick that appears under your thumb.
  * - Right side: buttons (each tracked by its own finger, so you can hold GUN while tapping BOOST).
  *   GUN and MSL double as aiming sticks: hold one and drag your thumb toward where you want to shoot.
- * - Keyboard for testing on a computer: WASD/arrows, J gun, K missile, L/Space boost, Q/E barrel rolls.
+ * - The dash ring around GUN: tap anywhere on it to dash that way (360°).
+ * - Keyboard for testing on a computer: WASD moves, arrows dash, J gun, K missile, U nova.
  */
 export class Input {
   private stickX = 0;
@@ -48,13 +52,15 @@ export class Input {
   private stickOriginY = 0;
   private readonly stickRadius = 60;
 
-  private readonly touchHeld: Record<ButtonName, boolean> = { gun: false, missile: false, special: false, dashU: false, dashD: false, dashL: false, dashR: false };
+  private readonly touchHeld: Record<ButtonName, boolean> = { gun: false, missile: false, special: false, dash: false };
   private readonly keys = new Set<string>();
   private readonly pressed = new Set<ButtonName>();
   private readonly released = new Set<ButtonName>();
   private readonly aims: Record<AimButton, AimStick>;
   /** Force-release functions for the stick and every button (see releaseAll). */
   private readonly releasers: (() => void)[] = [];
+  /** Where the last dash press points, on screen (x right, y down; length 1). */
+  readonly dashDir = { x: 0, y: -1 };
 
   constructor(private readonly el: InputElements) {
     this.aims = { gun: this.makeAimStick(), missile: this.makeAimStick() };
@@ -222,6 +228,17 @@ export class Input {
       el.setPointerCapture(e.pointerId);
       this.touchHeld[name] = true;
       this.pressed.add(name);
+      if (name === 'dash') {
+        // The dash ring: the direction from its middle to the thumb.
+        const r = el.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy);
+        if (d > 0) {
+          this.dashDir.x = dx / d;
+          this.dashDir.y = dy / d;
+        }
+      }
       el.classList.add('pressed');
       this.vibrate(8);
 
@@ -297,6 +314,7 @@ export class Input {
       // Typing in a text box (your name): leave the keys alone.
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
       if (e.code in KEY_BUTTONS || e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+      if (!e.repeat && KEY_DASH[e.code]) [this.dashDir.x, this.dashDir.y] = KEY_DASH[e.code];
       if (!e.repeat && KEY_BUTTONS[e.code]) this.pressed.add(KEY_BUTTONS[e.code]);
       this.keys.add(e.code);
     });
