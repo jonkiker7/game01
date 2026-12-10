@@ -180,18 +180,18 @@ body {
   right: 4px;
   clip-path: path('M22.1 8.5A54 54 0 0 1 22.1 57.5A10 10 0 0 1 4.3 48.4A34 34 0 0 0 4.3 17.6A10 10 0 0 1 22.1 8.5Z');
 }
-.btn-dash svg {
+.btn-dash > svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.btn-dash path {
+.btn-dash > svg path {
   fill: rgba(110, 20, 40, 0.78);
   stroke: var(--gold-dim);
   stroke-width: 4; /* half of it is clipped away: a 2px rim like the round buttons */
 }
-.btn-dash.pressed path {
+.btn-dash.pressed > svg path {
   stroke: var(--gold);
 }
 .btn-dash span {
@@ -213,6 +213,29 @@ body {
 #btn-dash-r span {
   left: 17px;
   top: 50%;
+}
+/* The label: two wide chevrons stacked, pointing the way the button dashes. */
+.btn-dash .chev {
+  display: block;
+  width: 22px;
+  height: 14px;
+  overflow: visible;
+}
+.btn-dash .chev path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#btn-dash-d .chev {
+  transform: rotate(180deg);
+}
+#btn-dash-l .chev {
+  transform: rotate(-90deg);
+}
+#btn-dash-r .chev {
+  transform: rotate(90deg);
 }
 /* Dash cooldown (shared by all four): a dark shade that drains away as a charge comes back. */
 .btn-dash::after {
@@ -1882,7 +1905,7 @@ body.layout-edit #tutorial {
   outline: 2px dashed #6ff7ff;
   outline-offset: 3px;
 }
-.btn-dash.layout-selected path {
+.btn-dash.layout-selected > svg path {
   stroke: #6ff7ff;
 }
 #layout-bar {
@@ -2122,7 +2145,7 @@ body.mode-base #coach {
 .btn-dash.coach-target {
   animation: none;
 }
-.btn-dash.coach-target path {
+.btn-dash.coach-target > svg path {
   animation: coach-stroke 0.8s ease-in-out infinite alternate;
 }
 @keyframes coach-glow {
@@ -2385,7 +2408,7 @@ body.layout-edit #hard-badge {
   position: absolute;
   left: 50%;
   top: 12px;
-  transform: translate(14px, -50%); /* just right of the arrows */
+  transform: translate(15px, -50%); /* just right of the chevrons */
   font-size: 8px;
   letter-spacing: 1px;
   line-height: 1;
