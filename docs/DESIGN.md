@@ -811,3 +811,5 @@ Newest last. Each entry is what was decided and why.
   both before the enemy-count trial's x0.5) and healing orbs drop twice as often there.
 - **2026-12-10** Loadout column on the left in sorties (slot icons with +N) and power-up icons grouped
   by slot in the pause menu, so it's easy to see what you've taken (owner's request, like Hades).
+- **2026-12-10** SHIP FULL! sign smaller (13px, was 17) and raised above NOVA's height (92px from the
+  bottom), so it never covers a button; checked clear of NOVA on four phone sizes.

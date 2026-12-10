@@ -1796,18 +1796,18 @@ body.in-convo #btn-tutorial {
   display: none;
   position: absolute;
   left: 50%;
-  bottom: calc(22px + env(safe-area-inset-bottom));
+  bottom: calc(92px + env(safe-area-inset-bottom)); /* above NOVA's top, so it never covers a button */
   transform: translateX(-50%);
   box-sizing: border-box;
-  padding: 6px 18px;
+  padding: 4px 12px;
   border-radius: 10px;
   background: rgba(40, 6, 12, 0.85);
   border: 2px solid #ff6b6b;
   color: #ff8a8a;
   font-family: var(--display);
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 900;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-align: center;
   white-space: nowrap;
   pointer-events: none;
