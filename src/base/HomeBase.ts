@@ -19,7 +19,7 @@ import { contractModel, shipModel, upgradeModel } from './ShopModels';
 import { BRIEFINGS } from '../game/run/MissionModels';
 import { Pilot } from './Pilot';
 import { Robot } from './Robot';
-import { freshSave, HELMETS, PERKS, type SaveData, SHIP_PRICES, SUITS, writeSave } from './Save';
+import { freshSave, HELMETS, PERK_REFUND, perkRefund, PERKS, type SaveData, SHIP_PRICES, SUITS, writeSave } from './Save';
 import { getPilotName, setPilotName } from '../content/characters';
 import { fetchTop } from './OnlineBoard';
 import { buildStation, type Collider, type SlidingDoor, STATION, type WallSegment } from './Station';
@@ -1009,8 +1009,10 @@ export class HomeBase {
           const lv = save.perks[p.id] ?? 0;
           pv.show(p.id, upgradeModel(p.id), `${p.name.toUpperCase()} · LV ${lv}/${p.costs.length}`);
         };
-        this.openPreviewShop('QUARTERMASTER · PERMANENT UPGRADES', () =>
-          PERKS.map((p): ShopRow => {
+        // Selling everything back takes two taps: SELL ALL, then CONFIRM.
+        let armed = false;
+        this.openPreviewShop('QUARTERMASTER · PERMANENT UPGRADES', () => [
+          ...PERKS.map((p): ShopRow => {
             const level = save.perks[p.id] ?? 0;
             const maxed = level >= p.costs.length;
             const cost = p.costs[level];
@@ -1026,11 +1028,32 @@ export class HomeBase {
                 if (maxed || save.salvage < cost) return;
                 save.salvage -= cost;
                 save.perks[p.id] = level + 1;
+                armed = false;
                 this.commit();
               },
             };
           }),
-        () => showPerk(PERKS[0]));
+          // Respec: sell every upgrade back for 75% of what it cost.
+          ((): ShopRow => {
+            const refund = perkRefund(save.perks);
+            return {
+              className: 'sellback',
+              name: 'Sell Back All Upgrades',
+              text: `Return every upgrade for ${Math.round(PERK_REFUND * 100)}% of what it cost, so you can rebuild your ship from scratch.`,
+              status: refund > 0 ? `+⬢ ${refund}` : 'NOTHING TO SELL',
+              button: refund > 0 ? (armed ? 'CONFIRM ▸' : 'SELL ALL') : null,
+              onClick: () => {
+                if (!armed) return void (armed = true);
+                armed = false;
+                save.salvage += refund;
+                save.perks = {};
+                this.commit();
+                const shown = PERKS.find((p) => p.id === pv.current);
+                if (shown) showPerk(shown);
+              },
+            };
+          })(),
+        ], () => showPerk(PERKS[0]));
       },
     };
     const juno: Npc = {
