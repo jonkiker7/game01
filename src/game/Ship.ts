@@ -53,6 +53,8 @@ export class Ship {
   secondWinds = 0;
   /** Called when Second Wind saves the ship. */
   onSecondWind?: () => void;
+  /** True while nothing can hurt the ship (the mission or boss is already beaten). */
+  safe?: () => boolean;
   private rollTimer = 0;
   private rollDir = 0; // -1 left, +1 right (0 while flipping)
   private flipping = false; // the current dodge is a backflip, not a roll
@@ -166,7 +168,7 @@ export class Ship {
   slowTime = 0;
 
   damage(amount: number): void {
-    if (!this.alive || this.invulnerable > 0) return;
+    if (!this.alive || this.invulnerable > 0 || this.safe?.()) return;
     amount *= this.incomingMul * this.stats.damageTakenMul;
     this.armor = Math.max(0, this.armor - amount);
     this.hitFlash = 0.18;

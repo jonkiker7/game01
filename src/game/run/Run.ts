@@ -156,6 +156,9 @@ const HIVE_KINDS: EncounterKind[] = ['relays', 'hive', 'outpost', 'survive'];
 const ROUND_KINDS: EncounterKind[] = ['outpost', 'survive', 'rescue', 'defend', 'escort', 'sabotage', 'hold', 'cargo'];
 type Phase = 'intro' | 'fight' | 'failed' | 'reward' | 'choosing' | 'gates' | 'transition' | 'victory' | 'travel' | 'over';
 
+/** After the win: from the moment a mission or boss is beaten until the next one starts. */
+const SAFE_PHASES = new Set<Phase>(['victory', 'reward', 'choosing', 'gates', 'transition', 'travel']);
+
 /**
  * Mission clocks. `fail`: running out of time fails the mission (it ends the sortie). Without
  * it, the clock is just a par time for the time bonus. Survive and Defend already run on their
@@ -261,7 +264,10 @@ export class Run {
   private gates: Gate[] = [];
   private readonly tmp = new THREE.Vector3();
 
-  constructor(private readonly d: Deps) {}
+  constructor(private readonly d: Deps) {
+    // Once a mission or boss is beaten, shots still in the air can't hurt you.
+    d.ship.safe = () => SAFE_PHASES.has(this.phase);
+  }
 
   /** The current stage of the sortie, and its planet. */
   get stage(): Stage {
