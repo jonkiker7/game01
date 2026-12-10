@@ -766,3 +766,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** The four dash buttons became one blue ring around GUN: tap anywhere on it to dash
   that way, a full 360°. It is blue to set it apart from the purple NOVA, with no icons, and it
   follows GUN's place and size. Facing still picks boost, roll or backflip.
+- **2026-12-10** Dash ring made thinner (inner edge moved out) so there's a clear gap between it and
+  GUN.
