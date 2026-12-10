@@ -166,7 +166,7 @@ body {
 }
 #dash-hit {
   stroke: rgba(30, 80, 160, 0.72);
-  stroke-width: 39;
+  stroke-width: 28;
   pointer-events: stroke !important;
   transition: stroke 0.08s;
 }
@@ -176,7 +176,7 @@ body {
 /* Cooldown: a dark sweep round the ring that shrinks as a dash charge comes back. */
 #dash-cd {
   stroke: rgba(0, 0, 0, 0.55);
-  stroke-width: 39;
+  stroke-width: 28;
   stroke-dasharray: 0 1;
 }
 #btn-dash .rim {
@@ -2344,7 +2344,7 @@ body.layout-edit #hard-badge {
 #btn-dash .charges {
   position: absolute;
   left: 50%;
-  top: 22px;
+  top: 15px;
   transform: translate(-50%, -50%);
   color: #cfe6ff;
   font-size: 10px;
