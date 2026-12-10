@@ -25,18 +25,20 @@ async function latestBuild(): Promise<string | null> {
   }
 }
 
-function reloadInto(build: string): void {
+function reloadInto(build: string, beforeReload?: () => void): boolean {
   // Never loop: only try each new build once per session.
   const key = 'star-rotor-update';
   try {
-    if (sessionStorage.getItem(key) === build) return;
+    if (sessionStorage.getItem(key) === build) return false;
     sessionStorage.setItem(key, build);
+    beforeReload?.();
   } catch {
     /* private mode */
   }
   const url = new URL(location.href);
   url.searchParams.set('v', build);
   location.replace(url.toString());
+  return true;
 }
 
 /**
@@ -56,7 +58,30 @@ export function startUpdater(safeToReload: () => boolean): void {
   });
 }
 
-/** Reload into a newer build found earlier, if there is one (call when it's safe, e.g. back at base). */
-export function updateIfWaiting(): void {
-  if (waiting) reloadInto(waiting);
+/**
+ * Reload into a newer build found earlier, if there is one (call when it's safe, e.g. back at
+ * base). `beforeReload` runs just before, to leave a note for the new page. True if reloading.
+ */
+export function updateIfWaiting(beforeReload?: () => void): boolean {
+  return waiting ? reloadInto(waiting, beforeReload) : false;
+}
+
+/** Left by a reload on the way back from a sortie: skip TAP TO START, land and show the run tally. */
+const RETURN_KEY = 'star-rotor-return';
+
+/** Reload into a waiting build on the way back from a sortie, remembering to land and show the tally. */
+export function updateOnReturn(firstWin: boolean): boolean {
+  return updateIfWaiting(() => sessionStorage.setItem(RETURN_KEY, JSON.stringify({ firstWin })));
+}
+
+/** This page was loaded on the way back from a sortie: its note (read once), else null. */
+export function takeReturnNote(): { firstWin: boolean } | null {
+  try {
+    const raw = sessionStorage.getItem(RETURN_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(RETURN_KEY);
+    return { firstWin: !!(JSON.parse(raw) as { firstWin?: boolean }).firstWin };
+  } catch {
+    return null;
+  }
 }

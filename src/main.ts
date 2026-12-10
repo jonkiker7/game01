@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import './style.css';
 import { audio } from './audio/Audio';
-import { BUILD, startUpdater, updateIfWaiting } from './Updater';
+import { BUILD, startUpdater, takeReturnNote, updateIfWaiting, updateOnReturn } from './Updater';
 import { BaseUI } from './base/BaseUI';
 import { ConversationUI } from './base/Conversation';
 import { HomeBase } from './base/HomeBase';
@@ -292,6 +292,8 @@ const run = new Run({
     // Back at the station, the run tally ticks up.
     const back = () =>
       runUI.fade(() => {
+        // A newer build went live during the sortie: load it now, landing with the tally there.
+        if (updateOnReturn(firstWin)) return;
         goToBase('landed');
         base.celebrateRun(firstWin);
       });
@@ -473,7 +475,9 @@ const showSound = () => {
 showSound();
 // Browsers only allow sound after a tap, so the game opens on TAP TO START: that tap starts the
 // music straight away. The speaker pulses if sound still isn't running.
-if (!new URLSearchParams(location.search).has('debug')) {
+// (Not after a reload for a new build on the way back from a sortie: that lands straight at the station.)
+const returnNote = takeReturnNote();
+if (!new URLSearchParams(location.search).has('debug') && !returnNote) {
   document.body.insertAdjacentHTML('beforeend', '<div id="tap-start"><b>STAR ROTOR</b><span>TAP TO START</span></div>');
   const tap = $('tap-start');
   const go = (e: Event) => {
@@ -1195,6 +1199,12 @@ if (new URLSearchParams(location.search).has('sortie')) {
   run.startTraining();
   coach.begin();
   if (!tutorialPending) window.setTimeout(() => coach.startSteps(), 3000);
+} else if (returnNote) {
+  goToBase('landed');
+  // Once the page has finished loading and the station is on screen, the tally ticks up.
+  const tally = () => window.setTimeout(() => base.celebrateRun(returnNote.firstWin), 400);
+  if (document.readyState === 'complete') tally();
+  else window.addEventListener('load', tally, { once: true });
 } else {
   goToBase();
 }
