@@ -23,10 +23,6 @@ const GROUPS: { name: string; ids: string[] }[] = [
   { name: 'GUN', ids: ['btn-gun'] },
   { name: 'MSL', ids: ['btn-missile', 'msl-pips'] },
   { name: 'NOVA', ids: ['btn-special'] },
-  { name: 'DASH UP', ids: ['btn-dash-u'] },
-  { name: 'DASH DOWN', ids: ['btn-dash-d'] },
-  { name: 'DASH LEFT', ids: ['btn-dash-l'] },
-  { name: 'DASH RIGHT', ids: ['btn-dash-r'] },
 ];
 const ALL_IDS = GROUPS.flatMap((g) => g.ids);
 
@@ -56,15 +52,30 @@ function write(id: string, p: Placement): void {
     e.style.setProperty('--tilt', `${p.tilt}deg`);
     e.style.setProperty('--size', String(p.size));
   }
+  if (id === 'btn-gun') syncDashRing();
+}
+
+const GUN_HALF = 41; // half of GUN's box (82px)
+const RING_HALF = 86; // half of the dash ring's box (172px)
+
+/** The dash ring always sits around GUN, at GUN's size: it follows GUN wherever it's put. */
+export function syncDashRing(): void {
+  const ring = el('btn-dash');
+  const gun = read('btn-gun');
+  if (!ring || !gun) return;
+  ring.style.right = `${gun.right + GUN_HALF - RING_HALF}px`;
+  ring.style.bottom = `${gun.bottom + GUN_HALF - RING_HALF}px`;
+  ring.style.setProperty('--size', String(gun.size));
 }
 
 function clear(id: string): void {
   const e = el(id);
   if (!e) return;
   for (const prop of ['right', 'bottom', 'transform', 'transform-origin', '--tilt', '--size']) e.style.removeProperty(prop);
+  if (id === 'btn-gun') syncDashRing();
 }
 
-const ROLLS = ['btn-dash-u', 'btn-dash-d', 'btn-dash-l', 'btn-dash-r'];
+const ROLLS: string[] = [];
 
 /** Switch a roll to turning about its own middle, without it visibly moving. */
 function ownPivot(id: string): void {

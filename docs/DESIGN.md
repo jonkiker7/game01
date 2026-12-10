@@ -120,8 +120,8 @@ the next planet with at least 75% armor.
 - **MSL (missile):** hold to charge, drag to aim; an aim line grows with the charge (inspired by Hades'
   bow). Short charge = close range, almost in front of the ship. 3 missiles carried, each
   recharging in 5 s one after another, shown as pips around the button.
-- **Dashes:** four crescent buttons in a ring around GUN, marked with two stacked wide chevrons, dash up, down,
-  left or right *on screen*. How the ship moves depends on its facing (it keeps facing its aim):
+- **Dashes:** a blue ring around GUN (it follows GUN in the layout editor); tap anywhere on it to
+  dash that way *on screen*, at any angle. How the ship moves depends on its facing (it keeps facing its aim):
   within 45° of the nose it's the long, fast **boost** (160 speed); within 45° of the tail a quick
   **backflip** (the ship loops nose-up over the top); otherwise a **barrel roll** to that side. The
   flip and roll are quicker dodges (115 speed, slowing gently, about 65 units of travel; the boost
@@ -763,3 +763,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-10** Ice planet: enemy health 2× → 6× and damage 2× → 4× (3× and 2× what they were),
   bosses included; planets now set health and damage separately. Snow Owls are 4× as likely in the
   ice waves (about half of all spawns): the owner saw only about one per mission.
+- **2026-12-10** The four dash buttons became one blue ring around GUN: tap anywhere on it to dash
+  that way, a full 360°. It is blue to set it apart from the purple NOVA, with no icons, and it
+  follows GUN's place and size. Facing still picks boost, roll or backflip.
