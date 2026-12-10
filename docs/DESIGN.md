@@ -791,3 +791,5 @@ Newest last. Each entry is what was decided and why.
   of what it cost (two taps to confirm), so players can respec without losing all their salvage.
 - **2026-12-10** The dash ring is no longer tied to GUN: it's its own item (DASH RING) in the layout
   editor, moved and resized about its own middle. Owner's layout: MSL 1.35× at 181/39, NOVA 1.15× at 271/8.
+- **2026-12-10** Dash ring 1.5x thicker (band 28 -> 42 units, growing outward so the gap to GUN stays):
+  the owner's thumb was missing the thin ring and dashes didn't always register.
