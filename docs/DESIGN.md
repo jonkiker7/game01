@@ -124,7 +124,8 @@ the next planet with at least 75% armor.
   left or right *on screen*. How the ship moves depends on its facing (it keeps facing its aim):
   within 45° of the nose it's the long, fast **boost** (160 speed); within 45° of the tail a quick
   **backflip** (the ship loops nose-up over the top); otherwise a **barrel roll** to that side. The
-  flip and roll are shorter dodges (95 speed). All four share the boost charges and cooldown
+  flip and roll are quicker dodges (115 speed, slowing gently, about 65 units of travel; the boost
+  reaches a similar distance but is faster). All four share the boost charges and cooldown
   (Twin Thrusters adds charges, Afterburner speeds it up) and give brief invulnerability; Ramjet
   and the boost-charge upgrades (Frost/Flame/Arc Burst) fire on every dash. Keyboard: arrow keys
   dash, WASD moves.
@@ -749,3 +750,6 @@ Newest last. Each entry is what was decided and why.
   owner's request.
 - **2026-12-10** The owner's own control layout is the default: the dash ring is turned 25° to follow
   the thumb, GUN and NOVA are a little smaller (0.85×), and MSL sits higher, left of the ring.
+- **2026-12-10** Rolls and backflips carry the ship about twice as far (roughly 34 → 65 units): kick
+  95 → 115 and they slow down less during the dodge. The owner found them underwhelming, not enough
+  to get clear of attacks.
