@@ -17,7 +17,7 @@ const PATROL_BASE = {
   corridorZoneArea: 0, // the same on the corridor maps (Cargo, Escort); 0 = as zoneArea
   minGroups: 3, // never fewer than this many groups
   perMission: 0.075, // more groups per mission number (0.075 = +7.5% each)
-  kindsPerGroup: 2, // different enemy kinds in each group (where the mission has that many)
+  kindsPerGroup: 1, // different enemy kinds in each group (where the mission has that many); was 2
   perKind: 1, // enemies of each kind in a group
   swarmersPerKind: 2, // a swarmer pick brings this many
   nestSpacing: 40, // group homes stay at least this far apart

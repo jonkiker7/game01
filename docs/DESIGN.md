@@ -264,7 +264,7 @@ jungle is the exception: its two plants are its ground units, both in every miss
   mission number.
   **Hybrid (on):** the groups are the mission's special kinds only (the Vulture and the mission's
   extra type); drones and swarmers still arrive in waves and attack as before (wave size adjustable).
-  A group mixes two different kinds where it can (a swarmer pick is a pair), so 2–4 enemies. Only
+  A group is one kind (`kindsPerGroup` 1, was 2): a single enemy, or a pair of swarmers. Only
   flyers patrol; the ground unit is placed at the start.
   - Each group has a nest (40+ apart, 85+ from where you arrive) and flies a 4-point loop about
     45 units out at 14 a second (a lap of about 15 s, smaller where the map is narrow), its members
@@ -348,7 +348,7 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 | Pulsar | Desert and ice (placed at the start only), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
 | Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. Bombs stay up 1.2–2 s (close shots arc higher). No thorns |
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
-| Carrion Vulture | Desert native, air | Lane dive and a second pass. 100 health (2.5× its first 40) |
+| Carrion Vulture | Desert native, air | Lane dive and a second pass: a 12-wide lane, 22 damage (the red lane is exactly where it hits). 100 health (2.5× its first 40) |
 | Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
 | Stink Beetle | Desert native, air | Big slow beetle (120 health). Throws a stink glob (red landing ring) every 4–5 s that becomes a 10-wide cloud for 6 s; inside, you're poisoned for 2 damage per 0.5 s, lasting 2.5 s after you leave |
 | Frost Drifter | Ice native, air | Huge slow gas bag (120 health, about 4× a drone). A red cone (45 long, 70° wide) warns for 1 s, turning slowly after you, then freezing mist fills it for 1.2 s without turning: 2 damage per 0.3 s tick and a 2 s chill (45% speed, the Wyrm's slow). Rests 4–5 s between sprays. Immune to Cryo |
@@ -939,3 +939,9 @@ Newest last. Each entry is what was decided and why.
   mid-mission, after being shot down, and back at the station. For testing.
 - **2026-12-11** Dev panel "🛡 Set armor amount" under Restart mission: type an amount to set the
   ship's armor in a sortie (1 up to its max). For testing.
+- **2026-12-11** Patrol groups halved: one kind per group (was 2), so a group is 1 enemy or a pair of
+  swarmers, on every planet (the owner wanted smaller groups). Carrion Vulture dive: lane 4.6 → 12
+  wide and damage 14 → 22. The red lane used to be half as wide as the real hit (it hit anything
+  within 4.6 of the bird, a 9.2-wide band); now the lane shown is exactly the hit area. Stink Beetle
+  clouds no longer follow the beetle while it patrols or flies home (they only stayed put while it
+  was attacking).
