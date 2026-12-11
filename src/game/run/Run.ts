@@ -72,7 +72,7 @@ const DESERT_POOL: Species[] = COMMON_POOL.filter((s) => s !== 'pulsar');
 export const PLANETS: PlanetSpec[] = [
   { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, armor: 1, power: 1, waveWeights: JUNGLE_WAVES, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
   { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: DESERT_POOL },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 6, power: 4, waveWeights: ICE_WAVES, types: 2, spawn: 2, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 6, power: 4, waveWeights: ICE_WAVES, types: 2, spawn: 3, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -151,6 +151,10 @@ const GARDEN_WARMUP = [1, 3];
 const DESERT_PULSARS = { corridor: 3, open: 5 };
 /** Enemies already waiting on desert maps: one per this many square units (a swarmer pick is a pack). */
 const DESERT_SLEEPER_AREA = 6000;
+/** The ice planet starts busier than the desert: waiting enemies (picked like the waves, so mostly Snow
+ *  Owls), one per this many square units, and at least this many (both before the enemy-count trial). */
+const ICE_SLEEPER_AREA = 2000;
+const ICE_SLEEPERS_MIN = 18;
 /** The warm-ups (picked from these, no repeats). */
 const WARMUP_KINDS: EncounterKind[] = ['threats', 'relays', 'sweep', 'rescueLite', 'hive'];
 /** Warm-ups with a few drones about (3 at a time; the next 3 once they're shot down). */
@@ -613,6 +617,12 @@ export class Run {
     // No garden in the very first mission of a sortie: it has to be easy.
     if (this.planet.id === 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus' && !this.stage.first) this.plantGarden(warmup);
     if (this.planet.id === 'desert' && this.kind !== 'boss' && this.kind !== 'bonus') this.populateDesert(types);
+    if (this.planet.id === 'ice' && this.kind !== 'boss' && this.kind !== 'bonus' && waveTypes.length) {
+      // Enemies already waiting all over the map (weighted like the waves, so mostly Snow Owls).
+      const p = this.d.ship.root.position;
+      const n = Math.max(ICE_SLEEPERS_MIN, Math.round(this.flyableArea() / ICE_SLEEPER_AREA));
+      enemies.spawnSleepers(n, waveTypes, { x: p.x, z: p.z });
+    }
     // A few drones about in some warm-ups: 3 at a time, the next 3 once those are down.
     this.squad = SQUAD_WARMUPS.includes(this.kind) ? new DroneSquad(enemies, this.d.ship, cx, cz, R, [3], true) : null;
     this.squad?.update(0);

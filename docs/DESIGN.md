@@ -263,6 +263,10 @@ creatures, the boss, the look, and how hard it is.
 ### Ice: read the battlefield (direction suggested, not final)
 - Snow Owl: nearly invisible until it attacks (can't be targeted while hidden), then fans of ice
   feathers.
+- **Crowded from the start:** waves use a 3× spawn multiplier (desert 2.5×), and every mission
+  opens with waiting enemies spread across the map (one per 2,000 square units, at least 18, both
+  halved by the enemy-count trial), weighted like the waves so mostly Snow Owls. They wake like the
+  desert's. Ice opens with more enemies alive than the desert on every mission type. No starting Pulsars.
 - **Frost Wyrm:** a flying ice serpent (the owner wanted a *flying* final boss after two ground bosses).
   Frost breath slows you; an ice ring has 4 gaps to fly through; it shatters segment by segment and
   splits in two below half health.
@@ -822,3 +826,6 @@ Newest last. Each entry is what was decided and why.
   icon (it used to appear only once taken). The owner may fold it into another slot later.
 - **2026-12-11** Armor numbers (current/max, 9px) to the right of the armor bar. The bar is narrower
   (150 -> 110px) and the mission box keeps 8px more clearance, so the numbers never reach it.
+- **2026-12-11** Ice planet: spawn multiplier 2× → 3×, plus waiting enemies at the start (one per
+  2,000 sq units, min 18, before the trial halving; mostly Snow Owls), so it opens busier than the
+  desert. The owner found the ice planet emptier than the desert.
