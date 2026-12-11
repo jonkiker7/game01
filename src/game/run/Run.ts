@@ -74,7 +74,7 @@ const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.incl
 
 export const PLANETS: PlanetSpec[] = [
   { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, armor: 1, power: 1, waveWeights: JUNGLE_WAVES, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: COMMON_POOL },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', moreNatives: ['beetle'], pool: COMMON_POOL },
   { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 3, power: 3, waveWeights: ICE_WAVES, types: 2, spawn: 3, palette: 'crimson', boss: 'wyrm', native: 'owl', moreNatives: ['drifter'], pool: COMMON_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';

@@ -166,13 +166,27 @@ export class Ship {
   incomingMul = 1;
   /** Seconds left slowed by frost (the Frost Wyrm's breath): normal flying at 45% speed. */
   slowTime = 0;
+  /** Seconds left poisoned (a Stink Beetle's cloud): a tick of `poisonDamage` every half second. */
+  poisonTime = 0;
+  private poisonDamage = 0;
+  private poisonTick = 0;
 
-  damage(amount: number): void {
+  /** Poisoned for at least `seconds` more, ticking at least `perTick` damage. */
+  poison(seconds: number, perTick: number): void {
+    if (!this.alive) return;
+    this.poisonTime = Math.max(this.poisonTime, seconds);
+    this.poisonDamage = Math.max(this.poisonDamage, perTick);
+  }
+
+  /** @param quiet no hit flash, shake or sound (poison ticks: the armor bar turning green says it). */
+  damage(amount: number, quiet = false): void {
     if (!this.alive || this.invulnerable > 0 || this.safe?.()) return;
     amount *= this.incomingMul * this.stats.damageTakenMul;
     this.armor = Math.max(0, this.armor - amount);
-    this.hitFlash = 0.18;
-    this.onHit?.(amount);
+    if (!quiet) {
+      this.hitFlash = 0.18;
+      this.onHit?.(amount);
+    }
     if (this.armor <= 0 && this.secondWinds > 0) {
       // Second Wind: back from the brink instead of going down.
       this.secondWinds--;
@@ -197,6 +211,15 @@ export class Ship {
     this.time += dt;
     this.invulnerable = Math.max(0, this.invulnerable - dt);
     this.slowTime = Math.max(0, this.slowTime - dt);
+    if (this.poisonTime > 0 && this.alive) {
+      this.poisonTime -= dt;
+      this.poisonTick -= dt;
+      if (this.poisonTick <= 0) {
+        this.poisonTick = 0.5;
+        this.damage(this.poisonDamage, true);
+      }
+      if (this.poisonTime <= 0) this.poisonTime = this.poisonDamage = this.poisonTick = 0;
+    }
 
     if (!this.alive) {
       // Drain button events while the wreck burns (the run decides what happens next).
@@ -382,6 +405,7 @@ export class Ship {
     this.charge = 0;
     this.invulnerable = SPAWN_INVULNERABLE;
     this.slowTime = 0;
+    this.poisonTime = this.poisonDamage = this.poisonTick = 0;
     this.teleport(world, x, z);
     this.root.visible = true;
     this.shadow.visible = true;

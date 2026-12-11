@@ -159,6 +159,14 @@ export class Hud {
     this.armorFill.classList.toggle('low', k <= 0.3);
   }
 
+  private poisoned = false;
+  /** The armor bar turns sickly green while the ship is poisoned. */
+  setPoisoned(on: boolean): void {
+    if (on === this.poisoned) return;
+    this.poisoned = on;
+    this.armorFill.classList.toggle('poison', on);
+  }
+
   private lastLoadout = '';
   private scorePlaced = false;
   private loadoutVersion = -1;

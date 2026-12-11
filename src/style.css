@@ -347,6 +347,10 @@ body {
   white-space: nowrap;
 }
 
+#armor .fill.poison {
+  background: linear-gradient(#e8ff9a, #9fcf2a 50%, #5a7a12);
+}
+
 #armor .fill.low {
   background: linear-gradient(#ff9aa8, #e0284a 50%, #8a1028);
   animation: pulse 0.5s infinite alternate;

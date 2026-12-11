@@ -22,7 +22,7 @@ import type { World } from './World';
 import { type Boss, type BossId, createBoss, setDroneFactory } from './Bosses';
 import { castShadows } from './Shadows';
 import { Crawler, Lancer, Mine, MineLayer, Pulsar, Sniper, Swarmer } from './EnemyTypes';
-import { FrostDrifter, SnowOwl, Sporecap, Thornbloom, Vulture } from './Natives';
+import { FrostDrifter, SnowOwl, Sporecap, StinkBeetle, Thornbloom, Vulture } from './Natives';
 import { resistFor } from './run/Elements';
 import { patrolKinds, Patrols } from './Patrols';
 
@@ -325,6 +325,8 @@ export function createEnemy(species: Species, hpMul: number): Enemy {
       return new SnowOwl(hpMul);
     case 'drifter':
       return new FrostDrifter(hpMul);
+    case 'beetle':
+      return new StinkBeetle(hpMul);
     case 'mine':
       return new Mine();
     case 'turret':
@@ -339,9 +341,9 @@ setDroneFactory(() => new Drone(1));
 /** The mobile species a zone can draw its pair from. */
 export const ZONE_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'crawler', 'sniper', 'minelayer', 'pulsar'];
 /** The flying ones (every zone gets at least one: the game is mostly about air combat). */
-export const FLYING_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'sniper', 'minelayer', 'vulture', 'owl', 'drifter'];
+export const FLYING_SPECIES: Species[] = ['drone', 'swarmer', 'lancer', 'sniper', 'minelayer', 'vulture', 'owl', 'drifter', 'beetle'];
 /** Each planet's own wildlife, taken over by the Swarm (see Natives.ts). */
-export const NATIVE_SPECIES: Species[] = ['thornbloom', 'sporecap', 'vulture', 'owl', 'drifter'];
+export const NATIVE_SPECIES: Species[] = ['thornbloom', 'sporecap', 'vulture', 'owl', 'drifter', 'beetle'];
 /** Enemies planted in one spot (they arrive ahead of you, and make up the jungle's garden). */
 export const NATIVE_ROOTED: Species[] = ['thornbloom', 'sporecap', 'pulsar'];
 
