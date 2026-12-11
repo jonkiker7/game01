@@ -254,8 +254,10 @@ trial), never replaced and never in waves. The jungle is the exception, with its
 - **Patrol groups (trial since 2026-12-11; every number below is per planet in `TUNING.patrolsJungle`,
   `patrolsDesert`, `patrolsIce` in `src/game/Tuning.ts` and the dev panel's Gameplay → Patrols; only
   the desert has them on), instead of waves** on Rescue, Escort, Sabotage, Hold,
-  Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 6,000 square units
-  of flyable map (3,000 before the enemy-count trial), at least 3, and 7.5% more per mission number.
+  Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 4,000 square units
+  of flyable map, at least 4, and 7.5% more per mission number.
+  **Hybrid (on):** the groups are the mission's special kinds only (the Vulture and the mission's
+  extra type); drones and swarmers still arrive in waves and attack as before (wave size adjustable).
   A group mixes two different kinds where it can (a swarmer pick is a pair), so 2–4 enemies;
   walkers (Crawlers) wait asleep instead.
   - Each group has a nest (40+ apart, 85+ from where you arrive) and flies a 4-point loop about
@@ -876,3 +878,7 @@ Newest last. Each entry is what was decided and why.
   kinds and enemies per group, loop, attack range, leash, a separate corridor-map leash, attack limit,
   refill), editable live in the dev panel and included in Copy settings. Only the desert has them on;
   turning them on for the ice planet also drops its waiting-enemy crowd.
+- **2026-12-11** Desert patrols become a hybrid: groups are only the special kinds (Vulture + the
+  mission's extra type), while drones and swarmers come in waves as before. Zone 6,000 → 4,000 sq
+  units with at least 4 groups (the owner's tuning: pure patrols felt too empty). Hybrid and wave
+  size are per-planet settings.

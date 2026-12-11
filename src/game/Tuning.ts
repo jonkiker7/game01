@@ -11,6 +11,8 @@
  */
 const PATROL_BASE = {
   enabled: false, // patrol groups instead of waves on this planet's travel missions
+  hybrid: true, // groups are the mission's special kinds only; drones and swarmers still come in waves
+  waveScale: 1, // hybrid: × how many wave drones and swarmers at once
   zoneArea: 6000, // square units of flyable map per group
   minGroups: 3, // never fewer than this many groups
   perMission: 0.075, // more groups per mission number (0.075 = +7.5% each)
@@ -96,7 +98,7 @@ export const TUNING = {
   },
   /** Patrol groups for each planet (PATROL_BASE above, with each planet's own changes). */
   patrolsJungle: { ...PATROL_BASE },
-  patrolsDesert: { ...PATROL_BASE, enabled: true },
+  patrolsDesert: { ...PATROL_BASE, enabled: true, zoneArea: 4000, minGroups: 4 },
   patrolsIce: { ...PATROL_BASE },
 };
 

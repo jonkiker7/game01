@@ -582,8 +582,14 @@ export class Run {
     // plants are); the ice planet's are thick with Snow Owls.
     const weights = this.planet.waveWeights ?? {};
     const waveTypes: Species[] = types.flatMap((t) => Array<Species>(weights[t] ?? 1).fill(t));
-    const patrol = patrolSettings(this.planet.id).enabled && PATROL_KINDS.includes(this.kind);
-    const waves = (max: number, interval: number) => (patrol ? null : { types: waveTypes, max: Math.round(max * more), interval: interval / more });
+    const pcfg = patrolSettings(this.planet.id);
+    const patrol = pcfg.enabled && PATROL_KINDS.includes(this.kind);
+    // Hybrid: the special kinds patrol; drones and swarmers keep coming in waves as before.
+    const hybrid = patrol && pcfg.hybrid;
+    const waveOnly = hybrid ? waveTypes.filter((t) => CONSTANT_SPECIES.includes(t)) : waveTypes;
+    const patrolTypes = hybrid ? waveTypes.filter((t) => !CONSTANT_SPECIES.includes(t)) : waveTypes;
+    const waves = (max: number, interval: number) =>
+      patrol && !hybrid ? null : { types: waveOnly, max: Math.round(max * more * (hybrid ? pcfg.waveScale : 1)), interval: interval / more };
     this.boss = null;
     if (this.kind === 'relays') {
       // Warm-up: a few small hives, nothing else.
@@ -623,7 +629,7 @@ export class Run {
     // No garden in the very first mission of a sortie: it has to be easy.
     if (this.planet.id === 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus' && !this.stage.first) this.plantGarden(warmup);
     if (this.planet.id !== 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus') this.placePulsars();
-    if (patrol) this.spawnPatrols(waveTypes, level);
+    if (patrol) this.spawnPatrols(patrolTypes, level);
     else if (this.planet.id === 'desert' && this.kind !== 'boss' && this.kind !== 'bonus') this.populateDesert(types);
     if (!patrol && this.planet.id === 'ice' && this.kind !== 'boss' && this.kind !== 'bonus' && waveTypes.length) {
       // Enemies already waiting all over the map (weighted like the waves, so mostly Snow Owls).
