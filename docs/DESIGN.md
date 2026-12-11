@@ -153,7 +153,7 @@ the next planet with at least 75% armor.
   still feels exact.
 - **Enemies only attack while on screen.** No off-screen damage. Rooted plants only *start* an attack
   while visible.
-- **Every attack has a tell:** red lanes (Lancer, Vulture, Sandworm breath), landing rings (bombs), glowing or
+- **Every attack has a tell:** red lanes (Vulture, Sandworm breath), a guide line (Lancer beam), landing rings (bombs), glowing or
   swelling (swarmer dive, Thornbloom, Sporecap, Pulsar).
 
 ---
@@ -342,8 +342,8 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 | Drone | Constant, air | The Swarm. Circles and fires single orbs |
 | Swarmer | Constant, air packs | Glows hot, then dives and explodes on contact. Softened after playtests (slower, longer tell, half damage) |
 | Hive (small) | Constant, objective | Releases swarmers (at most 4 of its own, 12 in all). Replaced the old turret towers |
-| Lancer | Common, air | Paints a wide red lane, then dashes down it |
-| Sniper | Common, air | Laser track → freeze → very fast shot. Made distinct from the Lancer (faster shot) |
+| Lancer | Common, air | Stops and charges (nose glows, thin red guide line), then sweeps a red laser beam 30° across you: from 10° to one side (random) to 20° past. 50 long, 2 thick; 6 damage on contact, then every 0.5 s in the beam. The beam stops at your ship, with sparks |
+| Sniper | Common, air | Laser track → freeze → very fast shot. A thin, dim line and one shot; the Lancer's beam is thick, bright and sweeps |
 | Mine Layer | Common, air | Loops and drops proximity mines |
 | Shield Crawler | Common, ground | Front shield wears down and shatters; lobs bombs with landing rings (the bomb role moved here from towers) |
 | Pulsar | Desert and ice (placed at the start only), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
@@ -363,7 +363,7 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 - Rooted enemies and hives never stand under a tree canopy (or a pine, cactus or hoodoo). They're
   placed in the open so you can see and shoot them. The big hive (Destroy the Hive) and the Sabotage
   fortress go in the middle, or on the nearest open ground to it. Small hives stand at least 24 apart.
-- A Lancer, Vulture or any other dasher must have a lane telegraph. Bombs must have a landing ring.
+- A Vulture or any other dasher must have a lane telegraph; a beam (Lancer) must show a guide line first. Bombs must have a landing ring.
 
 **Mini-bosses (pinned):** the Skyreaver (flying gunship) and the Juggernaut (tank) were the original
 bosses. They're no longer used as planet bosses; the plan is to scale them down as mid-run mini-bosses.
@@ -970,3 +970,7 @@ Newest last. Each entry is what was decided and why.
   mission objectives (they have the bar across the top), mines, or hidden Snow Owls. All bars share
   two instanced meshes (two draw calls however many are up). Dev panel: Performance → enemy health
   bars, on by default.
+- **2026-12-11** Lancer: the dash down a red lane is replaced by a sweeping laser beam. It charges 0.7 s
+  (nose glows, faint guide line), then sweeps 30° over 1.2 s, from 10° to one side of you to 20° past,
+  locked when it fires. 50 long, 2 thick, 6 damage on contact then every 0.5 s; the beam stops at the
+  ship it hits so you can tell. The owner preferred the Vulture's dash and wanted the Lancer distinct.
