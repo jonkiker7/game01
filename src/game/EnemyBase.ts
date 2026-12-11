@@ -87,7 +87,7 @@ export abstract class Enemy implements Hittable {
   /** Which kind of enemy this is (for spawning, names and tuning). */
   abstract readonly species: Species;
   /** Planted in one spot for good (plants, pylons): far-off ones don't use up the wave budget. */
-  readonly rooted: boolean = false;
+  rooted: boolean = false;
   /** Placed when the arena was built (the jungle's garden of plants), not sent in a wave. */
   planted = false;
   /** Moved by its patrol group (see Patrols.ts) instead of acting for itself. */

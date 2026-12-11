@@ -241,6 +241,12 @@ export class Crawler extends Enemy {
   readonly hitTop = 5.5;
   readonly aimHeight = 2.8;
   private cooldown = 2 + Math.random() * 1.5;
+  /**
+   * Tethered (a tower that walks, see tether()): it only walks within `tether` of `home`, and
+   * shares the towers' limit on attacks at once.
+   */
+  private home: { x: number; z: number } | null = null;
+  private tetherRadius = 0;
   private readonly shipPos = new THREE.Vector3();
   private readonly shield: THREE.Mesh;
   private readonly shieldMat = glow('#6ff7ff', { transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }, 1.2);
@@ -306,6 +312,13 @@ export class Crawler extends Enemy {
     super.damage(amount, blast);
   }
 
+  /** Make it a tower that walks: it stays within `radius` of where it stands now (0 = never moves). */
+  tether(radius: number): void {
+    this.home = { x: this.root.position.x, z: this.root.position.z };
+    this.tetherRadius = radius;
+    this.rooted = true;
+  }
+
   protected think({ ship, mortars, world, dt, effects }: Ctx): void {
     const p = this.root.position;
     this.shipPos.copy(ship.root.position);
@@ -332,7 +345,8 @@ export class Crawler extends Enemy {
     this.root.rotation.y = approachAngle(this.root.rotation.y, dist < 34 ? facing(dx, dz) : walking, (dist < 34 ? 0.9 : 2.5) * dt);
     const nx = p.x + mx * 7 * want * dt;
     const nz = p.z + mz * 7 * want * dt;
-    if (want !== 0 && dist > 0.01 && world.nav.walkable(nx, nz, 1.5)) {
+    const inTether = !this.home || Math.hypot(nx - this.home.x, nz - this.home.z) <= this.tetherRadius;
+    if (want !== 0 && dist > 0.01 && inTether && world.nav.walkable(nx, nz, 1.5)) {
       p.x = nx;
       p.z = nz;
       for (const [i, leg] of this.legs.entries()) leg.rotation.x = Math.sin(this.time * 8 + i * 1.3) * 0.35;
@@ -350,6 +364,11 @@ export class Crawler extends Enemy {
     if (this.cooldown <= 0) {
       this.cooldown = 3.2 + Math.random();
       if (!ship.alive || dist > CRAWLER_BOMB_RANGE) return;
+      // A tethered one takes a turn with the towers (only so many attack at once).
+      if (this.home && !claimRootedAttack(1.2)) {
+        this.cooldown = 0.5;
+        return;
+      }
       this.muzzle.getWorldPosition(this.tmp);
       mortars.fire(this.tmp, ship);
     }

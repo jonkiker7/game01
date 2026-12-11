@@ -504,17 +504,17 @@ export class EnemyManager {
   /**
    * Patrol groups across the arena (see Patrols.ts): `count` nests, each group mixing the flying
    * kinds in `species` as `cfg` says, kept apart and clear of `avoid` (where you arrive). Walkers
-   * in `species` wait asleep instead. Returns the number of groups placed.
+   * in `species` (Shield Crawlers) are towers instead: `walkers` of them placed like the jungle's
+   * plants, each walking only within `cfg.crawlerTether` of its spot. Returns the number of groups.
    */
-  spawnPatrols(count: number, species: Species[], avoid: { x: number; z: number }, cfg: PatrolSettings, corridor: boolean): number {
+  spawnPatrols(count: number, species: Species[], avoid: { x: number; z: number }, cfg: PatrolSettings, corridor: boolean, walkers: number): number {
     const a = this.arena;
     this.patrols.configure(cfg, corridor);
     this.patrolCfg = cfg;
     this.patrolTypes = patrolKinds(species, FLYING_SPECIES);
-    if (!this.patrolTypes.length) return 0;
     const inside = (x: number, z: number) => (a.inside ? a.inside(x, z, 10) : Math.hypot(x - a.x, z - a.z) < a.r - 10);
     const placed: { x: number; z: number }[] = [];
-    for (let tries = 0; tries < count * 40 && placed.length < count; tries++) {
+    for (let tries = 0; this.patrolTypes.length && tries < count * 40 && placed.length < count; tries++) {
       const x = a.x + (this.rand() * 2 - 1) * a.r;
       const z = a.z + (this.rand() * 2 - 1) * a.r;
       if (!inside(x, z)) continue;
@@ -523,8 +523,12 @@ export class EnemyManager {
       placed.push({ x, z });
       this.patrols.add({ x, z }, this.rand, inside);
     }
-    const walkers = species.filter((t) => !FLYING_SPECIES.includes(t));
-    if (walkers.length) this.spawnSleepers(Math.max(2, Math.round(placed.length * 0.4)), walkers, avoid);
+    const walking = [...new Set(species.filter((t) => !FLYING_SPECIES.includes(t)))];
+    if (walking.length && walkers > 0) {
+      const before = this.enemies.length;
+      this.spawnGarden(walkers, walking, avoid, [], cfg.arriveClear, cfg.nestSpacing);
+      for (const e of this.enemies.slice(before)) if (e instanceof Crawler) e.tether(cfg.crawlerTether);
+    }
     return placed.length;
   }
 
