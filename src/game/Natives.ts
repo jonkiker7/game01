@@ -189,8 +189,11 @@ export class Thornbloom extends Enemy {
 
 /** 2.5× its first value (40): it went down too easily for the desert's main enemy. */
 const VULTURE_HP = 100;
-/** The dive lane's full width: the red lane shown is exactly where the dive hits (was 4.6 shown, 9.2 hit). */
-const VULTURE_LANE_WIDTH = 12;
+/**
+ * The dive lane's full width, the red lane shown being exactly where the dive hits: just inside
+ * the wingtips (the wings span about 20 drawn, about 18 swept back in the dive).
+ */
+const VULTURE_LANE_WIDTH = 18;
 const VULTURE_DAMAGE = 22; // was 14
 const VULTURE_DIVE_SPEED = 95;
 

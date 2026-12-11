@@ -348,7 +348,7 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 | Pulsar | Desert and ice (placed at the start only), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
 | Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. Bombs stay up 1.2–2 s (close shots arc higher). No thorns |
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
-| Carrion Vulture | Desert native, air | Lane dive and a second pass: a 12-wide lane, 22 damage (the red lane is exactly where it hits). 100 health (2.5× its first 40) |
+| Carrion Vulture | Desert native, air | Lane dive and a second pass: an 18-wide lane, just inside its wingtips, 22 damage (the red lane is exactly where it hits). 100 health (2.5× its first 40) |
 | Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
 | Stink Beetle | Desert native, air | Big slow beetle (120 health). Throws a stink glob (red landing ring) every 4–5 s that becomes a 10-wide cloud for 6 s; inside, you're poisoned for 2 damage per 0.5 s, lasting 2.5 s after you leave |
 | Frost Drifter | Ice native, air | Huge slow gas bag (120 health, about 4× a drone). A red cone (45 long, 70° wide) warns for 1 s, turning slowly after you, then freezing mist fills it for 1.2 s without turning: 2 damage per 0.3 s tick and a 2 s chill (45% speed, the Wyrm's slow). Rests 4–5 s between sprays. Immune to Cryo |
@@ -955,3 +955,5 @@ Newest last. Each entry is what was decided and why.
   regular mission strength; bosses spawn in the middle at their real fight strength (the Sandworm
   rebuilds its ring-canyon arena). Shot down means back in the air; leave through the pause menu.
   Power-ups are kept when switching planets. For play-testing.
+- **2026-12-11** Carrion Vulture dive lane 12 → 18 wide: from just inside one wingtip to the other
+  (the wings span about 20 at the drawn size, about 18 swept back in the dive). Owner's request.
