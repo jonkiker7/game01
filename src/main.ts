@@ -444,6 +444,27 @@ function showDevPanel(on: boolean): void {
         run.start();
         go();
       },
+      restartMission: () => {
+        // The snapshot from when the current (or last) mission began: taken before run.start()
+        // below, which would replace it with the new sortie's first mission.
+        const snap = run.missionSnapshot;
+        if (!snap) {
+          hud.show('NO MISSION TO RESTART YET', 1.6);
+          return;
+        }
+        if (mode === 'run' && !run.training) {
+          if (menuPaused) closePause();
+          run.restartMission(snap);
+          return;
+        }
+        // Back at the station (shot down and returned) or in training: start a sortie, then jump.
+        coach.stop();
+        ship.setDesign(save.ship);
+        setMode('run');
+        tutorialPending = false;
+        run.start();
+        run.restartMission(snap);
+      },
       powerUps: (kind) => {
         if (mode !== 'run') return;
         if (menuPaused) closePause();

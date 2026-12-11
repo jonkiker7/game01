@@ -47,6 +47,8 @@ export interface DevHooks {
   resetProgress: () => void;
   /** Power-ups without earning them (in a sortie): pick one, pick a weapon, or 3 at random. */
   powerUps: (kind: 'choose' | 'weapon' | 'random') => void;
+  /** Fly the current (or last) mission again from its start, with the power-ups you had then. */
+  restartMission: () => void;
 }
 
 const KEY = 'star-rotor-dev';
@@ -296,8 +298,9 @@ export function openDevPanel(h: DevHooks): void {
   pow.add({ choose: () => h.powerUps('choose') }, 'choose').name('⬆ Choose a power-up');
   pow.add({ weapon: () => h.powerUps('weapon') }, 'weapon').name('⚔ Choose a weapon');
   pow.add({ random: () => h.powerUps('random') }, 'random').name('🎲 +3 random power-ups');
-  // Most-used first: Skip to, Power-ups, Gameplay, then Planet look and the rest.
-  gui.$children.prepend(skip.domElement, pow.domElement, play.domElement);
+  const restart = gui.add({ restart: () => h.restartMission() }, 'restart').name('↻ Restart mission');
+  // Most-used first: Restart, Skip to, Power-ups, Gameplay, then Planet look and the rest.
+  gui.$children.prepend(restart.domElement, skip.domElement, pow.domElement, play.domElement);
   gui.add({ edit: () => h.editControls() }, 'edit').name('🎮 Edit control layout');
   gui
     .add(

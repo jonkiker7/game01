@@ -933,3 +933,7 @@ Newest last. Each entry is what was decided and why.
   later planet straight from the dev panel.
 - **2026-12-11** Dev panel reordered for testing: Skip to, Power-ups and Gameplay first, then Planet
   look, Camera, Shadows, Performance and the buttons.
+- **2026-12-11** Dev panel "↻ Restart mission" (top of the panel): flies the current or last mission
+  again from its start, with the same mission type, level layout and enemy types, and the power-ups,
+  armor, score and salvage you had when it began (dev power-ups taken mid-mission are kept). Works
+  mid-mission, after being shot down, and back at the station. For testing.
