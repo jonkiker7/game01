@@ -444,6 +444,17 @@ function showDevPanel(on: boolean): void {
         run.start();
         go();
       },
+      battleArena: () => {
+        if (menuPaused) closePause();
+        input.releaseAll();
+        runUI.fade(() => {
+          coach.stop();
+          ship.setDesign(save.ship);
+          setMode('run');
+          tutorialPending = false;
+          run.startArena(world.biome === 'desert' || world.biome === 'ice' ? world.biome : 'jungle');
+        });
+      },
       restartMission: () => {
         // The snapshot from when the current (or last) mission began: taken before run.start()
         // below, which would replace it with the new sortie's first mission.
@@ -1128,6 +1139,7 @@ renderer.setAnimationLoop((now: number) => {
   hud.setDashCharges(ship.boostStock, Math.max(0, Math.min(1, dashFill)), dashMax);
   hud.setArmor(ship.armor, ship.stats.maxArmor);
   hud.setPoisoned(ship.poisonTime > 0);
+  syncArenaPanel();
   hud.setMissiles(ship.missiles, ship.missileRecharge, ship.stats.missileMax);
   hud.setLoadout(run.levels, run.stats, run.loadoutVersion);
   hud.setSalvage(run.salvage);
@@ -1222,6 +1234,32 @@ function present(realDt: number): void {
 // Controls and HUD keep the same size relative to the screen on every device (and the player's
 // UI SIZE setting). Everything in the HUD exists by now.
 setupUiScale($('hud'));
+
+// ---------- Battle arena (dev): its spawn panel on the right, only while in the arena ----------
+let arenaPanel: import('./dev/ArenaPanel').ArenaPanel | null = null;
+let arenaPanelLoading = false;
+let arenaShown = false;
+function syncArenaPanel(): void {
+  const want = mode === 'run' && run.training && run.arenaMode;
+  if (want === arenaShown) return;
+  if (want && !arenaPanel) {
+    if (!arenaPanelLoading) {
+      arenaPanelLoading = true;
+      void import('./dev/ArenaPanel').then(({ ArenaPanel }) => {
+        arenaPanel = new ArenaPanel({
+          planet: () => run.arenaPlanet,
+          setPlanet: (p) => runUI.fade(() => run.startArena(p)),
+          spawn: (what, count) => run.arenaSpawn(what, count),
+          clear: () => run.arenaClear(),
+          setInvincible: (on) => (run.arenaGod = on),
+        });
+      });
+    }
+    return; // shown on a later frame, once loaded
+  }
+  arenaShown = want;
+  arenaPanel?.show(want);
+}
 
 // Go! Start at the station (or straight into a sortie with ?sortie, handy for testing).
 if (new URLSearchParams(location.search).has('sortie')) {

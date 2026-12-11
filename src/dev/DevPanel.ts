@@ -49,6 +49,8 @@ export interface DevHooks {
   powerUps: (kind: 'choose' | 'weapon' | 'random') => void;
   /** Fly the current (or last) mission again from its start, with the power-ups you had then. */
   restartMission: () => void;
+  /** Fly the battle arena: spawn any enemy from its own panel on the right. */
+  battleArena: () => void;
   /** Set the ship's armor (in a sortie), up to its max; returns what it was set to. */
   setArmor: (amount: number) => number | null;
 }
@@ -300,6 +302,7 @@ export function openDevPanel(h: DevHooks): void {
   pow.add({ choose: () => h.powerUps('choose') }, 'choose').name('⬆ Choose a power-up');
   pow.add({ weapon: () => h.powerUps('weapon') }, 'weapon').name('⚔ Choose a weapon');
   pow.add({ random: () => h.powerUps('random') }, 'random').name('🎲 +3 random power-ups');
+  const arenaBtn = gui.add({ arena: () => h.battleArena() }, 'arena').name('⚔ Go to Battle Arena');
   const restart = gui.add({ restart: () => h.restartMission() }, 'restart').name('↻ Restart mission');
   // Type an amount and press enter (or leave the box): capped at the ship's max armor.
   const armorBox = { armor: 100 };
@@ -313,8 +316,8 @@ export function openDevPanel(h: DevHooks): void {
         armorCtl.updateDisplay();
       }
     });
-  // Most-used first: Restart, armor, Skip to, Power-ups, Gameplay, then Planet look and the rest.
-  gui.$children.prepend(restart.domElement, armorCtl.domElement, skip.domElement, pow.domElement, play.domElement);
+  // Most-used first: Battle Arena, Restart, armor, Skip to, Power-ups, Gameplay, then Planet look and the rest.
+  gui.$children.prepend(arenaBtn.domElement, restart.domElement, armorCtl.domElement, skip.domElement, pow.domElement, play.domElement);
   gui.add({ edit: () => h.editControls() }, 'edit').name('🎮 Edit control layout');
   gui
     .add(
