@@ -214,17 +214,19 @@ creatures, the boss, the look, and how hard it is.
 | Enemy health | ×1 | ×1.5 | ×3 |
 | Enemy damage | ×1 | ×1.5 | ×3 |
 | Spawns | ×1.5 | ×2.5 | ×3 |
-| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl (weight 4), Frost Drifter + 2 common types (not Pulsar): about 4 in 9 spawns are owls, 1 in 9 Drifters |
+| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture, Stink Beetle + 1 extra flyer | drones, swarmers, Snow Owl (weight 4), Frost Drifter + 1 extra flyer: about half of spawns are owls |
 | Native | Thornbloom, Sporecap (plants) | Carrion Vulture, Stink Beetle | Snow Owl, Frost Drifter |
 | Boss | Jungle Titan | Sandworm | Frost Wyrm |
 | Enemy colours | orange `#fe8200` / red `#fe002f` | purple | crimson |
 | Look | green plateaus, purple canyon fog, palms, pink flowers | sandy mesas, cacti, basalt columns, lilac haze | snowfields, blue crevasses, pines, glow toned down |
 
-"Common types" are the Lancer, Crawler, Sniper and Mine Layer.
-
-**Tower rule (the default for every planet except the jungle):** Pulsars are the one tower type,
-always there: 3 placed at the start on the corridor maps, 5 on the others (halved by the enemy-count
-trial), never replaced and never in waves. The jungle is the exception, with its own plants instead.
+**Flyers and ground units (every planet except the jungle):** each mission picks **one extra flyer**
+(Lancer, Sniper or Mine Layer) to go with the planet's natives, and **one ground unit** (Pulsar or
+Shield Crawler). The ground unit is placed at the start like towers: 3 on the corridor maps, 5 on the
+others (halved by the enemy-count trial), never replaced, never in waves or patrol groups. Crawlers
+walk and turn their shield only within a 30-unit radius of their spot (`crawlerTether` in the
+patrol settings; 0 = static) and count as rooted (their bombs share the 4-at-once tower limit). The
+jungle is the exception: its two plants are its ground units, both in every mission (the garden).
 
 ### Jungle: learn to fly
 > "The enemies are more stationary since the infected ones are more static plants. That could help
@@ -252,9 +254,8 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   phase it summons a Thornbloom (it used to be a Pulsar).
 
 ### Desert: keep moving (direction suggested, not final)
-- **Pulsars are its one tower type, always there:** 3 placed at the start on the corridor maps, 5 on
-  the others, and never replaced (they don't come in waves). The owner wanted at least one tower
-  type on every desert map, without breaking "keep moving".
+- **One ground unit per mission** (Pulsars or Crawlers; see the rule above). The owner wanted at least
+  one tower type on every desert map, without breaking "keep moving".
 - **Patrol groups (trial since 2026-12-11; every number below is per planet in `TUNING.patrolsJungle`,
   `patrolsDesert`, `patrolsIce` in `src/game/Tuning.ts` and the dev panel's Gameplay → Patrols; on for
   every planet), instead of waves** on Rescue, Escort, Sabotage, Hold,
@@ -262,12 +263,8 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   of flyable map, at least 4, and 7.5% more per mission number.
   **Hybrid (on):** the groups are the mission's special kinds only (the Vulture and the mission's
   extra type); drones and swarmers still arrive in waves and attack as before (wave size adjustable).
-  A group mixes two different kinds where it can (a swarmer pick is a pair), so 2–4 enemies;
-  walkers can't fly a patrol, so **Shield Crawlers become towers**: placed at the start like plants
-  (one per 10,000 square units, halved by the trial, at least 1; rock tops, away from where you
-  arrive), they walk and turn their shield only within a 30-unit radius of their spot (0 = never
-  moves), count as rooted (their bombs share the 4-at-once limit, far ones switch off) and never
-  come from waves or groups on patrol missions.
+  A group mixes two different kinds where it can (a swarmer pick is a pair), so 2–4 enemies. Only
+  flyers patrol; the ground unit is placed at the start.
   - Each group has a nest (40+ apart, 85+ from where you arrive) and flies a 4-point loop about
     45 units out at 14 a second (a lap of about 15 s, smaller where the map is narrow), its members
     spread 7 apart so they never stack.
@@ -306,11 +303,10 @@ trial), never replaced and never in waves. The jungle is the exception, with its
 - **Crowded from the start:** waves use a 3× spawn multiplier (desert 2.5×).
 - **Patrol groups like the desert's** (hybrid: drones and swarmers in waves, the specials in groups)
   on the same six missions, but denser: one group per 3,500 square units, at least 5 (desert 4,000
-  and 4). Groups mix owls (weighted 4×), Drifters and the mission's two extra types; Crawlers become
-  tethered towers. Ice still opens with more enemies alive than the desert on every mission type.
+  and 4). Groups mix owls (weighted 4×), Drifters and the mission's extra flyer. Ice still opens with more enemies alive than the desert on every mission type.
 - **Survive and Defend** keep waves plus waiting enemies (one per 2,000 square units, at least 18,
   both halved by the enemy-count trial), weighted like the waves so mostly Snow Owls.
-- Pulsars follow the default tower rule (placed at the start only).
+- One ground unit per mission (Pulsars or Crawlers), like the desert.
 - **Frost Wyrm:** a flying ice serpent (the owner wanted a *flying* final boss after two ground bosses).
   Frost breath slows you; an ice ring has 4 gaps to fly through; it shatters segment by segment and
   splits in two below half health.
@@ -923,3 +919,8 @@ Newest last. Each entry is what was decided and why.
   extra type is the Shield Crawler.
 - **2026-12-11** Stink Beetle colours swapped at the owner's request: purple shell (lighter purple
   bands, dark plum belly), rust-brown head and legs.
+- **2026-12-11** Enemy picks split into flyers and ground units (desert and ice): each mission adds
+  one extra flyer (Lancer, Sniper or Mine Layer) and one ground unit (Pulsar or Shield Crawler),
+  placed at the start like towers (3 corridor / 5 open, halved by the trial), never in waves or
+  patrols. Crawlers are always tethered (30 radius). Ice drops from 2 extra types to 1 flyer. The
+  jungle keeps both its plants.
