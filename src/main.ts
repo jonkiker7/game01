@@ -444,6 +444,11 @@ function showDevPanel(on: boolean): void {
         run.start();
         go();
       },
+      powerUps: (kind) => {
+        if (mode !== 'run') return;
+        if (menuPaused) closePause();
+        run.devPowerUps(kind);
+      },
       editControls: () => {
         const was = menuPaused;
         menuPaused = true; // hold the world still while the buttons are moved

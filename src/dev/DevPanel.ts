@@ -45,6 +45,8 @@ export interface DevHooks {
   editControls: () => void;
   /** Wipe salvage and Rook's permanent upgrades (for testing). */
   resetProgress: () => void;
+  /** Power-ups without earning them (in a sortie): pick one, pick a weapon, or 3 at random. */
+  powerUps: (kind: 'choose' | 'weapon' | 'random') => void;
 }
 
 const KEY = 'star-rotor-dev';
@@ -254,6 +256,7 @@ export function openDevPanel(h: DevHooks): void {
   patrolF.close();
   const PATROL_CONTROLS: [keyof PatrolSettings, string, number, number, number][] = [
     ['zoneArea', 'sq units per group', 1000, 20000, 250],
+    ['corridorZoneArea', 'sq units per group: corridors (0 = same)', 0, 20000, 250],
     ['minGroups', 'fewest groups', 0, 20, 1],
     ['perMission', 'more per mission (0.075 = 7.5%)', 0, 0.5, 0.005],
     ['kindsPerGroup', 'enemy kinds per group', 1, 4, 1],
@@ -289,6 +292,10 @@ export function openDevPanel(h: DevHooks): void {
   skip.add({ jungleBoss: () => h.skipTo('jungle', true) }, 'jungleBoss').name('🌿 Jungle boss (Titan)');
   skip.add({ desertBoss: () => h.skipTo('desert', true) }, 'desertBoss').name('🏜 Desert boss (Sandworm)');
   skip.add({ iceBoss: () => h.skipTo('ice', true) }, 'iceBoss').name('❄ Ice boss (Frost Wyrm)');
+  const pow = gui.addFolder('Power-ups (in a sortie)');
+  pow.add({ choose: () => h.powerUps('choose') }, 'choose').name('⬆ Choose a power-up');
+  pow.add({ weapon: () => h.powerUps('weapon') }, 'weapon').name('⚔ Choose a weapon');
+  pow.add({ random: () => h.powerUps('random') }, 'random').name('🎲 +3 random power-ups');
   gui.add({ edit: () => h.editControls() }, 'edit').name('🎮 Edit control layout');
   gui
     .add(

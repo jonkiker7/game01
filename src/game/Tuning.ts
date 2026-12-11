@@ -14,6 +14,7 @@ const PATROL_BASE = {
   hybrid: true, // groups are the mission's special kinds only; drones and swarmers still come in waves
   waveScale: 1, // hybrid: × how many wave drones and swarmers at once
   zoneArea: 6000, // square units of flyable map per group
+  corridorZoneArea: 0, // the same on the corridor maps (Cargo, Escort); 0 = as zoneArea
   minGroups: 3, // never fewer than this many groups
   perMission: 0.075, // more groups per mission number (0.075 = +7.5% each)
   kindsPerGroup: 2, // different enemy kinds in each group (where the mission has that many)
@@ -101,7 +102,7 @@ export const TUNING = {
   // The jungle has no special flyers, so its groups are drones and swarmers (not hybrid); its
   // plants stay in the garden.
   patrolsJungle: { ...PATROL_BASE, enabled: true, hybrid: false, zoneArea: 5000, minGroups: 4 },
-  patrolsDesert: { ...PATROL_BASE, enabled: true, zoneArea: 4000, minGroups: 4 },
+  patrolsDesert: { ...PATROL_BASE, enabled: true, zoneArea: 4000, corridorZoneArea: 5500, minGroups: 3 },
   patrolsIce: { ...PATROL_BASE, enabled: true, zoneArea: 3500, minGroups: 5 },
 };
 

@@ -260,7 +260,8 @@ jungle is the exception: its two plants are its ground units, both in every miss
   `patrolsDesert`, `patrolsIce` in `src/game/Tuning.ts` and the dev panel's Gameplay → Patrols; on for
   every planet), instead of waves** on Rescue, Escort, Sabotage, Hold,
   Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 4,000 square units
-  of flyable map, at least 4, and 7.5% more per mission number.
+  of flyable map (5,500 on the corridor maps, Escort and Cargo), at least 3, and 7.5% more per
+  mission number.
   **Hybrid (on):** the groups are the mission's special kinds only (the Vulture and the mission's
   extra type); drones and swarmers still arrive in waves and attack as before (wave size adjustable).
   A group mixes two different kinds where it can (a swarmer pick is a pair), so 2–4 enemies. Only
@@ -303,7 +304,7 @@ jungle is the exception: its two plants are its ground units, both in every miss
 - **Crowded from the start:** waves use a 3× spawn multiplier (desert 2.5×).
 - **Patrol groups like the desert's** (hybrid: drones and swarmers in waves, the specials in groups)
   on the same six missions, but denser: one group per 3,500 square units, at least 5 (desert 4,000
-  and 4). Groups mix owls (weighted 4×), Drifters and the mission's extra flyer. Ice still opens with more enemies alive than the desert on every mission type.
+  and 3). Groups mix owls (weighted 4×), Drifters and the mission's extra flyer. Ice still opens with more enemies alive than the desert on every mission type.
 - **Survive and Defend** keep waves plus waiting enemies (one per 2,000 square units, at least 18,
   both halved by the enemy-count trial), weighted like the waves so mostly Snow Owls.
 - One ground unit per mission (Pulsars or Crawlers), like the desert.
@@ -924,3 +925,9 @@ Newest last. Each entry is what was decided and why.
   placed at the start like towers (3 corridor / 5 open, halved by the trial), never in waves or
   patrols. Crawlers are always tethered (30 radius). Ice drops from 2 extra types to 1 flyer. The
   jungle keeps both its plants.
+- **2026-12-11** Desert patrols: at least 3 groups (was 4), and the corridor maps (Escort, Cargo) get
+  their own zone size, 5,500 square units per group (new per-planet `corridorZoneArea`, 0 = same as
+  open maps), taking Escort from 4 groups to 3. The owner found the convoy mission too dense; the
+  area alone gave Escort 4 groups, so the minimum change wouldn't have helped on its own. Dev panel
+  gains "Power-ups (in a sortie)": choose a power-up, choose a weapon, or +3 random, for testing a
+  later planet straight from the dev panel.
