@@ -965,3 +965,8 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-11** Stink Beetle: pink head (the spikes' colour; legs stay brown) and clouds twice as
   big, radius 10 → 20 (40 across), flattened a little so they don't tower over the ship. The design
   doc had said "10 across"; the radius was 10.
+- **2026-12-11** Enemy health bars: a small, thin bar over each enemy once it has taken damage,
+  staying until it dies; the fill shrinks right to left, green → yellow → red. Not on bosses or
+  mission objectives (they have the bar across the top), mines, or hidden Snow Owls. All bars share
+  two instanced meshes (two draw calls however many are up). Dev panel: Performance → enemy health
+  bars, on by default.
