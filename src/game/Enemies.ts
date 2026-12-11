@@ -523,7 +523,8 @@ export class EnemyManager {
       placed.push({ x, z });
       this.patrols.add({ x, z }, this.rand, inside);
     }
-    const walking = [...new Set(species.filter((t) => !FLYING_SPECIES.includes(t)))];
+    // Only Crawlers: the jungle's plants already have their garden.
+    const walking = [...new Set(species.filter((t) => t === 'crawler'))];
     if (walking.length && walkers > 0) {
       const before = this.enemies.length;
       this.spawnGarden(walkers, walking, avoid, [], cfg.arriveClear, cfg.nestSpacing);

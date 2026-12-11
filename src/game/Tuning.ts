@@ -99,7 +99,9 @@ export const TUNING = {
     restExtra: 2,
   },
   /** Patrol groups for each planet (PATROL_BASE above, with each planet's own changes). */
-  patrolsJungle: { ...PATROL_BASE },
+  // The jungle has no special flyers, so its groups are drones and swarmers (not hybrid); its
+  // plants stay in the garden.
+  patrolsJungle: { ...PATROL_BASE, enabled: true, hybrid: false, zoneArea: 5000, minGroups: 4 },
   patrolsDesert: { ...PATROL_BASE, enabled: true, zoneArea: 4000, minGroups: 4 },
   patrolsIce: { ...PATROL_BASE, enabled: true, zoneArea: 3500, minGroups: 5 },
 };

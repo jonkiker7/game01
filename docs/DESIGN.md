@@ -241,6 +241,10 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   to one per 2,500 because it still felt dense, then halved again to one per 5,000 (warm-ups 1–3)
   because the start was still too hard. Garden plants don't hold up waves, are not on the radar, only start attacks
   on screen, and at most 4 rooted enemies attack at once. That makes a dense garden a maze, not a wall.
+- **Patrol groups (since 2026-12-11)** on the six patrol missions, not hybrid: the jungle has no
+  special flyers, so each group is a drone and a swarmer pair (3 enemies), one group per 5,000 square
+  units, at least 4, with no waves; plants come only from the garden. Warm-ups, Survive and Defend
+  keep the waves below.
 - Jungle waves are mostly flyers: drones 5, swarmers 3, Thornbloom 1, Sporecap 1 (each plant 1 wave
   spawn in 10). Plants in waves appear ahead of you and never leave, so at 2 in 5 they piled up,
   worst on the corridor maps, where Cargo has you fly the same path several times.
@@ -253,7 +257,7 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   type on every desert map, without breaking "keep moving".
 - **Patrol groups (trial since 2026-12-11; every number below is per planet in `TUNING.patrolsJungle`,
   `patrolsDesert`, `patrolsIce` in `src/game/Tuning.ts` and the dev panel's Gameplay → Patrols; on for
-  the desert and ice, off for the jungle), instead of waves** on Rescue, Escort, Sabotage, Hold,
+  every planet), instead of waves** on Rescue, Escort, Sabotage, Hold,
   Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 4,000 square units
   of flyable map, at least 4, and 7.5% more per mission number.
   **Hybrid (on):** the groups are the mission's special kinds only (the Vulture and the mission's
@@ -895,3 +899,7 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-11** Patrols turned on for the ice planet, a little denser than the desert (one group
   per 3,500 sq units, at least 5) so ice still opens busier. They replace its waiting enemies on
   the six patrol missions.
+- **2026-12-11** Patrols turned on for the jungle. With no special flyers there, its groups are
+  drones and swarmers (not hybrid, so no waves on patrol missions), one per 5,000 sq units, at least
+  4: lighter than the desert, as the first planet. Plants stay in the garden; patrols no longer
+  place extra rooted plants.
