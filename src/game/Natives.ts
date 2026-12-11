@@ -189,7 +189,9 @@ export class Thornbloom extends Enemy {
 
 /** 2.5× its first value (40): it went down too easily for the desert's main enemy. */
 const VULTURE_HP = 100;
-const VULTURE_LANE_WIDTH = 4.6;
+/** The dive lane's full width: the red lane shown is exactly where the dive hits (was 4.6 shown, 9.2 hit). */
+const VULTURE_LANE_WIDTH = 12;
+const VULTURE_DAMAGE = 22; // was 14
 const VULTURE_DIVE_SPEED = 95;
 
 export class Vulture extends Enemy {
@@ -323,8 +325,8 @@ export class Vulture extends Enemy {
       }
     } else {
       this.diveLeft -= VULTURE_DIVE_SPEED * dt;
-      if (!this.hitDone && ship.alive && ship.invulnerable <= 0 && dist < VULTURE_LANE_WIDTH) {
-        ship.damage(14);
+      if (!this.hitDone && ship.alive && ship.invulnerable <= 0 && dist < VULTURE_LANE_WIDTH / 2) {
+        ship.damage(VULTURE_DAMAGE);
         this.hitDone = true;
       }
       if (this.diveLeft <= 0) {
@@ -968,7 +970,68 @@ export class StinkBeetle extends Enemy {
     this.stinks.push({ group, x, z, age: 0 });
   }
 
-  protected think({ ship, world, dt, onScreen, effects }: Ctx): void {
+  /**
+   * The clouds and the glob in flight. Run every frame, also while the beetle itself doesn't act
+   * (patrolling, flying home, frozen), or the clouds would be dragged along with it.
+   */
+  override update(ctx: Ctx): void {
+    super.update(ctx);
+    if (this.alive) this.updateFx(ctx);
+  }
+
+  private updateFx({ ship, world, dt, effects }: Ctx): void {
+    const p = this.root.position;
+    const s = ship.root.position;
+    // The clouds and glob stay put in the world: undo the beetle's own turn and position.
+    this.fx.rotation.y = -this.root.rotation.y;
+    const cloudY = s.y - p.y; // at the ship's flying height
+    const g = this.glob;
+    if (g) {
+      g.t += dt / GLOB_FLIGHT;
+      const t = Math.min(1, g.t);
+      const x = g.fromX + (g.x - g.fromX) * t;
+      const z = g.fromZ + (g.z - g.fromZ) * t;
+      const y = g.fromY + (s.y - g.fromY) * t + Math.sin(t * Math.PI) * GLOB_ARC;
+      g.mesh.position.set(x - p.x, y - p.y, z - p.z);
+      g.marker.position.set(g.x - p.x, cloudY - 1.2, g.z - p.z);
+      this.warnMat.opacity = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(this.time * 20));
+      if (t >= 1) {
+        this.fx.remove(g.mesh, g.marker);
+        g.marker.geometry.dispose();
+        this.glob = null;
+        this.addStink(g.x, g.z);
+        effects.explosion(this.tmp.set(g.x, s.y, g.z), 2, world.heightAt(g.x, g.z));
+      }
+    }
+    let inside = false;
+    for (let i = this.stinks.length - 1; i >= 0; i--) {
+      const c = this.stinks[i];
+      c.age += dt;
+      // Swell in, hang there churning, then thin out.
+      const grow = Math.min(1, c.age / 0.4);
+      const fade = Math.min(1, (STINK_LIFE - c.age) / 1);
+      c.group.position.set(c.x - p.x, cloudY, c.z - p.z);
+      c.group.rotation.y = c.age * 0.4;
+      c.group.scale.setScalar(0.4 + grow * 0.6);
+      c.group.visible = fade > 0;
+      if (grow >= 1 && fade > 0 && Math.hypot(s.x - c.x, s.z - c.z) < STINK_RADIUS * 0.9) inside = true;
+      if (c.age >= STINK_LIFE) {
+        this.fx.remove(c.group);
+        this.stinks.splice(i, 1);
+      }
+    }
+    if (this.stinks.length) {
+      const fadeAll = this.stinks.reduce((m, c) => Math.max(m, Math.min(1, (STINK_LIFE - c.age) / 1)), 0);
+      this.stinkMat.opacity = 0.38 * Math.max(0.3, fadeAll);
+    }
+    if (inside && ship.alive) ship.poison(POISON_TIME, POISON_DAMAGE);
+    // Green bubbles rising off a poisoned ship.
+    if (ship.alive && ship.poisonTime > 0 && Math.random() < dt * 6) {
+      effects.spark(this.tmp.set(s.x + (Math.random() - 0.5) * 2.5, s.y + 0.5, s.z + (Math.random() - 0.5) * 2.5), '#c6e84a', 1);
+    }
+  }
+
+  protected think({ ship, world, dt, onScreen }: Ctx): void {
     const p = this.root.position;
     const s = ship.root.position;
     const { dx, dz, dist } = this.distanceTo(ship);
@@ -1020,53 +1083,6 @@ export class StinkBeetle extends Enemy {
     p.z += this.vel.y * dt;
     p.y = flyY(world, p.x, p.z) + 1.2 + Math.sin(this.time * 2.2) * 0.35;
 
-    // The clouds and glob stay put in the world: undo the beetle's own turn and position.
-    this.fx.rotation.y = -this.root.rotation.y;
-    const cloudY = s.y - p.y; // at the ship's flying height
-    const g = this.glob;
-    if (g) {
-      g.t += dt / GLOB_FLIGHT;
-      const t = Math.min(1, g.t);
-      const x = g.fromX + (g.x - g.fromX) * t;
-      const z = g.fromZ + (g.z - g.fromZ) * t;
-      const y = g.fromY + (s.y - g.fromY) * t + Math.sin(t * Math.PI) * GLOB_ARC;
-      g.mesh.position.set(x - p.x, y - p.y, z - p.z);
-      g.marker.position.set(g.x - p.x, cloudY - 1.2, g.z - p.z);
-      this.warnMat.opacity = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(this.time * 20));
-      if (t >= 1) {
-        this.fx.remove(g.mesh, g.marker);
-        g.marker.geometry.dispose();
-        this.glob = null;
-        this.addStink(g.x, g.z);
-        effects.explosion(this.tmp.set(g.x, s.y, g.z), 2, world.heightAt(g.x, g.z));
-      }
-    }
-    let inside = false;
-    for (let i = this.stinks.length - 1; i >= 0; i--) {
-      const c = this.stinks[i];
-      c.age += dt;
-      // Swell in, hang there churning, then thin out.
-      const grow = Math.min(1, c.age / 0.4);
-      const fade = Math.min(1, (STINK_LIFE - c.age) / 1);
-      c.group.position.set(c.x - p.x, cloudY, c.z - p.z);
-      c.group.rotation.y = c.age * 0.4;
-      c.group.scale.setScalar(0.4 + grow * 0.6);
-      c.group.visible = fade > 0;
-      if (grow >= 1 && fade > 0 && Math.hypot(s.x - c.x, s.z - c.z) < STINK_RADIUS * 0.9) inside = true;
-      if (c.age >= STINK_LIFE) {
-        this.fx.remove(c.group);
-        this.stinks.splice(i, 1);
-      }
-    }
-    if (this.stinks.length) {
-      const fadeAll = this.stinks.reduce((m, c) => Math.max(m, Math.min(1, (STINK_LIFE - c.age) / 1)), 0);
-      this.stinkMat.opacity = 0.38 * Math.max(0.3, fadeAll);
-    }
-    if (inside && ship.alive) ship.poison(POISON_TIME, POISON_DAMAGE);
-    // Green bubbles rising off a poisoned ship.
-    if (ship.alive && ship.poisonTime > 0 && Math.random() < dt * 6) {
-      effects.spark(this.tmp.set(s.x + (Math.random() - 0.5) * 2.5, s.y + 0.5, s.z + (Math.random() - 0.5) * 2.5), '#c6e84a', 1);
-    }
     this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.8 + Math.sin(this.time * 3) * 0.3));
   }
 }
