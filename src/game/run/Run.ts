@@ -64,14 +64,15 @@ const JUNGLE_POOL: Species[] = ['sporecap'];
 const JUNGLE_WAVES: Partial<Record<Species, number>> = { drone: 5, swarmer: 3, thornbloom: 1, sporecap: 1 };
 /** The ice planet's Snow Owls turn up 4× as often as each other type. */
 const ICE_WAVES: Partial<Record<Species, number>> = { owl: 4 };
-/** Ice (for now): the rest of the common enemies. */
-const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.includes(s));
-/** The desert: the same, but its Pulsars are only the few placed at the start (they never come in waves). */
-const DESERT_POOL: Species[] = COMMON_POOL.filter((s) => s !== 'pulsar');
+/**
+ * The default for planets other than the jungle: the rest of the common enemies, minus Pulsars. A
+ * planet's Pulsars are only the few placed at the start (they never come in waves).
+ */
+const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.includes(s) && s !== 'pulsar');
 
 export const PLANETS: PlanetSpec[] = [
   { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, armor: 1, power: 1, waveWeights: JUNGLE_WAVES, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: DESERT_POOL },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: COMMON_POOL },
   { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 3, power: 3, waveWeights: ICE_WAVES, types: 2, spawn: 3, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
@@ -147,8 +148,8 @@ const ARMOR_REWARD = { max: 0.1, heal: 0.3 };
 const GARDEN_MAX = 30;
 /** Warm-ups get just a few plants (this many, picked at random), however big the arena. */
 const GARDEN_WARMUP = [1, 3];
-/** The desert's Pulsars, placed at the start and never replaced: this many on corridor maps, and elsewhere. */
-const DESERT_PULSARS = { corridor: 3, open: 5 };
+/** Pulsars on every planet but the jungle, placed at the start and never replaced: this many on corridor maps, and elsewhere. */
+const START_PULSARS = { corridor: 3, open: 5 };
 /** Enemies already waiting on desert maps: one per this many square units (a swarmer pick is a pack). */
 const DESERT_SLEEPER_AREA = 6000;
 /** The ice planet starts busier than the desert: waiting enemies (picked like the waves, so mostly Snow
@@ -616,6 +617,7 @@ export class Run {
     }
     // No garden in the very first mission of a sortie: it has to be easy.
     if (this.planet.id === 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus' && !this.stage.first) this.plantGarden(warmup);
+    if (this.planet.id !== 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus') this.placePulsars();
     if (this.planet.id === 'desert' && this.kind !== 'boss' && this.kind !== 'bonus') this.populateDesert(types);
     if (this.planet.id === 'ice' && this.kind !== 'boss' && this.kind !== 'bonus' && waveTypes.length) {
       // Enemies already waiting all over the map (weighted like the waves, so mostly Snow Owls).
@@ -899,15 +901,20 @@ export class Run {
   }
 
   /**
-   * The desert's map at the start: a few Pulsars (its one tower type, never replaced) and some of
-   * this mission's enemies already waiting around the arena (asleep until you come near).
+   * The tower rule for every planet but the jungle: a few Pulsars placed at the start, never
+   * replaced (they never come in waves).
    */
-  private populateDesert(types: Species[]): void {
+  private placePulsars(): void {
     const p = this.d.ship.root.position;
     const corridor = CORRIDOR_MISSIONS.includes(this.kind as MissionKind);
     const keepClear = this.kind === 'defend' ? [{ x: this.center.x, z: this.center.y, r: 24 }] : [];
-    const pulsars = corridor ? DESERT_PULSARS.corridor : DESERT_PULSARS.open;
+    const pulsars = corridor ? START_PULSARS.corridor : START_PULSARS.open;
     this.d.enemies.spawnGarden(pulsars, ['pulsar'], { x: p.x, z: p.z }, keepClear, 60, 40);
+  }
+
+  /** The desert's map at the start: some of this mission's enemies already waiting around the arena (asleep until you come near). */
+  private populateDesert(types: Species[]): void {
+    const p = this.d.ship.root.position;
     const sleepers = Math.max(2, Math.round(this.flyableArea() / DESERT_SLEEPER_AREA));
     if (types.length) this.d.enemies.spawnSleepers(sleepers, types, { x: p.x, z: p.z });
   }

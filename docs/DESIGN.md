@@ -214,13 +214,17 @@ creatures, the boss, the look, and how hard it is.
 | Enemy health | ×1 | ×1.5 | ×3 |
 | Enemy damage | ×1 | ×1.5 | ×3 |
 | Spawns | ×1.5 | ×2.5 | ×3 |
-| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl (weight 4) + 2 common types: about half of all spawns are owls |
+| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl (weight 4) + 2 common types (not Pulsar): about half of all spawns are owls |
 | Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl |
 | Boss | Jungle Titan | Sandworm | Frost Wyrm |
 | Enemy colours | orange `#fe8200` / red `#fe002f` | purple | crimson |
 | Look | green plateaus, purple canyon fog, palms, pink flowers | sandy mesas, cacti, basalt columns, lilac haze | snowfields, blue crevasses, pines, glow toned down |
 
-"Common types" are the Lancer, Crawler, Sniper, Mine Layer and Pulsar.
+"Common types" are the Lancer, Crawler, Sniper and Mine Layer.
+
+**Tower rule (the default for every planet except the jungle):** Pulsars are the one tower type,
+always there: 3 placed at the start on the corridor maps, 5 on the others (halved by the enemy-count
+trial), never replaced and never in waves. The jungle is the exception, with its own plants instead.
 
 ### Jungle: learn to fly
 > "The enemies are more stationary since the infected ones are more static plants. That could help
@@ -266,7 +270,8 @@ creatures, the boss, the look, and how hard it is.
 - **Crowded from the start:** waves use a 3× spawn multiplier (desert 2.5×), and every mission
   opens with waiting enemies spread across the map (one per 2,000 square units, at least 18, both
   halved by the enemy-count trial), weighted like the waves so mostly Snow Owls. They wake like the
-  desert's. Ice opens with more enemies alive than the desert on every mission type. No starting Pulsars.
+  desert's. Ice opens with more enemies alive than the desert on every mission type. Pulsars follow
+  the default tower rule (placed at the start only).
 - **Frost Wyrm:** a flying ice serpent (the owner wanted a *flying* final boss after two ground bosses).
   Frost breath slows you; an ice ring has 4 gaps to fly through; it shatters segment by segment and
   splits in two below half health.
@@ -304,7 +309,7 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 | Sniper | Common, air | Laser track → freeze → very fast shot. Made distinct from the Lancer (faster shot) |
 | Mine Layer | Common, air | Loops and drops proximity mines |
 | Shield Crawler | Common, ground | Front shield wears down and shatters; lobs bombs with landing rings (the bomb role moved here from towers) |
-| Pulsar | Desert (placed at the start only), ice (common), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
+| Pulsar | Desert and ice (placed at the start only), rooted | Two-arm spiral; weaker when clustered (so a pile of them isn't instant death) |
 | Thornbloom | Jungle native, rooted | Petals open (tell), then lobs a seed bomb with a landing ring, about every 3–4 s, like the old towers. Bombs stay up 1.2–2 s (close shots arc higher). No thorns |
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
 | Carrion Vulture | Desert native, air | Lane dive and a second pass. 100 health (2.5× its first 40) |
@@ -831,3 +836,7 @@ Newest last. Each entry is what was decided and why.
   desert. The owner found the ice planet emptier than the desert.
 - **2026-12-11** Ice planet: enemy health 6× → 3× and damage 4× → 3×, to balance the new crowd at the
   start and the 3× spawns.
+
+- **2026-12-11** The desert's tower rule is now the default for every planet but the jungle: Pulsars
+  placed at the start only (3 corridor / 5 elsewhere, before the trial halving), never in waves. Ice
+  gains its starting Pulsars and loses them from its waves.
