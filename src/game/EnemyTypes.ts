@@ -10,7 +10,7 @@ import type { World } from './World';
  * The newer enemy types (the drone and the tower live in Enemies.ts). Each one has a clear
  * tell before it attacks, and asks for a different way of dodging:
  *   Swarmer  packs of small bugs that line up and dive at you, exploding on contact
- *   Lancer   paints a red lane, pauses, then dashes down it
+ *   Lancer   charges, then sweeps a red laser beam 30° across you
  *   Crawler  ground tank with a front energy shield (flank it, use missiles, or shoot the
  *            shield until it shatters) that lobs plasma bombs
  *   Sniper   hangs back, tracks you with a laser, freezes it, then fires a fast shot
@@ -125,8 +125,22 @@ export class Swarmer extends Enemy {
 
 // ---------------------------------------------------------------- Lancer
 
-/** The Lancer's dash lane (and how close it has to pass to hit you): 50% wider than it was. */
-const LANCER_LANE_WIDTH = 5.1;
+/**
+ * The Lancer's beam: a red laser that sweeps 30° across you. It locks on 10° to one side of you
+ * (random side), then sweeps to 20° past you. Anything it touches is hurt at once, then every
+ * half second while it stays in the beam; the beam stops at the ship it hits, so you can see
+ * you're being hit.
+ */
+const BEAM_LENGTH = 50;
+const BEAM_WIDTH = 2;
+const BEAM_DAMAGE = 6; // per tick, before the planet's damage multiplier
+const BEAM_TICK = 0.5;
+const BEAM_CHARGE = 0.7; // the tell: nose glows, a thin guide line shows where it'll start
+const BEAM_SWEEP_TIME = 1.2;
+const BEAM_BEFORE = (10 * Math.PI) / 180; // starts this far to one side of you…
+const BEAM_PAST = (20 * Math.PI) / 180; // …and sweeps this far past you
+/** How close (beyond the beam's half width) the ship's middle has to be to count as touching. */
+const SHIP_HALF = 1.2;
 
 export class Lancer extends Enemy {
   readonly radius = 2;
@@ -135,21 +149,32 @@ export class Lancer extends Enemy {
   readonly hitBottom = -2.2;
   readonly hitTop = 2.4;
   readonly aimHeight = 0;
-  private state: 'hover' | 'aim' | 'dash' = 'hover';
+  private state: 'hover' | 'charge' | 'fire' = 'hover';
   private timer = 2 + Math.random() * 2;
   private readonly vel = new THREE.Vector2();
-  private readonly dir = new THREE.Vector2();
-  private dashLeft = 0;
-  private hitDone = false;
   private readonly orbitDir = Math.random() < 0.5 ? 1 : -1;
-  private readonly lane: THREE.Mesh;
-  private readonly laneMat = glow('#ff3d3d', { transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }, 1.4);
   private readonly body = new THREE.Group();
+  /** Beam angles (facing() convention), locked when it starts firing. */
+  private side = 1;
+  private angle = 0;
+  private fromAngle = 0;
+  private toAngle = 0;
+  private tick = 0;
+  private readonly beam = new THREE.Group();
+  private readonly beamCore: THREE.Mesh;
+  private readonly beamGlow: THREE.Mesh;
+  private readonly beamEnd: THREE.Mesh;
+  private readonly guide: THREE.Mesh;
+  private readonly coreMat = glow('#ffd0c8', { transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }, 2.6);
+  private readonly glowMat = glow('#ff2a2a', { transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }, 2);
+  private readonly guideMat = glow('#ff3d3d', { transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }, 1.4);
+  private readonly noseMat = glow(ENEMY_GLOW, {}, 1.2);
+  private readonly tmp = new THREE.Vector3();
 
   constructor(hpMul = 1) {
     super(45 * hpMul);
     this.salvage = 4;
-    // A spear: long nose cone, swept fins, glowing tail.
+    // A spear: long nose cone, swept fins, glowing tail; a lens at the tip that the beam comes from.
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.8, 4.4, 6), this.mat(ENEMY_COLORS.armor));
     nose.rotation.x = -Math.PI / 2;
     nose.position.z = -1.2;
@@ -164,66 +189,125 @@ export class Lancer extends Enemy {
     }
     const tail = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), glow(ENEMY_GLOW, {}, 2));
     tail.position.z = 2.4;
-    this.body.add(nose, hull, tail);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), this.noseMat);
+    lens.position.z = -3.4;
+    lens.userData.noOutline = true;
+    this.body.add(nose, hull, tail, lens);
     this.root.add(this.body);
-    // The red lane it's about to dash down (local -Z, scaled to length).
-    this.lane = new THREE.Mesh(new THREE.BoxGeometry(LANCER_LANE_WIDTH, 0.1, 1), this.laneMat);
-    this.lane.visible = false;
-    this.lane.userData.noOutline = true;
-    this.lane.userData.keepSize = true; // the dash warning stays its real size
-    this.root.add(this.lane);
+    // The beam (and the charge's guide line) lie along local -Z from the nose, scaled to length.
+    // They keep their real size however big the Lancer is drawn.
+    const unit = new THREE.BoxGeometry(1, 1, 1);
+    unit.translate(0, 0, -0.5); // starts at the origin, runs to -1
+    this.beamGlow = new THREE.Mesh(unit, this.glowMat);
+    this.beamGlow.scale.set(BEAM_WIDTH, BEAM_WIDTH * 0.6, 1);
+    this.beamCore = new THREE.Mesh(unit, this.coreMat);
+    this.beamCore.scale.set(BEAM_WIDTH * 0.35, BEAM_WIDTH * 0.3, 1);
+    this.beamEnd = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), this.glowMat);
+    this.beamEnd.scale.setScalar(BEAM_WIDTH * 0.8);
+    this.beam.add(this.beamGlow, this.beamCore, this.beamEnd);
+    this.guide = new THREE.Mesh(unit, this.guideMat);
+    this.guide.scale.set(0.35, 0.1, BEAM_LENGTH);
+    for (const m of [this.beam, this.guide]) {
+      m.visible = false;
+      m.userData.keepSize = true;
+      m.traverse((o) => (o.userData.noOutline = o.userData.noHalo = true));
+      this.root.add(m);
+    }
     addOutlines(this.body);
   }
 
-  protected think({ ship, world, dt, onScreen }: Ctx): void {
+  /** The beam's start point: the Lancer's nose (in world space, at its height). */
+  private nose(out: THREE.Vector3, a: number): THREE.Vector3 {
+    const reach = 3.4 * this.modelScale;
+    return out.set(this.root.position.x - Math.sin(a) * reach, this.root.position.y, this.root.position.z - Math.cos(a) * reach);
+  }
+
+  protected think({ ship, world, dt, onScreen, effects }: Ctx): void {
     const p = this.root.position;
+    const s = ship.root.position;
     const { dx, dz, dist } = this.distanceTo(ship);
     const nx = dist > 0.01 ? dx / dist : 0;
     const nz = dist > 0.01 ? dz / dist : 0;
+    const toShip = facing(dx, dz);
     if (this.state === 'hover') {
       const radial = (dist - 30) * 0.8;
       steer(this.vel, nx * radial - nz * this.orbitDir * 10, nz * radial + nx * this.orbitDir * 10, 22, 2, dt);
-      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(dx, dz), 4 * dt);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, toShip, 4 * dt);
       this.timer -= dt;
-      if (this.timer <= 0 && ship.alive && dist < 60 && onScreen(this)) {
-        // Lock the lane through where the ship is now, and a bit beyond.
-        this.state = 'aim';
-        this.timer = 0.95;
-        this.dir.set(nx, nz);
-        this.dashLeft = dist + 26;
-        this.root.rotation.y = facing(nx, nz);
-        this.lane.scale.z = this.dashLeft;
-        this.lane.position.set(0, -1.2, -this.dashLeft / 2);
-        this.lane.visible = true;
+      if (this.timer <= 0 && ship.alive && dist < BEAM_LENGTH - 8 && onScreen(this)) {
+        this.state = 'charge';
+        this.timer = BEAM_CHARGE;
+        this.side = Math.random() < 0.5 ? 1 : -1;
       }
-    } else if (this.state === 'aim') {
+    } else if (this.state === 'charge') {
+      // The tell: it stops, its nose glows, and a thin guide line shows where the beam starts
+      // (10° to one side of you, following you until it fires).
       steer(this.vel, 0, 0, 22, 10, dt);
       this.timer -= dt;
-      this.laneMat.opacity = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(this.time * (20 + (1 - this.timer) * 30)));
-      this.body.position.x = (Math.random() - 0.5) * 0.25; // shudders before launching
+      this.angle = toShip + this.side * BEAM_BEFORE;
+      this.root.rotation.y = approachAngle(this.root.rotation.y, this.angle, 14 * dt);
+      this.guide.visible = true;
+      this.guide.rotation.y = this.angle - this.root.rotation.y;
+      this.guideMat.opacity = 0.18 + 0.3 * (0.5 + 0.5 * Math.sin(this.time * 34));
+      this.body.position.x = (Math.random() - 0.5) * 0.2;
       if (this.timer <= 0) {
-        this.state = 'dash';
-        this.lane.visible = false;
+        // Lock the sweep: from 10° on one side of you to 20° past you.
+        this.state = 'fire';
+        this.timer = 0;
+        this.fromAngle = toShip + this.side * BEAM_BEFORE;
+        this.toAngle = toShip - this.side * BEAM_PAST;
+        this.angle = this.fromAngle;
+        this.tick = 0;
+        this.guide.visible = false;
         this.body.position.x = 0;
-        this.hitDone = false;
-        this.vel.copy(this.dir).multiplyScalar(125);
       }
     } else {
-      const step = 125 * dt;
-      this.dashLeft -= step;
-      if (!this.hitDone && ship.alive && ship.invulnerable <= 0 && dist < LANCER_LANE_WIDTH) {
-        ship.damage(18);
-        this.hitDone = true;
+      steer(this.vel, 0, 0, 22, 10, dt);
+      this.timer += dt;
+      const k = Math.min(1, this.timer / BEAM_SWEEP_TIME);
+      this.angle = this.fromAngle + (this.toAngle - this.fromAngle) * k;
+      this.root.rotation.y = this.angle;
+      // Does it touch the ship? Then it stops there.
+      const start = this.nose(this.tmp, this.angle);
+      const bx = -Math.sin(this.angle);
+      const bz = -Math.cos(this.angle);
+      const rx = s.x - start.x;
+      const rz = s.z - start.z;
+      const along = rx * bx + rz * bz;
+      const across = Math.abs(rx * bz - rz * bx);
+      const touching = ship.alive && ship.invulnerable <= 0 && along > 0 && along < BEAM_LENGTH && across < BEAM_WIDTH / 2 + SHIP_HALF;
+      const len = touching ? Math.max(1, along) : BEAM_LENGTH;
+      if (touching) {
+        this.tick -= dt;
+        if (this.tick <= 0) {
+          ship.damage(BEAM_DAMAGE);
+          this.tick = BEAM_TICK;
+        }
+      } else this.tick = 0; // the next touch hurts straight away
+      // Draw it: from the nose, `len` long, flickering, with sparks where it ends.
+      this.beam.visible = true;
+      this.beam.rotation.y = 0;
+      this.beam.position.set(0, 0, -3.4 * this.modelScale);
+      this.beamGlow.scale.z = this.beamCore.scale.z = len;
+      this.beamEnd.position.z = -len;
+      const flicker = 0.85 + Math.random() * 0.3;
+      this.beamGlow.scale.x = BEAM_WIDTH * flicker;
+      this.glowMat.opacity = 0.45 + Math.random() * 0.2;
+      if (Math.random() < dt * (touching ? 40 : 18)) {
+        this.tmp.set(start.x + bx * len, start.y, start.z + bz * len);
+        effects.spark(this.tmp, touching ? '#fff2b0' : '#ff7a4a', touching ? 1.4 : 1);
       }
-      if (this.dashLeft <= 0) {
+      if (k >= 1) {
         this.state = 'hover';
         this.timer = 3.2 + Math.random() * 1.6;
-        this.vel.multiplyScalar(0.15);
+        this.beam.visible = false;
       }
     }
+    const hot = this.state === 'charge' ? 1.2 + 2.4 * (1 - this.timer / BEAM_CHARGE) : this.state === 'fire' ? 3 : 1.2;
+    this.noseMat.color.set('#ff3d3d').multiplyScalar(GLOW * hot);
     p.x += this.vel.x * dt;
     p.z += this.vel.y * dt;
-    p.y = flyY(world, p.x, p.z) + (this.state === 'dash' ? 0 : Math.sin(this.time * 2.2) * 0.4);
+    p.y = flyY(world, p.x, p.z) + (this.state === 'hover' ? Math.sin(this.time * 2.2) * 0.4 : 0);
   }
 }
 
