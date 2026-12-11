@@ -252,16 +252,18 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   the others, and never replaced (they don't come in waves). The owner wanted at least one tower
   type on every desert map, without breaking "keep moving".
 - **Patrol groups (trial since 2026-12-11), instead of waves** on Rescue, Escort, Sabotage, Hold,
-  Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 4,500 square units
-  of flyable map (2,250 before the enemy-count trial), at least 3, and 7.5% more per mission number.
-  A group is 1–2 enemies, or a swarmer pack of 3; walkers (Crawlers) wait asleep instead.
-  - Each group has a nest (40+ apart, 85+ from where you arrive) and slowly loops around it within
-    about 25 units.
+  Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 6,000 square units
+  of flyable map (3,000 before the enemy-count trial), at least 3, and 7.5% more per mission number.
+  A group mixes two different kinds where it can (a swarmer pick is a pair), so 2–4 enemies;
+  walkers (Crawlers) wait asleep instead.
+  - Each group has a nest (40+ apart, 85+ from where you arrive) and flies a 4-point loop about
+    45 units out at 14 a second (a lap of about 15 s, smaller where the map is narrow), its members
+    spread 7 apart so they never stack.
   - It attacks when you come within 45 units, or when you shoot one. There's no limit on how many
     groups attack at once (a limit of 2 left groups sitting and watching you without attacking).
   - Leash: it gives up once you're 70 units from its nest and flies home. The short leash is what
     keeps fights local: with 100, crossing the middle of Rescue pulled in up to 7 groups.
-  - A wiped-out nest refills after 45 s, only while you're 110+ units away.
+  - A wiped-out nest refills after 15 s, only while you're 90+ units away (off screen).
   - Survive and Defend keep waves (they're about enemies coming at you), plus the waiting enemies below.
 - **Enemies waiting at the start (Survive and Defend):** about one per 6,000 square units (2–9; a swarmer pick is a pack of 5),
   from this mission's wave types, spread around the arena at least 85 units from where you arrive.
@@ -865,3 +867,6 @@ Newest last. Each entry is what was decided and why.
   swinging between empty and too dense; if it works, it can spread to the other planets.
 - **2026-12-11** Desert patrols: no limit on groups attacking at once (groups waiting for a slot sat
   and stared without attacking); attack range 60 → 45 and leash 100 → 70 to keep fights local.
+- **2026-12-11** Desert patrols: longer, faster loops (45 out, 14/s; groups sat still and stacked),
+  mixed groups of two kinds (one-kind groups were obvious), zone 4,500 → 6,000 sq units to keep the
+  total about the same, and refills after 15 s (was 45) once you're 90+ away.

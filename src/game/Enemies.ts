@@ -529,14 +529,20 @@ export class EnemyManager {
 
   /** One patrol group's members at (x, z). */
   private spawnPatrolGroup(x: number, z: number): Enemy[] {
-    const kind = this.patrolTypes[Math.floor(Math.random() * this.patrolTypes.length)];
-    const n = kind === 'swarmer' ? fewer(SWARMER_PACK) : Math.random() < 0.5 ? 1 : 2;
+    // Two different kinds where there's a choice (a mixed group); a swarmer pick is a pair.
+    const pool = [...new Set(this.patrolTypes)];
+    const first = this.patrolTypes[Math.floor(Math.random() * this.patrolTypes.length)];
+    const rest = this.patrolTypes.filter((t) => t !== first);
+    const second = rest.length ? rest[Math.floor(Math.random() * rest.length)] : pool[0];
     const out: Enemy[] = [];
-    for (let i = 0; i < n; i++) {
-      const e = createEnemy(kind, this.hpMul);
-      e.planted = true;
-      this.register(e, x + (n > 1 ? (Math.random() - 0.5) * 8 : 0), z + (n > 1 ? (Math.random() - 0.5) * 8 : 0));
-      out.push(e);
+    for (const kind of [first, second]) {
+      const n = kind === 'swarmer' ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const e = createEnemy(kind, this.hpMul);
+        e.planted = true;
+        this.register(e, x + (Math.random() - 0.5) * 8, z + (Math.random() - 0.5) * 8);
+        out.push(e);
+      }
     }
     return out;
   }

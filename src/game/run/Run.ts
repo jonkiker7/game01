@@ -160,7 +160,7 @@ const DESERT_SLEEPER_AREA = 6000;
  * trial halves it), instead of waves. Survive and Defend keep their waves (they're about enemies
  * coming at you).
  */
-const PATROL_AREA = 2250;
+const PATROL_AREA = 3000;
 const PATROL_MIN = 3;
 const PATROL_KINDS: EncounterKind[] = ['outpost', 'rescue', 'escort', 'sabotage', 'hold', 'cargo'];
 /** The ice planet starts busier than the desert: waiting enemies (picked like the waves, so mostly Snow
