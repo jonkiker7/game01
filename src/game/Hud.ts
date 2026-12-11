@@ -58,6 +58,8 @@ class PipArc {
 /** On-screen readouts: armor bar, salvage, mission objective, big messages, missile and dash pips, and the red damage flash. */
 export class Hud {
   private readonly armorFill: HTMLElement;
+  /** Current / maximum armor, to the right of the bar. */
+  private readonly armorNum: HTMLElement | null;
   private readonly objective: HTMLElement;
   private readonly message: HTMLElement;
   private readonly damage: HTMLElement;
@@ -78,7 +80,7 @@ export class Hud {
   constructor(root: HTMLElement) {
     root.insertAdjacentHTML(
       'beforeend',
-      `<div id="armor"><span class="label">ARMOR</span><div class="bar"><div class="fill"></div></div></div>
+      `<div id="armor"><span class="label">ARMOR</span><div class="bar"><div class="fill"></div></div><span class="num"></span></div>
        <div id="salvage"></div>
        <div id="score"></div>
        <div id="score-pop"></div>
@@ -90,6 +92,7 @@ export class Hud {
        <div id="loadout"></div>`,
     );
     this.armorFill = root.querySelector('#armor .fill') as HTMLElement;
+    this.armorNum = root.querySelector('#armor .num');
     this.objective = root.querySelector('#objective') as HTMLElement;
     this.message = root.querySelector('#message') as HTMLElement;
     this.damage = root.querySelector('#damage') as HTMLElement;
@@ -147,6 +150,7 @@ export class Hud {
     this.lastArmor = armor;
     this.lastMaxArmor = max;
     const k = armor / max;
+    if (this.armorNum) this.armorNum.textContent = `${Math.ceil(armor)}/${Math.round(max)}`;
     this.armorFill.style.transform = `scaleX(${k})`;
     this.armorFill.classList.toggle('low', k <= 0.3);
   }

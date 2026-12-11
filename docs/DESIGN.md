@@ -820,3 +820,5 @@ Newest last. Each entry is what was decided and why.
   orientation); the other side sits about 10px from the edge, spreading the HUD out.
 - **2026-12-10** The Nova slot (Capacitor, Overload) is always shown in the loadout column, as a fifth
   icon (it used to appear only once taken). The owner may fold it into another slot later.
+- **2026-12-11** Armor numbers (current/max, 9px) to the right of the armor bar. The bar is narrower
+  (150 -> 110px) and the mission box keeps 8px more clearance, so the numbers never reach it.
