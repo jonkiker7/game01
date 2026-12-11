@@ -960,3 +960,5 @@ Newest last. Each entry is what was decided and why.
   (the wings span about 20 at the drawn size, about 18 swept back in the dive). Owner's request.
 - **2026-12-11** Carrion Vulture second pass: instead of flying back down the same lane, it turns,
   finds you again and dives at where you are then, with a fresh red lane for the same 0.6 s tell.
+- **2026-12-11** Control layout from the owner: GUN 1× (was 0.85×) at 35/41, inside the dash ring
+  (unchanged, 0.85× at −23/−16). MSL, its pips and NOVA unchanged.
