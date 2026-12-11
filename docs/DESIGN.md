@@ -252,8 +252,8 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   the others, and never replaced (they don't come in waves). The owner wanted at least one tower
   type on every desert map, without breaking "keep moving".
 - **Patrol groups (trial since 2026-12-11; every number below is per planet in `TUNING.patrolsJungle`,
-  `patrolsDesert`, `patrolsIce` in `src/game/Tuning.ts` and the dev panel's Gameplay → Patrols; only
-  the desert has them on), instead of waves** on Rescue, Escort, Sabotage, Hold,
+  `patrolsDesert`, `patrolsIce` in `src/game/Tuning.ts` and the dev panel's Gameplay → Patrols; on for
+  the desert and ice, off for the jungle), instead of waves** on Rescue, Escort, Sabotage, Hold,
   Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 4,000 square units
   of flyable map, at least 4, and 7.5% more per mission number.
   **Hybrid (on):** the groups are the mission's special kinds only (the Vulture and the mission's
@@ -292,11 +292,14 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   fight on its own between sprays.
 - Snow Owl: nearly invisible until it attacks (can't be targeted while hidden), then fans of ice
   feathers.
-- **Crowded from the start:** waves use a 3× spawn multiplier (desert 2.5×), and every mission
-  opens with waiting enemies spread across the map (one per 2,000 square units, at least 18, both
-  halved by the enemy-count trial), weighted like the waves so mostly Snow Owls. They wake like the
-  desert's. Ice opens with more enemies alive than the desert on every mission type. Pulsars follow
-  the default tower rule (placed at the start only).
+- **Crowded from the start:** waves use a 3× spawn multiplier (desert 2.5×).
+- **Patrol groups like the desert's** (hybrid: drones and swarmers in waves, the specials in groups)
+  on the same six missions, but denser: one group per 3,500 square units, at least 5 (desert 4,000
+  and 4). Groups mix owls (weighted 4×), Drifters and the mission's two extra types; Crawlers become
+  tethered towers. Ice still opens with more enemies alive than the desert on every mission type.
+- **Survive and Defend** keep waves plus waiting enemies (one per 2,000 square units, at least 18,
+  both halved by the enemy-count trial), weighted like the waves so mostly Snow Owls.
+- Pulsars follow the default tower rule (placed at the start only).
 - **Frost Wyrm:** a flying ice serpent (the owner wanted a *flying* final boss after two ground bosses).
   Frost breath slows you; an ice ring has 4 gaps to fly through; it shatters segment by segment and
   splits in two below half health.
@@ -889,3 +892,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-11** Shield Crawlers on patrol missions become tethered towers: placed at the start
   like plants, walking only within 30 units of their spot, rooted like other towers. They used to
   wait asleep and then chase you across the map, and couldn't join flying patrols.
+- **2026-12-11** Patrols turned on for the ice planet, a little denser than the desert (one group
+  per 3,500 sq units, at least 5) so ice still opens busier. They replace its waiting enemies on
+  the six patrol missions.
