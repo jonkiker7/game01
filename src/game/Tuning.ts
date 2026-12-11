@@ -102,7 +102,7 @@ export const TUNING = {
   // The jungle has no special flyers, so its groups are drones and swarmers (not hybrid); its
   // plants stay in the garden.
   patrolsJungle: { ...PATROL_BASE, enabled: true, hybrid: false, zoneArea: 5000, minGroups: 4 },
-  patrolsDesert: { ...PATROL_BASE, enabled: true, zoneArea: 4000, corridorZoneArea: 5500, minGroups: 3 },
+  patrolsDesert: { ...PATROL_BASE, enabled: true, zoneArea: 5000, corridorZoneArea: 5500, minGroups: 3 },
   patrolsIce: { ...PATROL_BASE, enabled: true, zoneArea: 3500, minGroups: 5 },
 };
 
