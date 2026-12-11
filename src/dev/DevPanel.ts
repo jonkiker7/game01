@@ -49,6 +49,8 @@ export interface DevHooks {
   powerUps: (kind: 'choose' | 'weapon' | 'random') => void;
   /** Fly the current (or last) mission again from its start, with the power-ups you had then. */
   restartMission: () => void;
+  /** Set the ship's armor (in a sortie), up to its max; returns what it was set to. */
+  setArmor: (amount: number) => number | null;
 }
 
 const KEY = 'star-rotor-dev';
@@ -299,8 +301,20 @@ export function openDevPanel(h: DevHooks): void {
   pow.add({ weapon: () => h.powerUps('weapon') }, 'weapon').name('⚔ Choose a weapon');
   pow.add({ random: () => h.powerUps('random') }, 'random').name('🎲 +3 random power-ups');
   const restart = gui.add({ restart: () => h.restartMission() }, 'restart').name('↻ Restart mission');
-  // Most-used first: Restart, Skip to, Power-ups, Gameplay, then Planet look and the rest.
-  gui.$children.prepend(restart.domElement, skip.domElement, pow.domElement, play.domElement);
+  // Type an amount and press enter (or leave the box): capped at the ship's max armor.
+  const armorBox = { armor: 100 };
+  const armorCtl = gui
+    .add(armorBox, 'armor', 1)
+    .name('🛡 Set armor amount')
+    .onFinishChange((v: number) => {
+      const set = h.setArmor(v);
+      if (set !== null) {
+        armorBox.armor = set;
+        armorCtl.updateDisplay();
+      }
+    });
+  // Most-used first: Restart, armor, Skip to, Power-ups, Gameplay, then Planet look and the rest.
+  gui.$children.prepend(restart.domElement, armorCtl.domElement, skip.domElement, pow.domElement, play.domElement);
   gui.add({ edit: () => h.editControls() }, 'edit').name('🎮 Edit control layout');
   gui
     .add(

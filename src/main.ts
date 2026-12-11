@@ -465,6 +465,12 @@ function showDevPanel(on: boolean): void {
         run.start();
         run.restartMission(snap);
       },
+      setArmor: (amount) => {
+        if (mode !== 'run' || !ship.alive) return null;
+        ship.armor = Math.max(1, Math.min(ship.stats.maxArmor, Math.round(amount)));
+        hud.show(`ARMOR ${Math.round(ship.armor)}/${Math.round(ship.stats.maxArmor)}`, 1.2);
+        return ship.armor;
+      },
       powerUps: (kind) => {
         if (mode !== 'run') return;
         if (menuPaused) closePause();

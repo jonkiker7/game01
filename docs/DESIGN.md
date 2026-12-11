@@ -937,3 +937,5 @@ Newest last. Each entry is what was decided and why.
   again from its start, with the same mission type, level layout and enemy types, and the power-ups,
   armor, score and salvage you had when it began (dev power-ups taken mid-mission are kept). Works
   mid-mission, after being shot down, and back at the station. For testing.
+- **2026-12-11** Dev panel "🛡 Set armor amount" under Restart mission: type an amount to set the
+  ship's armor in a sortie (1 up to its max). For testing.
