@@ -277,6 +277,8 @@ export function openDevPanel(h: DevHooks): void {
     const f = patrolF.addFolder(label);
     f.close();
     f.add(settings, 'enabled').name('patrols on (next mission)').onChange(changed);
+    f.add(settings, 'hybrid').name('hybrid: drones & swarmers in waves').onChange(changed);
+    f.add(settings, 'waveScale', 0, 3, 0.05).name('hybrid: wave size ×').onChange(changed);
     for (const [key, name, min, max, step] of PATROL_CONTROLS) f.add(settings, key, min, max, step).name(name).onChange(changed);
   }
 
