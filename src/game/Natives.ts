@@ -334,12 +334,17 @@ export class Vulture extends Enemy {
       }
       if (this.diveLeft <= 0) {
         if (this.pass === 1) {
-          // Wheel round and come back down the same lane.
+          // Wheel round, find you again and dive at where you are now (a fresh lane, shown
+          // for the same short tell).
           this.pass = 2;
           this.state = 'turn';
           this.timer = 0.6;
-          this.dir.multiplyScalar(-1);
-          this.diveLeft = Math.hypot(ship.root.position.x - p.x, ship.root.position.z - p.z) + 24;
+          const tx = ship.root.position.x - p.x;
+          const tz = ship.root.position.z - p.z;
+          const to = Math.hypot(tx, tz);
+          if (to > 0.01) this.dir.set(tx / to, tz / to);
+          else this.dir.multiplyScalar(-1);
+          this.diveLeft = to + 24;
           this.vel.multiplyScalar(0.2);
         } else {
           this.state = 'circle';
