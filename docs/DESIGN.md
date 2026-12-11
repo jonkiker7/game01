@@ -259,7 +259,7 @@ jungle is the exception: its two plants are its ground units, both in every miss
 - **Patrol groups (trial since 2026-12-11; every number below is per planet in `TUNING.patrolsJungle`,
   `patrolsDesert`, `patrolsIce` in `src/game/Tuning.ts` and the dev panel's Gameplay → Patrols; on for
   every planet), instead of waves** on Rescue, Escort, Sabotage, Hold,
-  Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 4,000 square units
+  Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 5,000 square units
   of flyable map (5,500 on the corridor maps, Escort and Cargo), at least 3, and 7.5% more per
   mission number.
   **Hybrid (on):** the groups are the mission's special kinds only (the Vulture and the mission's
@@ -303,7 +303,7 @@ jungle is the exception: its two plants are its ground units, both in every miss
   feathers.
 - **Crowded from the start:** waves use a 3× spawn multiplier (desert 2.5×).
 - **Patrol groups like the desert's** (hybrid: drones and swarmers in waves, the specials in groups)
-  on the same six missions, but denser: one group per 3,500 square units, at least 5 (desert 4,000
+  on the same six missions, but denser: one group per 3,500 square units, at least 5 (desert 5,000
   and 3). Groups mix owls (weighted 4×), Drifters and the mission's extra flyer. Ice still opens with more enemies alive than the desert on every mission type.
 - **Survive and Defend** keep waves plus waiting enemies (one per 2,000 square units, at least 18,
   both halved by the enemy-count trial), weighted like the waves so mostly Snow Owls.
@@ -945,3 +945,5 @@ Newest last. Each entry is what was decided and why.
   within 4.6 of the bird, a 9.2-wide band); now the lane shown is exactly the hit area. Stink Beetle
   clouds no longer follow the beetle while it patrols or flies home (they only stayed put while it
   was attacking).
+- **2026-12-11** Desert patrol zone 4,000 → 5,000 square units per group (the owner's tuning: felt
+  better on the phone). Corridor maps stay at 5,500.
