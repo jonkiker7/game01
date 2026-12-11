@@ -521,6 +521,219 @@ export class SnowOwl extends Enemy {
   }
 }
 
+// ---------------------------------------------------------------- Frost Drifter (ice)
+
+/** About 4× a drone: a big, slow target worth fighting on its own. */
+const DRIFTER_HP = 120;
+/** The frost spray: a cone this long (from the drifter's middle)… */
+const SPRAY_RANGE = 45;
+/** …and this wide each side (35°, so 70° in all). */
+const SPRAY_HALF = (35 * Math.PI) / 180;
+/** The red warning before it sprays, then how long the spray lasts. */
+const SPRAY_WARN = 1;
+const SPRAY_TIME = 1.2;
+/** Seconds between sprays (it drifts toward you meanwhile). */
+const SPRAY_REST = 4;
+const SPRAY_REST_EXTRA = 1;
+/** Damage per tick (every 0.3 s) inside the spray, and how long each tick slows you. */
+const SPRAY_DAMAGE = 2;
+const SPRAY_CHILL = 2;
+/** Slow: it drifts at this top speed, and holds off at about this distance. */
+const DRIFTER_SPEED = 9;
+const DRIFTER_STANDOFF = 30;
+/** How fast its warning cone turns after you (radians a second); it doesn't turn once spraying. */
+const DRIFTER_AIM_TURN = 1.2;
+/** Drawn this much bigger than its parts are built (on top of the flyers' 1.5×): it should loom. */
+const DRIFTER_SIZE = 1.15;
+
+/**
+ * A huge, slow gas-bag creature of the ice planet. It drifts toward you; a red cone on the ground
+ * marks where it's about to spray, then a blast of freezing mist fills it: light damage, and it
+ * chills you to 45% speed for 2 s (the Frost Wyrm's slow), so the Snow Owls can catch you.
+ */
+export class FrostDrifter extends Enemy {
+  readonly radius = 2.6 * DRIFTER_SIZE;
+  readonly kind = 'drone';
+  readonly species = 'drifter';
+  readonly hitBottom = -1.8 * DRIFTER_SIZE;
+  readonly hitTop = 2 * DRIFTER_SIZE;
+  readonly aimHeight = 0;
+  private state: 'drift' | 'warn' | 'spray' = 'drift';
+  private timer = 2 + Math.random() * 2;
+  private tick = 0;
+  /** The spray's direction (radians, atan2(dz, dx)). */
+  private aim = 0;
+  private readonly vel = new THREE.Vector2();
+  private readonly side = Math.random() < 0.5 ? 1 : -1;
+  private readonly body = new THREE.Group();
+  private readonly tendrils: THREE.Object3D[] = [];
+  private readonly cone = new THREE.Group();
+  private readonly coneMesh: THREE.Mesh;
+  private readonly streaks: THREE.Mesh[] = [];
+  private readonly warnMat = glow('#ff3d3d', { transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }, 1.4);
+  private readonly mistMat = glow('#6fd0ff', { transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }, 1.2);
+  private readonly frostMat = glow('#dffaff', { transparent: true, opacity: 0.8, depthWrite: false }, 1.4);
+  private readonly mouth = glow('#9fe8ff', {}, 1.6);
+  private readonly node = glow(ENEMY_GLOW, {}, 1.3);
+  private readonly tmp = new THREE.Vector3();
+
+  constructor(hpMul = 1) {
+    super(DRIFTER_HP * hpMul);
+    this.salvage = 6;
+    this.weight = 1.5;
+    this.dropChance = 0.35;
+    // A pale, ribbed gas bag, nose forward (-z), with a frosted underbelly.
+    const hide = this.mat('#dfe9f5');
+    const rib = this.mat('#9fb6cf');
+    const bag = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), hide);
+    bag.scale.set(1.25, 1, 2.1);
+    this.body.add(bag);
+    for (const z of [-1.6, -0.4, 0.8, 2]) {
+      const r = 1.6 * Math.sqrt(Math.max(0.05, 1 - (z / (1.6 * 2.1)) ** 2));
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, 0.09, 5, 20), rib);
+      band.scale.set(1.25, 1, 1);
+      band.position.z = z;
+      this.body.add(band);
+    }
+    // Tail fins.
+    for (const [rx, rz] of [[0, 0], [0, Math.PI / 2], [0, -Math.PI / 2]]) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.2, 1.3), rib);
+      const pivot = new THREE.Group();
+      pivot.rotation.set(rx, 0, rz);
+      fin.position.set(0, 1.2, 3.1);
+      pivot.add(fin);
+      this.body.add(pivot);
+    }
+    // The nozzle at the front, glowing icy blue (the spray comes from here).
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.16, 6, 14), rib);
+    lip.position.set(0, -0.2, -3.25);
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.45, 14), this.mouth);
+    mouth.rotation.y = Math.PI;
+    mouth.position.set(0, -0.2, -3.3);
+    mouth.userData.noOutline = true;
+    this.body.add(lip, mouth);
+    // Icy tendrils hanging underneath.
+    for (let i = 0; i < 6; i++) {
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.7 + (i % 3) * 0.25, 5), this.mat('#bfe6ff'));
+      t.rotation.x = Math.PI;
+      t.position.set((i % 2 ? 1 : -1) * (0.4 + (i % 3) * 0.25), -1.45, -1.2 + Math.floor(i / 2) * 1.1);
+      this.tendrils.push(t);
+      this.body.add(t);
+    }
+    // The Swarm has taken hold along its back.
+    infest(this.body, [[0, 1.55, -0.6, 0.6], [0.7, 1.3, 1.1, 0.45], [-0.6, 1.4, 0.3, 0.4]], this.mat(ENEMY_COLORS.armor), this.node);
+    this.body.scale.setScalar(DRIFTER_SIZE);
+    this.root.add(this.body);
+    addOutlines(this.body);
+    // The spray cone, lying flat at flying height, pointing along +x before it's turned to the aim.
+    this.coneMesh = new THREE.Mesh(new THREE.CircleGeometry(SPRAY_RANGE, 24, -SPRAY_HALF, SPRAY_HALF * 2), this.warnMat);
+    this.coneMesh.rotation.x = -Math.PI / 2;
+    this.coneMesh.userData.noOutline = true;
+    this.cone.add(this.coneMesh);
+    const puff = new THREE.SphereGeometry(1, 8, 6);
+    for (let i = 0; i < 16; i++) {
+      const st = new THREE.Mesh(puff, this.frostMat);
+      st.userData.noOutline = true;
+      this.streaks.push(st);
+      this.cone.add(st);
+    }
+    this.cone.visible = false;
+    this.cone.userData.keepSize = true; // the danger zone is its real size
+    this.cone.userData.noOutline = true;
+    this.root.add(this.cone);
+  }
+
+  /** Puff up before spraying (0–1), on top of its drawn size. */
+  private swell(k: number): void {
+    this.body.scale.setScalar(DRIFTER_SIZE * this.modelScale * (1 + Math.min(1, Math.max(0, k)) * 0.08));
+  }
+
+  /** Is the point (dx, dz) from the drifter inside the spray cone? Exactly the drawn shape. */
+  private inCone(dx: number, dz: number): boolean {
+    const u = dx * Math.cos(this.aim) + dz * Math.sin(this.aim);
+    const v = -dx * Math.sin(this.aim) + dz * Math.cos(this.aim);
+    return u > 0 && u * u + v * v < SPRAY_RANGE * SPRAY_RANGE && Math.abs(Math.atan2(v, u)) < SPRAY_HALF;
+  }
+
+  private showCone(spraying: boolean): void {
+    this.cone.visible = true;
+    this.cone.rotation.y = -this.aim - this.root.rotation.y;
+    this.cone.position.y = -2; // just under flying height, where the ship is
+    this.coneMesh.material = spraying ? this.mistMat : this.warnMat;
+    this.streaks.forEach((st, i) => {
+      st.visible = spraying;
+      if (!spraying) return;
+      // Puffs of freezing mist fanning out across the cone.
+      const cycle = this.time * 1.6 + i / this.streaks.length;
+      const f = cycle % 1;
+      const across = Math.sin(i * 2.39 + Math.floor(cycle) * 1.7) * Math.tan(SPRAY_HALF) * 0.85;
+      st.position.set(f * SPRAY_RANGE, 0.6 + Math.sin(i * 7.3) * 0.8, across * f * SPRAY_RANGE);
+      st.scale.setScalar(0.8 + f * 3.2);
+    });
+  }
+
+  protected think({ ship, world, dt, onScreen, effects }: Ctx): void {
+    const p = this.root.position;
+    const { dx, dz, dist } = this.distanceTo(ship);
+    const toShip = Math.atan2(dz, dx);
+    this.timer -= dt;
+    for (const [i, t] of this.tendrils.entries()) t.rotation.z = Math.sin(this.time * 1.8 + i) * 0.25;
+    if (this.state === 'drift') {
+      // Lumber toward you, holding off a little and sliding sideways.
+      const nx = dist > 0.01 ? dx / dist : 0;
+      const nz = dist > 0.01 ? dz / dist : 0;
+      const radial = (dist - DRIFTER_STANDOFF) * 0.5;
+      steer(this.vel, nx * radial - nz * this.side * 3, nz * radial + nx * this.side * 3, DRIFTER_SPEED, 0.8, dt);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(dx, dz), 1 * dt);
+      if (this.timer <= 0 && ship.alive && dist < SPRAY_RANGE + 5 && onScreen(this)) {
+        this.state = 'warn';
+        this.timer = SPRAY_WARN;
+        this.aim = toShip;
+      }
+    } else if (this.state === 'warn') {
+      // The tell: it stops and swells, and a red cone marks where the spray will go (turning slowly after you).
+      steer(this.vel, 0, 0, DRIFTER_SPEED, 4, dt);
+      let d = toShip - this.aim;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.aim += Math.sign(d) * Math.min(Math.abs(d), DRIFTER_AIM_TURN * dt);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(Math.cos(this.aim), Math.sin(this.aim)), 4 * dt);
+      this.swell(1 - this.timer / SPRAY_WARN);
+      this.showCone(false);
+      this.warnMat.opacity = 0.3 + 0.35 * (0.5 + 0.5 * Math.sin(this.time * 24));
+      if (this.timer <= 0) {
+        this.state = 'spray';
+        this.timer = SPRAY_TIME;
+        this.tick = 0;
+      }
+    } else {
+      // The spray: locked in place, so getting out of the cone works.
+      steer(this.vel, 0, 0, DRIFTER_SPEED, 4, dt);
+      this.swell(this.timer / SPRAY_TIME);
+      this.showCone(true);
+      this.mistMat.opacity = 0.32 + 0.1 * Math.sin(this.time * 25);
+      this.tick -= dt;
+      if (this.tick <= 0 && ship.alive && ship.invulnerable <= 0 && this.inCone(dx, dz)) {
+        ship.damage(SPRAY_DAMAGE);
+        ship.slowTime = Math.max(ship.slowTime, SPRAY_CHILL);
+        const s = ship.root.position;
+        for (let i = 0; i < 3; i++) effects.spark(this.tmp.set(s.x + (Math.random() - 0.5) * 3, s.y, s.z + (Math.random() - 0.5) * 3), '#bff4ff', 1.2);
+        this.tick = 0.3;
+      }
+      if (this.timer <= 0) {
+        this.state = 'drift';
+        this.timer = SPRAY_REST + Math.random() * SPRAY_REST_EXTRA;
+        this.cone.visible = false;
+        this.swell(0);
+      }
+    }
+    p.x += this.vel.x * dt;
+    p.z += this.vel.y * dt;
+    p.y = flyY(world, p.x, p.z) + 1.5 + Math.sin(this.time * 0.9) * 0.6;
+    this.mouth.color.set('#9fe8ff').multiplyScalar(GLOW * (this.state === 'warn' ? 2.2 + Math.sin(this.time * 30) * 0.6 : this.state === 'spray' ? 2.6 : 1.1));
+    this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.8 + Math.sin(this.time * 3) * 0.3));
+  }
+}
+
 // ---------------------------------------------------------------- Sporecap (jungle)
 
 const SPORE_RANGE = 60;

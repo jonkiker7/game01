@@ -42,6 +42,8 @@ interface PlanetSpec {
   types: number;
   /** This planet's own wildlife, taken over by the Swarm: in every mission's waves here. */
   native: Species;
+  /** More native creatures in every mission's waves, alongside `native`. */
+  moreNatives?: Species[];
   /** The planet's own enemies, on top of the constants (each planet plays differently). */
   pool: Species[];
   /** How many more enemies the waves bring, × the jungle's (more at once, arriving faster). */
@@ -63,7 +65,7 @@ const JUNGLE_POOL: Species[] = ['sporecap'];
 /** How often each type comes in the jungle's waves: mostly flyers, each plant just 1 spawn in 10. */
 const JUNGLE_WAVES: Partial<Record<Species, number>> = { drone: 5, swarmer: 3, thornbloom: 1, sporecap: 1 };
 /** The ice planet's Snow Owls turn up 4× as often as each other type. */
-const ICE_WAVES: Partial<Record<Species, number>> = { owl: 4 };
+const ICE_WAVES: Partial<Record<Species, number>> = { owl: 4, drifter: 1 };
 /**
  * The default for planets other than the jungle: the rest of the common enemies, minus Pulsars. A
  * planet's Pulsars are only the few placed at the start (they never come in waves).
@@ -73,7 +75,7 @@ const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.incl
 export const PLANETS: PlanetSpec[] = [
   { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, armor: 1, power: 1, waveWeights: JUNGLE_WAVES, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
   { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', pool: COMMON_POOL },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 3, power: 3, waveWeights: ICE_WAVES, types: 2, spawn: 3, palette: 'crimson', boss: 'wyrm', native: 'owl', pool: COMMON_POOL },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 3, power: 3, waveWeights: ICE_WAVES, types: 2, spawn: 3, palette: 'crimson', boss: 'wyrm', native: 'owl', moreNatives: ['drifter'], pool: COMMON_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -648,7 +650,7 @@ export class Run {
     // The constants (drones, swarmers and the planet's native creature), then `count` of the
     // planet's own enemies at random.
     const pool = [...this.planet.pool];
-    const out: Species[] = [...CONSTANT_SPECIES, this.planet.native];
+    const out: Species[] = [...CONSTANT_SPECIES, this.planet.native, ...(this.planet.moreNatives ?? [])];
     for (let i = 0; i < count && pool.length; i++) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return out;
   }

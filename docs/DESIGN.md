@@ -214,8 +214,8 @@ creatures, the boss, the look, and how hard it is.
 | Enemy health | ×1 | ×1.5 | ×3 |
 | Enemy damage | ×1 | ×1.5 | ×3 |
 | Spawns | ×1.5 | ×2.5 | ×3 |
-| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl (weight 4) + 2 common types (not Pulsar): about half of all spawns are owls |
-| Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl |
+| Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl (weight 4), Frost Drifter + 2 common types (not Pulsar): about 4 in 9 spawns are owls, 1 in 9 Drifters |
+| Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl, Frost Drifter |
 | Boss | Jungle Titan | Sandworm | Frost Wyrm |
 | Enemy colours | orange `#fe8200` / red `#fe002f` | purple | crimson |
 | Look | green plateaus, purple canyon fog, palms, pink flowers | sandy mesas, cacti, basalt columns, lilac haze | snowfields, blue crevasses, pines, glow toned down |
@@ -265,6 +265,9 @@ trial), never replaced and never in waves. The jungle is the exception, with its
 - A second native (Stingwing) is a liked candidate.
 
 ### Ice: read the battlefield (direction suggested, not final)
+- **Frost Drifter:** the ice planet's second native, a big slow blimp-like creature whose cone of
+  freezing mist slows you so the owls can catch you. One dodge clears the cone; it's a big target to
+  fight on its own between sprays.
 - Snow Owl: nearly invisible until it attacks (can't be targeted while hidden), then fans of ice
   feathers.
 - **Crowded from the start:** waves use a 3× spawn multiplier (desert 2.5×), and every mission
@@ -314,6 +317,7 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
 | Carrion Vulture | Desert native, air | Lane dive and a second pass. 100 health (2.5× its first 40) |
 | Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
+| Frost Drifter | Ice native, air | Huge slow gas bag (120 health, about 4× a drone). A red cone (45 long, 70° wide) warns for 1 s, turning slowly after you, then freezing mist fills it for 1.2 s without turning: 2 damage per 0.3 s tick and a 2 s chill (45% speed, the Wyrm's slow). Rests 4–5 s between sprays. Immune to Cryo |
 
 **Design rules for enemies**
 - **Flyers are the main enemy type** ("keeping in mind that the primary enemy types should be flying").
@@ -840,3 +844,6 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-11** The desert's tower rule is now the default for every planet but the jungle: Pulsars
   placed at the start only (3 corridor / 5 elsewhere, before the trial halving), never in waves. Ice
   gains its starting Pulsars and loses them from its waves.
+- **2026-12-11** New ice native, the Frost Drifter: a huge slow gas bag that sprays freezing mist in a
+  45-unit, 70° cone after a 1 s red warning (chills you to 45% speed for 2 s). The owner wanted a
+  second ice enemy alongside the owls, with an attack like the Sandworm's breath.

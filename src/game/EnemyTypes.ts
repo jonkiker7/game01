@@ -680,5 +680,6 @@ export const SPECIES_NAMES: Record<string, string> = {
   thornbloom: 'THORNBLOOMS',
   vulture: 'VULTURES',
   owl: 'SNOW OWLS',
+  drifter: 'FROST DRIFTERS',
   sporecap: 'SPORECAPS',
 };
