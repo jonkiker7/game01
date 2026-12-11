@@ -921,3 +921,5 @@ Newest last. Each entry is what was decided and why.
   lasting 2.5 s after you leave). It joins desert patrol groups and Survive/Defend waves with an
   even chance with the Vulture, which also gives patrol groups a second flyer when the mission's
   extra type is the Shield Crawler.
+- **2026-12-11** Stink Beetle colours swapped at the owner's request: purple shell (lighter purple
+  bands, dark plum belly), rust-brown head and legs.
