@@ -134,4 +134,10 @@ export class RunUI {
     });
     this.endEl.classList.add('visible');
   }
+
+  /** Dev panel "Restart mission": close the end screen and any power-up picker. */
+  closeOverlays(): void {
+    this.endEl.classList.remove('visible');
+    this.cardsEl.classList.remove('visible');
+  }
 }

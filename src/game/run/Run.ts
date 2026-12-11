@@ -241,6 +241,29 @@ interface Deps {
   onFinish: (summary: RunResult) => void;
 }
 
+/** Everything needed to fly a mission again exactly as it began (dev panel "Restart mission"). */
+export interface MissionSnapshot {
+  sector: number;
+  kind: EncounterKind;
+  seed: number;
+  hardMode: boolean;
+  stats: Stats;
+  levels: [string, number][];
+  takenNames: string[];
+  armor: number;
+  secondWinds: number;
+  rerollsLeft: number;
+  kills: number;
+  salvage: number;
+  score: number;
+  tally: { damage: number; clear: number; time: number; protect: number };
+  usedKinds: EncounterKind[];
+  lastRoundKind: EncounterKind | null;
+  reward: Reward;
+  pair: Species[];
+  ground: Species | null;
+}
+
 /**
  * One sortie: a chain of arena encounters ending in a boss fight. Clear an encounter, collect
  * its reward (an upgrade choice, repairs or salvage), then fly through one of the gates, each
@@ -521,6 +544,7 @@ export class Run {
     // Everything for the round is set up now, while the big title covers the screen (so any
     // loading hitch is hidden), and the game stays frozen until the title goes away.
     this.beginFight();
+    this.takeSnapshot();
     this.phase = 'intro';
     // A boss also gets its name shown before the fight starts (the game holds still for it).
     this.introTimer = INTRO_TIME + (boss ? BOSS_NAME_TIME : 0);
@@ -585,11 +609,17 @@ export class Run {
     // This planet's enemy colours, and how hard they hit.
     setEnemyPalette(this.planet.palette);
     this.d.ship.incomingMul = warmup ? this.hard : power;
-    const picked = (this.pair = this.kind === 'boss' || warmup ? [] : this.pickPair(this.planet.types));
+    const replay = this.replay;
+    this.replay = null;
+    const picked = (this.pair = replay ? replay.pair : this.kind === 'boss' || warmup ? [] : this.pickPair(this.planet.types));
     // One ground unit per mission (a forced ?enemies= list can name it), placed at the start.
     const groundPool = this.planet.ground ?? [];
     const groundForced = picked.find((t) => groundPool.includes(t));
-    this.ground = groundPool.length && this.kind !== 'boss' && this.kind !== 'bonus' ? (groundForced ?? groundPool[Math.floor(Math.random() * groundPool.length)]) : null;
+    this.ground = replay
+      ? replay.ground
+      : groundPool.length && this.kind !== 'boss' && this.kind !== 'bonus'
+        ? (groundForced ?? groundPool[Math.floor(Math.random() * groundPool.length)])
+        : null;
     const types = picked.filter((t) => !groundPool.includes(t));
     // Objective towers are kept well away from where you arrive (about 3/4 of the screen).
     const away = { x: this.d.ship.root.position.x, z: this.d.ship.root.position.z, r: 75 };
@@ -1029,6 +1059,103 @@ export class Run {
   }
 
   /** Take a power-up (or weapon): record it, apply it, announce it. */
+  /** The run as it was when the current mission began (dev panel "Restart mission"). */
+  missionSnapshot: MissionSnapshot | null = null;
+  /** Set by restartMission: the next beginFight reuses these enemy types instead of rolling. */
+  private replay: { pair: Species[]; ground: Species | null } | null = null;
+
+  private takeSnapshot(): void {
+    if (this.training) return;
+    const { ship } = this.d;
+    this.missionSnapshot = {
+      sector: this.sector,
+      kind: this.kind,
+      seed: this.seed,
+      hardMode: this.hardMode,
+      stats: structuredClone(this.stats),
+      levels: [...this.levels],
+      takenNames: [...this.takenNames],
+      armor: ship.armor,
+      secondWinds: ship.secondWinds,
+      rerollsLeft: this.rerollsLeft,
+      kills: this.kills,
+      salvage: this.salvage,
+      score: this.score,
+      tally: { ...this.tally },
+      usedKinds: [...this.usedKinds],
+      lastRoundKind: this.lastRoundKind,
+      reward: this.reward,
+      pair: [...this.pair],
+      ground: this.ground,
+    };
+  }
+
+  /** Dev power-ups taken mid-mission are kept by "Restart mission" too. */
+  private keepDevLoadout(): void {
+    const snap = this.missionSnapshot;
+    if (!snap) return;
+    // Extra max armor (Reinforced Hull and the like) comes with that much armor, as when taken.
+    snap.armor = Math.min(this.stats.maxArmor, snap.armor + Math.max(0, this.stats.maxArmor - snap.stats.maxArmor));
+    snap.stats = structuredClone(this.stats);
+    snap.levels = [...this.levels];
+    snap.takenNames = [...this.takenNames];
+  }
+
+  /**
+   * Dev panel: fly a mission again from its start, with the power-ups, armor and score you had
+   * then (also after being shot down). The same mission type, level layout and enemy types.
+   */
+  restartMission(snap = this.missionSnapshot): boolean {
+    if (!snap || this.training) return false;
+    this.phase = 'transition';
+    this.d.ui.closeOverlays();
+    this.d.releaseInput();
+    this.d.ui.fade(() => {
+      const { arena, enemies, ship, world } = this.d;
+      arena.hideGates();
+      arena.hideReward();
+      this.endMission();
+      this.d.contracts.leaveSector();
+      this.d.clearField();
+      enemies.reset();
+      this.d.resetRunState();
+      this.boss = null;
+      this.sector = snap.sector;
+      this.kind = snap.kind;
+      this.seed = snap.seed;
+      this.hardMode = snap.hardMode;
+      this.stats = structuredClone(snap.stats);
+      this.levels.clear();
+      for (const [k, v] of snap.levels) this.levels.set(k, v);
+      this.takenNames.length = 0;
+      this.takenNames.push(...snap.takenNames);
+      this.loadoutVersion++;
+      this.rerollsLeft = snap.rerollsLeft;
+      this.kills = snap.kills;
+      this.salvage = snap.salvage;
+      this.score = snap.score;
+      this.tally = { ...snap.tally };
+      this.usedKinds = new Set(snap.usedKinds);
+      this.lastRoundKind = snap.lastRoundKind;
+      this.reward = snap.reward;
+      this.missionFailed = false;
+      this.won = false;
+      this.returned = false;
+      this.bonusDied = false;
+      this.bonusKills = 0;
+      this.replay = { pair: [...snap.pair], ground: snap.ground };
+      this.buildArena();
+      ship.reset(world, this.shape.entry.x, this.shape.entry.z, this.stats);
+      ship.armor = Math.min(snap.armor, this.stats.maxArmor);
+      ship.secondWinds = snap.secondWinds;
+      PLAYER_BONUS.firstStrike = this.stats.firstStrike;
+      ship.invulnerable = Math.max(ship.invulnerable, 1.5);
+      this.d.snapCamera();
+      this.enter();
+    });
+    return true;
+  }
+
   private applyUpgrade(u: Upgrade, isWeapon: boolean): void {
     const { ship, hud } = this.d;
     if (u.swap) u.swap.move(this.levels);
@@ -1054,6 +1181,7 @@ export class Run {
         const u = rollUpgrades(this.levels, this.stats, 1)[0];
         if (u) this.applyUpgrade(u, false);
       }
+      this.keepDevLoadout();
       return;
     }
     const isWeapon = kind === 'weapon';
@@ -1063,6 +1191,7 @@ export class Run {
     this.d.releaseInput();
     this.d.ui.chooseUpgrade(options, this.levels, (u) => {
       this.applyUpgrade(u, isWeapon);
+      this.keepDevLoadout();
       this.d.setPaused(false);
       this.d.releaseInput();
     }, isWeapon ? 'DEV · CHOOSE A WEAPON' : 'DEV · CHOOSE A POWER-UP');
