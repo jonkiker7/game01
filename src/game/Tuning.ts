@@ -32,6 +32,8 @@ const PATROL_BASE = {
   returnSpeed: 24, // flying home after giving up
   refill: 15, // seconds before a wiped-out group comes back
   refillAway: 90, // ...only while you're at least this far from its home
+  crawlerArea: 10000, // walkers (Shield Crawlers) are towers instead: one per this many sq units (halved by the trial)
+  crawlerTether: 30, // a Crawler only walks within this radius of its home (0 = never moves)
 };
 export type PatrolSettings = typeof PATROL_BASE;
 

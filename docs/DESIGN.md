@@ -259,7 +259,11 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   **Hybrid (on):** the groups are the mission's special kinds only (the Vulture and the mission's
   extra type); drones and swarmers still arrive in waves and attack as before (wave size adjustable).
   A group mixes two different kinds where it can (a swarmer pick is a pair), so 2–4 enemies;
-  walkers (Crawlers) wait asleep instead.
+  walkers can't fly a patrol, so **Shield Crawlers become towers**: placed at the start like plants
+  (one per 10,000 square units, halved by the trial, at least 1; rock tops, away from where you
+  arrive), they walk and turn their shield only within a 30-unit radius of their spot (0 = never
+  moves), count as rooted (their bombs share the 4-at-once limit, far ones switch off) and never
+  come from waves or groups on patrol missions.
   - Each group has a nest (40+ apart, 85+ from where you arrive) and flies a 4-point loop about
     45 units out at 14 a second (a lap of about 15 s, smaller where the map is narrow), its members
     spread 7 apart so they never stack.
@@ -882,3 +886,6 @@ Newest last. Each entry is what was decided and why.
   mission's extra type), while drones and swarmers come in waves as before. Zone 6,000 → 4,000 sq
   units with at least 4 groups (the owner's tuning: pure patrols felt too empty). Hybrid and wave
   size are per-planet settings.
+- **2026-12-11** Shield Crawlers on patrol missions become tethered towers: placed at the start
+  like plants, walking only within 30 units of their spot, rooted like other towers. They used to
+  wait asleep and then chase you across the map, and couldn't join flying patrols.

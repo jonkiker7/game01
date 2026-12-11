@@ -272,6 +272,8 @@ export function openDevPanel(h: DevHooks): void {
     ['returnSpeed', 'flying home speed', 5, 80, 1],
     ['refill', 'refill after s', 0, 180, 1],
     ['refillAway', 'refill only when this far', 0, 250, 5],
+    ['crawlerArea', 'Crawler towers: sq units each', 2000, 40000, 500],
+    ['crawlerTether', 'Crawler walks within (radius)', 0, 120, 1],
   ];
   for (const [label, settings] of [['Jungle', TUNING.patrolsJungle], ['Desert', TUNING.patrolsDesert], ['Ice', TUNING.patrolsIce]] as const) {
     const f = patrolF.addFolder(label);

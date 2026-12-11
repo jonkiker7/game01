@@ -932,7 +932,8 @@ export class Run {
     const ramp = 1 + cfg.perMission * (level - 1);
     const n = Math.max(cfg.minGroups, Math.round((this.flyableArea() / Math.max(500, cfg.zoneArea)) * ramp));
     const corridor = CORRIDOR_MISSIONS.includes(this.kind as MissionKind);
-    if (types.length) this.d.enemies.spawnPatrols(n, types, { x: p.x, z: p.z }, cfg, corridor);
+    const walkers = Math.max(2, Math.round(this.flyableArea() / Math.max(500, cfg.crawlerArea)));
+    if (types.length) this.d.enemies.spawnPatrols(n, types, { x: p.x, z: p.z }, cfg, corridor, walkers);
   }
 
   private populateDesert(types: Species[]): void {
