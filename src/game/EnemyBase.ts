@@ -90,6 +90,8 @@ export abstract class Enemy implements Hittable {
   readonly rooted: boolean = false;
   /** Placed when the arena was built (the jungle's garden of plants), not sent in a wave. */
   planted = false;
+  /** Moved by its patrol group (see Patrols.ts) instead of acting for itself. */
+  held = false;
   /** Salvage for destroying it. */
   salvage = 3;
   /** How much of a wave's enemy budget this takes (a swarm bug is a fraction, mines are free). */
@@ -231,7 +233,7 @@ export abstract class Enemy implements Hittable {
     if (this.ice) this.ice.visible = this.frozen > 0;
 
     // Frozen enemies don't act; chilled ones act at a slower pace.
-    if (this.frozen > 0) return;
+    if (this.frozen > 0 || this.held) return;
     this.think(this.chilled > 0 ? { ...ctx, dt: dt * 0.55 } : ctx);
   }
 
