@@ -59,8 +59,15 @@ export class Halos {
         m.userData.halo = this.attach(m) ?? null;
       });
     }
-    // Forget halos whose object was removed from the scene.
-    for (const h of this.all) if (!h.parent?.parent) this.all.delete(h);
+    // Forget halos whose object was removed from the scene (an enemy's root keeps its children,
+    // so look all the way up).
+    for (const h of this.all) {
+      let top: THREE.Object3D = h;
+      while (top.parent) top = top.parent;
+      if ((top as THREE.Scene).isScene) continue; // still in the scene
+      this.all.delete(h);
+      this.mats.delete(h.userData.haloKey); // keyed by a material that's gone with it
+    }
   }
 
   private attach(src: THREE.Mesh): THREE.Mesh | undefined {
@@ -97,6 +104,7 @@ export class Halos {
       halo = new THREE.Mesh(geo, haloMat);
     }
     halo.userData.isHalo = true;
+    halo.userData.haloKey = key;
     halo.frustumCulled = false;
     halo.renderOrder = 5;
     halo.castShadow = false;

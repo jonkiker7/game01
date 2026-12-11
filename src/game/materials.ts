@@ -114,6 +114,7 @@ export function outlineMaterial(): THREE.ShaderMaterial {
         #include <fog_fragment>
       }`,
   });
+  outlineMat.userData.shared = true;
   return outlineMat;
 }
 
@@ -133,6 +134,20 @@ function outlineGeometry(geo: THREE.BufferGeometry): THREE.BufferGeometry {
     outlineGeoCache.set(geo, out);
   }
   return out;
+}
+
+/**
+ * Frees the GPU copies of the geometries and materials inside `root` (an enemy that's gone).
+ * Shared ones (marked `userData.shared`, like the ink outline material) are left alone; textures
+ * are shared and never freed here.
+ */
+export function disposeObject(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry && !m.geometry.userData.shared) m.geometry.dispose();
+    const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+    for (const mat of mats) if (!mat.userData.shared) mat.dispose();
+  });
 }
 
 /** Adds ink outlines to every toon-shaded mesh inside `root` (skips glows and flagged meshes). */

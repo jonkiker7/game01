@@ -903,3 +903,9 @@ Newest last. Each entry is what was decided and why.
   drones and swarmers (not hybrid, so no waves on patrol missions), one per 5,000 sq units, at least
   4: lighter than the desert, as the first planet. Plants stay in the garden; patrols no longer
   place extra rooted plants.
+- **2026-12-11** Performance pass: enemies free their GPU geometry and materials when removed (each
+  kill used to leak about 9 geometries, so long sorties kept growing); halos forget removed enemies;
+  the score label no longer forces a page layout every frame; the loadout column only rebuilds when
+  power-ups change (checked once a second as a backstop); far, hidden enemies skip their per-frame
+  matrix updates. Nothing should look or play differently. Tree and station draw-cost cuts were
+  considered and skipped for now.

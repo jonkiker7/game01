@@ -11,7 +11,7 @@ import {
   type Species,
   TOWER_RANGE,
 } from './EnemyBase';
-import { addOutlines, GLOW, glow } from './materials';
+import { addOutlines, disposeObject, GLOW, glow } from './materials';
 import { mulberry32, wrapAngle } from './math';
 import type { Mortars } from './Mortars';
 import type { EnemyShots } from './Projectiles';
@@ -261,6 +261,15 @@ export class Drone extends Enemy {
 }
 
 const CULL_DISTANCE = 130;
+
+/**
+ * An enemy hidden far off (beyond the cull distance) skips the per-frame world-matrix update of
+ * all its parts; it catches up the frame it's shown again. Anything that asks for a part's world
+ * position directly (getWorldPosition) still gets an up-to-date answer.
+ */
+function updateWhenShown(this: THREE.Object3D, force?: boolean): void {
+  if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, force);
+}
 /** Rooted enemies within this distance of the ship count toward the wave budget; at most this many of them. */
 const ROOTED_NEAR = 110;
 const ROOTED_MAX_NEAR = 6;
@@ -418,7 +427,10 @@ export class EnemyManager {
 
   /** Remove every enemy instantly, with no effects (between arenas / new run). */
   reset(): void {
-    for (const e of this.enemies) this.scene.remove(e.root);
+    for (const e of this.enemies) {
+      this.scene.remove(e.root);
+      disposeObject(e.root);
+    }
     this.enemies.length = 0;
     this.sleepers.clear();
     this.patrols.clear();
@@ -648,6 +660,7 @@ export class EnemyManager {
       if (!e.alive) {
         this.sleepers.delete(e);
         this.scene.remove(e.root);
+        disposeObject(e.root); // free its GPU copies, or every kill leaks a few
         this.enemies.splice(i, 1);
       }
     }
@@ -793,6 +806,7 @@ export class EnemyManager {
       this.onKill?.(dead.kind, pos, dead);
     };
     this.enemies.push(e);
+    e.root.updateMatrixWorld = updateWhenShown;
     this.scene.add(e.root);
   }
 

@@ -250,6 +250,8 @@ export class Run {
   salvage = 0;
   /** How many times each upgrade has been taken this run. */
   readonly levels = new Map<string, number>();
+  /** Goes up whenever the power-ups or stats change (the HUD's loadout column redraws then). */
+  loadoutVersion = 0;
   private readonly takenNames: string[] = [];
 
   private kind: EncounterKind = 'outpost';
@@ -318,6 +320,7 @@ export class Run {
     this.hardMode = false;
     this.stats = this.d.baseStats();
     this.levels.clear();
+    this.loadoutVersion++;
     this.takenNames.length = 0;
     this.sector = 1;
     this.kills = 0;
@@ -411,6 +414,7 @@ export class Run {
     this.hardMode = this.d.hardMode?.() ?? false;
     this.stats = this.d.baseStats();
     this.levels.clear();
+    this.loadoutVersion++;
     this.takenNames.length = 0;
     this.sector = 1;
     this.lastRoundKind = null;
@@ -1035,6 +1039,7 @@ export class Run {
           else this.levels.set(u.id, (this.levels.get(u.id) ?? 0) + 1);
           this.takenNames.push(isWeapon ? `⚔ ${u.name}` : u.name);
           u.apply(this.stats);
+          this.loadoutVersion++;
           u.onTake?.({ heal: (n) => ship.heal(n) });
           // Keep current values sensible after stat changes.
           ship.armor = Math.min(ship.armor, this.stats.maxArmor);

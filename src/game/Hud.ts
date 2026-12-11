@@ -97,6 +97,10 @@ export class Hud {
     this.message = root.querySelector('#message') as HTMLElement;
     this.damage = root.querySelector('#damage') as HTMLElement;
     this.salvage = root.querySelector('#salvage') as HTMLElement;
+    window.addEventListener('resize', () => {
+      this.scorePlaced = false;
+      this.placeScore();
+    });
     this.score = root.querySelector('#score') as HTMLElement;
     this.scorePop = root.querySelector('#score-pop') as HTMLElement;
 
@@ -156,12 +160,21 @@ export class Hud {
   }
 
   private lastLoadout = '';
+  private scorePlaced = false;
+  private loadoutVersion = -1;
+  private loadoutCheck = 0;
   /**
    * The loadout column down the left: an icon per slot (primary weapon, secondary weapon, boost,
    * armor; nova and other once they have something) showing what's fitted, with +N for how many
    * power-ups that slot has this sortie.
    */
-  setLoadout(levels: Map<string, number>, s: Stats): void {
+  setLoadout(levels: Map<string, number>, s: Stats, version = -2): void {
+    // Nothing changed (the run bumps `version` when it does): skip, but still check once a second
+    // in case something changed the stats some other way.
+    const now = performance.now();
+    if (version === this.loadoutVersion && now - this.loadoutCheck < 1000) return;
+    this.loadoutVersion = version;
+    this.loadoutCheck = now;
     let key = `${s.primary}|${s.secondary}|${s.boostCharge}|${roundsElement(s)}|${warheadsElement(s)}`;
     for (const [id, n] of levels) key += `|${id}:${n}`;
     if (key === this.lastLoadout) return;
@@ -181,12 +194,15 @@ export class Hud {
     if (p === this.lastScore) return;
     this.lastScore = p;
     this.score.textContent = `SCORE ${p.toLocaleString('en-US')}`;
-    this.placeScore();
+    // Only the salvage count's width moves it, so measuring every frame would just force a layout.
+    if (!this.scorePlaced) this.placeScore();
   }
 
   /** The score sits just right of the salvage count (whose width changes with the number). */
   private placeScore(): void {
-    if (this.salvage.offsetWidth) this.score.style.left = `${this.salvage.offsetLeft + this.salvage.offsetWidth + 10}px`;
+    if (!this.salvage.offsetWidth) return;
+    this.score.style.left = `${this.salvage.offsetLeft + this.salvage.offsetWidth + 10}px`;
+    this.scorePlaced = true;
   }
 
   /** The boss bar sits just under the mission box at the top centre. */
