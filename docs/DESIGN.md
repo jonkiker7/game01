@@ -947,3 +947,11 @@ Newest last. Each entry is what was decided and why.
   was attacking).
 - **2026-12-11** Desert patrol zone 4,000 → 5,000 square units per group (the owner's tuning: felt
   better on the phone). Corridor maps stay at 5,500.
+- **2026-12-11** Battle Arena (dev panel "⚔ Go to Battle Arena"): an open practice arena with no
+  mission, waves or patrols, where any enemy can be spawned from a drop-down panel on the right
+  (under the radar): pick a planet (its look, colours and enemy toughness), an enemy (every Swarm
+  type, ground unit, native and boss) and how many, then SPAWN. CLEAR ALL removes everything, and
+  Invincible stops all damage. Regular enemies spawn about 35 units ahead at the planet's first
+  regular mission strength; bosses spawn in the middle at their real fight strength (the Sandworm
+  rebuilds its ring-canyon arena). Shot down means back in the air; leave through the pause menu.
+  Power-ups are kept when switching planets. For play-testing.

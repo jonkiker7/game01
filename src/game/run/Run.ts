@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Contract } from '../../base/Save';
-import { type Enemy, type EnemyManager, NATIVE_SPECIES, type Species, ZONE_SPECIES } from '../Enemies';
+import { type ArenaBounds, createEnemy, type Enemy, type EnemyManager, NATIVE_ROOTED, NATIVE_SPECIES, type Species, ZONE_SPECIES } from '../Enemies';
 import { type Boss, BOSS_NAMES, type BossId, Sandworm } from '../Bosses';
 import { type EnemyPalette, PLAYER_BONUS, setEnemyPalette } from '../EnemyBase';
 import type { Hud } from '../Hud';
@@ -131,6 +131,8 @@ export interface RunResult {
 /** The Sandworm's arena: its middle circle's radius (the screen is ~135 across), and the arena's. */
 const WORM_HOME = 55;
 const WORM_ARENA = 112;
+/** The battle arena's size (dev panel). */
+const ARENA_SIZE = 115;
 const ARENA_RADIUS: Record<EncounterKind, number> = { outpost: 180, survive: 110, stronghold: 110, boss: 130, relays: 110, bonus: 110, ...MISSION_RADIUS };
 /** Escort runs left to right through a snaking corridor about one screen tall. */
 const CORRIDOR = { length: 330, halfWidth: 44 };
@@ -317,7 +319,7 @@ export class Run {
 
   constructor(private readonly d: Deps) {
     // Once a mission or boss is beaten, shots still in the air can't hurt you.
-    d.ship.safe = () => SAFE_PHASES.has(this.phase);
+    d.ship.safe = () => SAFE_PHASES.has(this.phase) || (this.arenaMode && this.arenaGod);
   }
 
   /** The current stage of the sortie, and its planet. */
@@ -325,6 +327,7 @@ export class Run {
     return SCHEDULE[Math.max(0, Math.min(this.sector, SECTORS) - 1)];
   }
   get planet(): PlanetSpec {
+    if (this.arenaMode) return PLANETS.find((p) => p.id === this.arenaPlanet) ?? PLANETS[0];
     return PLANETS[this.stage.planet];
   }
   /** Bosses already fought this sortie (each planet has a different one). */
@@ -348,6 +351,7 @@ export class Run {
   startTraining(): void {
     const { ship, enemies, world } = this.d;
     this.training = true;
+    this.arenaMode = false;
     this.hardMode = false;
     this.stats = this.d.baseStats();
     this.levels.clear();
@@ -391,8 +395,125 @@ export class Run {
     this.d.hud.show('FLIGHT TRAINING', 2.5, true);
   }
 
+  /** Dev: the battle arena, a practice ground where any enemy can be spawned (see ArenaPanel). */
+  arenaMode = false;
+  arenaPlanet: Planet = 'jungle';
+  /** Health multiplier for arena enemies: the planet's, at its first regular mission. */
+  private arenaHp = 1;
+  /** Arena: the ship takes no damage. */
+  arenaGod = false;
+  private arenaBounds: ArenaBounds = { x: 0, z: 0, r: 100 };
+
+  /**
+   * Fly the battle arena on `planet` (a training-style sandbox: no waves, no mission, shot down
+   * means back in the air). `worm` builds the Sandworm's ring-canyon arena instead. Power-ups
+   * are kept when switching planets inside the arena.
+   */
+  startArena(planet: Planet = this.arenaPlanet, worm = false): void {
+    const { ship, enemies, world } = this.d;
+    const keep = this.arenaMode && this.training;
+    this.training = true;
+    this.arenaMode = true;
+    this.arenaPlanet = planet;
+    this.hardMode = false;
+    if (!keep) {
+      this.stats = this.d.baseStats();
+      this.levels.clear();
+      this.takenNames.length = 0;
+    }
+    this.loadoutVersion++;
+    this.sector = 1;
+    this.kills = 0;
+    this.salvage = 0;
+    this.score = 0;
+    this.tally = { damage: 0, clear: 0, time: 0, protect: 0 };
+    this.missionFailed = false;
+    this.won = false;
+    this.boss = null;
+    this.pair = [];
+    this.ground = null;
+    this.d.resetRunState();
+    this.d.clearField();
+    enemies.reset();
+    this.d.contracts.begin(null);
+    this.endMission();
+    this.d.arena.hideGates();
+    this.d.arena.hideReward();
+    const spec = PLANETS.find((p) => p.id === planet) ?? PLANETS[0];
+    world.setBiome(planet);
+    setEnemyPalette(spec.palette);
+    ship.incomingMul = spec.power;
+    ship.secondWinds = 0;
+    this.arenaHp = spec.armor;
+    this.seed = worm ? 4242 : 1 + Math.floor(Math.random() * 99999);
+    world.ringCanyon = worm ? { inner: WORM_HOME, outer: WORM_HOME + 28 } : null;
+    this.shape = blobArena(worm ? WORM_ARENA : ARENA_SIZE, this.seed);
+    world.generate(this.shape, this.seed);
+    this.center.set(this.shape.center.x, this.shape.center.z);
+    this.radius = this.shape.radius;
+    const shape = this.shape;
+    this.arenaBounds = { x: this.center.x, z: this.center.y, r: this.radius, inside: (x: number, z: number, m: number) => shape.depth(x, z) > m };
+    enemies.configure(this.arenaBounds, this.arenaHp, null);
+    ship.reset(world, this.shape.entry.x, this.shape.entry.z, this.stats);
+    this.d.snapCamera();
+    this.phase = 'intro';
+    this.introTimer = 1.2;
+    audio.song('sortie');
+    this.d.hud.show(`BATTLE ARENA\n${spec.name}`, 1.2, true);
+  }
+
+  /**
+   * Arena: spawn `count` of an enemy (a Species, 'hive', or 'boss:<id>'). Enemies appear about
+   * 35 units up the screen from the ship; bosses in the arena's middle, as in their real fight.
+   */
+  arenaSpawn(what: string, count = 1): void {
+    if (!this.arenaMode || !this.training) return;
+    const { enemies, ship } = this.d;
+    if (what.startsWith('boss:')) {
+      const id = what.slice(5) as BossId;
+      const worm = id === 'worm';
+      // The Sandworm needs its own arena (and nothing else does).
+      if (worm !== !!this.d.world.ringCanyon) this.startArena(this.arenaPlanet, worm);
+      const planet = PLANETS.findIndex((p) => p.id === this.arenaPlanet);
+      const spec = PLANETS[Math.max(0, planet)];
+      // As tough as the real fight: the boss stage's level on this planet.
+      enemies.configure(this.arenaBounds, (1 + 0.15 * spec.missions) * spec.armor, null);
+      this.boss = enemies.spawnBoss(id, this.center.x, this.center.y);
+      if (this.boss instanceof Sandworm) this.boss.home = { x: this.center.x, z: this.center.y, r: WORM_HOME - 6 };
+      enemies.configure(this.arenaBounds, this.arenaHp, null);
+      this.d.hud.show(BOSS_NAMES[id], 1.2);
+      return;
+    }
+    const p = ship.root.position;
+    for (let i = 0; i < count; i++) {
+      // Spread a few out side by side.
+      let x = p.x + (i - (count - 1) / 2) * 7;
+      let z = p.z - 35;
+      if (this.shape.depth(x, z) < 10) {
+        x = this.center.x + (i - (count - 1) / 2) * 7;
+        z = this.center.y;
+      }
+      if (what === 'hive') {
+        enemies.spawnTurrets(x, z, 1, 0, 2);
+        continue;
+      }
+      const species = what as Species;
+      if (NATIVE_ROOTED.includes(species) || species === 'crawler') ({ x, z } = enemies.openGround(x, z, 3, 30));
+      enemies.add(createEnemy(species, this.arenaHp), x, z);
+    }
+  }
+
+  /** Arena: remove every enemy (and the shots in the air). */
+  arenaClear(): void {
+    if (!this.arenaMode) return;
+    this.d.enemies.reset();
+    this.d.clearField();
+    this.boss = null;
+  }
+
   /** Leave training (back to the station): clear the arena; nothing is banked. */
   exitTraining(): void {
+    this.arenaMode = false;
     this.d.enemies.reset();
     this.d.clearField();
     this.d.releaseInput();
@@ -419,6 +540,12 @@ export class Run {
       return;
     }
     this.confineShip();
+    if (this.arenaMode) {
+      // No practice drone: the arena panel spawns what you ask for.
+      if (this.boss && this.boss.alive) hud.setBoss(this.boss.name, this.boss.healthFraction);
+      else hud.setBoss(null);
+      return;
+    }
     // The practice drone: a new one shortly after the last goes down.
     if (!enemies.enemies.some((e) => e.alive)) {
       this.targetTimer -= dt;
@@ -442,6 +569,7 @@ export class Run {
   start(): void {
     const { ship, enemies, world } = this.d;
     this.training = false;
+    this.arenaMode = false;
     this.hardMode = this.d.hardMode?.() ?? false;
     this.stats = this.d.baseStats();
     this.levels.clear();
@@ -1439,7 +1567,7 @@ export class Run {
 
   /** What the mission box at the top centre says: the name, then one line of progress and the clock. */
   objective(): string {
-    if (this.training) return 'TRAINING\nPRACTICE';
+    if (this.training) return this.arenaMode ? `BATTLE ARENA\n${this.planet.name}` : 'TRAINING\nPRACTICE';
     if (this.kind === 'bonus' && this.phase === 'fight') return `BONUS ROUND\nKILLS ${this.bonusKills} · ⏱ ${clock(Math.max(0, this.timer))}`;
     const line = this.d.contracts.objectiveLine(this.sector);
     let text = this.baseObjective();
