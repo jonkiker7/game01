@@ -849,10 +849,12 @@ export class StinkBeetle extends Enemy {
     this.salvage = 6;
     this.weight = 1.5;
     this.dropChance = 0.35;
-    // Desert colours: a dusty rust shell with sandstone bands, a dark plum underside, crimson spikes.
-    const shellMat = this.mat('#b8603c');
-    const bandMat = this.mat('#d79a5e');
+    // Desert colours: a purple shell with lighter bands over a dark plum underside, a rust-brown
+    // head and legs, crimson spikes.
+    const shellMat = this.mat('#6a3570');
+    const bandMat = this.mat('#9b62a3');
     const plum = this.mat('#3a1f33');
+    const rust = this.mat('#b8603c');
     const crimson = this.mat('#d22d5c');
     // Built nose forward (-z); the whole body is then tilted nose-up.
     const shell = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10), shellMat);
@@ -878,7 +880,7 @@ export class StinkBeetle extends Enemy {
       this.body.add(spike);
     }
     // Head: dark, tucked under the front of the shell, with pale eyes and little mandibles.
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), plum);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), rust);
     head.position.set(0, -0.25, -1.75);
     this.body.add(head);
     for (const s of [-1, 1]) {
@@ -891,7 +893,7 @@ export class StinkBeetle extends Enemy {
     }
     // Stubby legs tucked under the belly.
     for (let i = 0; i < 4; i++) {
-      const leg = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.8, 6), plum);
+      const leg = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.8, 6), rust);
       leg.position.set((i % 2 ? 1 : -1) * 0.75, -1.05, -0.6 + Math.floor(i / 2) * 0.9);
       leg.rotation.set(Math.PI, 0, (i % 2 ? -1 : 1) * 0.3);
       this.body.add(leg);
