@@ -931,3 +931,5 @@ Newest last. Each entry is what was decided and why.
   area alone gave Escort 4 groups, so the minimum change wouldn't have helped on its own. Dev panel
   gains "Power-ups (in a sortie)": choose a power-up, choose a weapon, or +3 random, for testing a
   later planet straight from the dev panel.
+- **2026-12-11** Dev panel reordered for testing: Skip to, Power-ups and Gameplay first, then Planet
+  look, Camera, Shadows, Performance and the buttons.
