@@ -296,6 +296,8 @@ export function openDevPanel(h: DevHooks): void {
   pow.add({ choose: () => h.powerUps('choose') }, 'choose').name('⬆ Choose a power-up');
   pow.add({ weapon: () => h.powerUps('weapon') }, 'weapon').name('⚔ Choose a weapon');
   pow.add({ random: () => h.powerUps('random') }, 'random').name('🎲 +3 random power-ups');
+  // Most-used first: Skip to, Power-ups, Gameplay, then Planet look and the rest.
+  gui.$children.prepend(skip.domElement, pow.domElement, play.domElement);
   gui.add({ edit: () => h.editControls() }, 'edit').name('🎮 Edit control layout');
   gui
     .add(
