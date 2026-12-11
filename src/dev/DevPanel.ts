@@ -37,6 +37,8 @@ export interface DevHooks {
   setGlow: (g: 'auto' | 'full' | 'light' | 'halos' | 'off') => void;
   getGlow: () => 'auto' | 'full' | 'light' | 'halos' | 'off';
   setProps: (on: boolean) => void;
+  /** Small health bars over damaged enemies. */
+  setHealthBars: (on: boolean) => void;
   /** Camera distance multiplier (1 = normal). */
   setCameraDistance: (d: number) => void;
   /** Jump to the start of a planet, or (`boss`) its boss fight (starting a sortie first if at the station). */
@@ -204,7 +206,7 @@ export function openDevPanel(h: DevHooks): void {
   perfF.add(p, 'drawCalls').name('draw calls').listen().disable();
   perfF.add(p, 'triangles').name('triangles').listen().disable();
   perfF.add(p, 'bakeMs').name('last shadow bake ms').listen().disable();
-  const sw = { quality: h.getQuality(), glow: h.getGlow(), outlines: true, plants: true, resolution: 1 };
+  const sw = { quality: h.getQuality(), glow: h.getGlow(), outlines: true, plants: true, healthBars: true, resolution: 1 };
   perfF.add(sw, 'quality', { HIGH: 'high', LOW: 'low' }).name('quality').onChange((q: 'high' | 'low') => h.setQuality(q));
   perfF
     .add(sw, 'glow', {
@@ -219,6 +221,7 @@ export function openDevPanel(h: DevHooks): void {
 
   perfF.add(sw, 'outlines').name('ink outlines').onChange((on: boolean) => h.setOutlines(on));
   perfF.add(sw, 'plants').name('trees, plants, rocks').onChange((on: boolean) => h.setProps(on));
+  perfF.add(sw, 'healthBars').name('enemy health bars').onChange((on: boolean) => h.setHealthBars(on));
   perfF.add(sw, 'resolution', 0.4, 1, 0.05).name('resolution ×').onChange((v: number) => h.setResScale(v));
   // New enemies come with outlines: keep them hidden while the switch is off.
   setInterval(() => {

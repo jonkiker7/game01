@@ -14,6 +14,7 @@ import { devModeOn, PauseMenu } from './game/run/PauseMenu';
 import { AimIndicator } from './game/AimIndicator';
 import { CameraRig } from './game/CameraRig';
 import { Effects } from './game/Effects';
+import { HealthBars } from './game/HealthBars';
 import { EnemyManager } from './game/Enemies';
 import { Hud } from './game/Hud';
 import { Input } from './game/Input';
@@ -184,6 +185,8 @@ const allGuns = Object.values(guns);
 const enemyShots = new EnemyShots(scene, effects);
 const mortars = new Mortars(scene, effects);
 const enemies = new EnemyManager(scene, world, effects);
+/** Small health bars over damaged enemies (dev panel: Performance → health bars). */
+const healthBars = new HealthBars(scene);
 const hud = new Hud($('hud'));
 enemies.hud = hud;
 const pickups = new Pickups(scene, effects);
@@ -425,6 +428,7 @@ function showDevPanel(on: boolean): void {
           }),
         ),
       setProps: (on) => world.setProps(on),
+      setHealthBars: (on) => (healthBars.enabled = on),
       setCameraDistance: (d) => {
         rig.setDistance(d);
         enemies.cullDistance = 130 * Math.max(1, d); // so enemies don't pop in at the edges
@@ -1062,6 +1066,7 @@ function simulate(dt: number): void {
   }
   pickups.healMul = ship.stats.healMul;
   enemies.update(dt, ship, enemyShots, mortars, rig.camera);
+  healthBars.update(enemies.enemies, rig.camera);
   mortars.update(dt, ship, (x, z) => world.heightAt(x, z));
   cameraPos.setFromMatrixPosition(rig.camera.matrixWorld);
   for (const g of allGuns) g.update(dt, enemies.enemies, (x, z) => world.heightAt(x, z), cameraPos);
