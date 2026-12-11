@@ -211,9 +211,9 @@ creatures, the boss, the look, and how hard it is.
 |---|---|---|---|
 | Order | 1st (where you learn) | 2nd | 3rd (final) |
 | Missions | 3 warm-ups + 4, boss, bonus | 5, boss, bonus | 5, boss, bonus |
-| Enemy health | ×1 | ×1.5 | ×6 |
-| Enemy damage | ×1 | ×1.5 | ×4 |
-| Spawns | ×1.5 | ×2.5 | ×2 |
+| Enemy health | ×1 | ×1.5 | ×3 |
+| Enemy damage | ×1 | ×1.5 | ×3 |
+| Spawns | ×1.5 | ×2.5 | ×3 |
 | Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl (weight 4) + 2 common types: about half of all spawns are owls |
 | Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl |
 | Boss | Jungle Titan | Sandworm | Frost Wyrm |
@@ -829,3 +829,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-11** Ice planet: spawn multiplier 2× → 3×, plus waiting enemies at the start (one per
   2,000 sq units, min 18, before the trial halving; mostly Snow Owls), so it opens busier than the
   desert. The owner found the ice planet emptier than the desert.
+- **2026-12-11** Ice planet: enemy health 6× → 3× and damage 4× → 3×, to balance the new crowd at the
+  start and the 3× spawns.
