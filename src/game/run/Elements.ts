@@ -128,6 +128,7 @@ export const PLANET_RESIST: Record<string, Partial<Resist>> = {
 export const SPECIES_RESIST: Record<string, Partial<Resist>> = {
   // Natives: built for their planet.
   owl: { cryo: NEVER },
+  drifter: { cryo: NEVER },
   vulture: { plasma: NEVER },
   sporecap: { plasma: 3 }, // damp fungus
   // Swarm types.

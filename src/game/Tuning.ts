@@ -10,7 +10,7 @@ export const TUNING = {
   enemies: {
     count: 0.5, // × wave sizes and rates, hives, plants, waiting enemies, packs, squads
     health: 2, // × each enemy's health
-    flyerHealth: 2, // flyers (drones, swarmers, Lancers, Snipers, Mine Layers, Vultures, Owls): × this on top
+    flyerHealth: 2, // flyers (drones, swarmers, Lancers, Snipers, Mine Layers, Vultures, Owls, Frost Drifters): × this on top
     towerHealth: 0.75, // hives and rooted plants (Thornbloom, Sporecap, Pulsar): × this on top
     healDrops: 0.5, // × each enemy's chance to drop a healing orb (upgrades' bonus unchanged)
   },
