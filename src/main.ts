@@ -1096,7 +1096,7 @@ renderer.setAnimationLoop((now: number) => {
   hud.setDashCharges(ship.boostStock, Math.max(0, Math.min(1, dashFill)), dashMax);
   hud.setArmor(ship.armor, ship.stats.maxArmor);
   hud.setMissiles(ship.missiles, ship.missileRecharge, ship.stats.missileMax);
-  hud.setLoadout(run.levels, run.stats);
+  hud.setLoadout(run.levels, run.stats, run.loadoutVersion);
   hud.setSalvage(run.salvage);
   hud.setScore(run.score);
   specialBtn.style.setProperty('--charge', String(specialCharge));
