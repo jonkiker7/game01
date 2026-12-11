@@ -101,7 +101,7 @@ export const TUNING = {
   /** Patrol groups for each planet (PATROL_BASE above, with each planet's own changes). */
   patrolsJungle: { ...PATROL_BASE },
   patrolsDesert: { ...PATROL_BASE, enabled: true, zoneArea: 4000, minGroups: 4 },
-  patrolsIce: { ...PATROL_BASE },
+  patrolsIce: { ...PATROL_BASE, enabled: true, zoneArea: 3500, minGroups: 5 },
 };
 
 /** A planet's patrol settings. */
