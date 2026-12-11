@@ -144,10 +144,10 @@ body {
 /* Default layout: the owner's own, made in the control layout editor (2026-12-10). */
 
 #btn-gun {
-  right: 36px;
-  bottom: 43px;
+  right: 35px;
+  bottom: 41px;
   --tilt: -20deg;
-  --size: 0.85;
+  --size: 1;
 }
 #btn-missile {
   right: 181px;
@@ -166,7 +166,7 @@ body {
   height: 200px;
   border-radius: 50%;
   pointer-events: none;
-  --size: 0.85; /* GUN's default size */
+  --size: 0.85; /* the ring's own size (GUN's is 1) */
   transform: scale(var(--size));
 }
 #btn-dash svg {
