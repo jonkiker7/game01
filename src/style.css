@@ -323,7 +323,7 @@ body {
 }
 
 #armor .bar {
-  width: 150px;
+  width: 110px; /* narrower, to make room for the numbers without reaching the mission box */
   height: 12px;
   border: 2px solid var(--gold-dim);
   border-radius: 3px;
@@ -336,6 +336,15 @@ body {
   background: linear-gradient(#ffe3a8, var(--gold) 50%, #b07a26);
   transform-origin: left center;
   transition: transform 0.15s;
+}
+
+/* Current / maximum armor, small, just right of the bar. */
+#armor .num {
+  margin-left: -3px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 #armor .fill.low {
@@ -426,7 +435,7 @@ body {
 /* The mission box's width: up to 420px, but always leaving a gap beside the armor bar (which ends
    about 230px in from the screen edge, plus the notch's safe area) on both sides. */
 :root {
-  --obj-w: min(420px, calc(100% / var(--ui, 1) - 2 * (max(var(--safe-l), var(--safe-r)) + 242px)));
+  --obj-w: min(420px, calc(100% / var(--ui, 1) - 2 * (max(var(--safe-l), var(--safe-r)) + 250px)));
 }
 #objective {
   font-family: var(--display);
