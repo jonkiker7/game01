@@ -734,6 +734,341 @@ export class FrostDrifter extends Enemy {
   }
 }
 
+// ---------------------------------------------------------------- Stink Beetle (desert)
+
+/** About 4× a drone, like the Frost Drifter: a big, slow target. */
+const BEETLE_HP = 120;
+/** Slow: it lumbers at this top speed, holding off at about this distance. */
+const BEETLE_SPEED = 8;
+const BEETLE_STANDOFF = 30;
+/** Drawn this much bigger than its parts are built (on top of the flyers' 1.5×). */
+const BEETLE_SIZE = 1.1;
+/** Nose-up tilt, so you see some of its belly from the camera. */
+const BEETLE_TILT = 0.6;
+/** It lobs a stink glob at where you're heading, at most this far away… */
+const GLOB_RANGE = 40;
+/** …that flies this long (a marker shows where it'll land), then bursts into a cloud. */
+const GLOB_FLIGHT = 1.1;
+const GLOB_ARC = 7;
+/** The tell before it throws (it swells and its tail pulses), then seconds between throws. */
+const BEETLE_TELL = 0.6;
+const BEETLE_REST = 4;
+const BEETLE_REST_EXTRA = 1;
+/** Each stink cloud: how wide and how long it hangs there; at most this many per beetle. */
+const STINK_RADIUS = 10;
+const STINK_LIFE = 6;
+const STINK_MAX = 3;
+/**
+ * Poison: inside a cloud you're poisoned, and it keeps hurting this long after you get out (a
+ * tick of this much damage every half second, before the planet's damage multiplier).
+ */
+const POISON_TIME = 2.5;
+const POISON_DAMAGE = 2;
+
+/** The wings' see-through, veined look: drawn once and shared by every beetle. */
+let wingParts: { geo: THREE.BufferGeometry; mat: THREE.MeshBasicMaterial; ghost: THREE.MeshBasicMaterial } | null = null;
+function beetleWings(): NonNullable<typeof wingParts> {
+  if (wingParts) return wingParts;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 48;
+  const g = c.getContext('2d')!;
+  g.beginPath();
+  g.ellipse(64, 24, 60, 20, 0, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(255, 242, 232, 0.6)';
+  g.fill();
+  g.lineWidth = 3;
+  g.strokeStyle = 'rgba(58, 31, 51, 0.95)';
+  g.stroke();
+  g.lineWidth = 1.5;
+  g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  for (const [y0, y1] of [[24, 14], [24, 26], [24, 36]]) {
+    g.beginPath();
+    g.moveTo(6, y0);
+    g.quadraticCurveTo(60, y1, 116, y1);
+    g.stroke();
+  }
+  g.beginPath();
+  g.ellipse(100, 24, 9, 7, 0, 0, Math.PI * 2);
+  g.fillStyle = '#e8336b';
+  g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // The wing grows out from x = 0 (its root, at the beetle's back).
+  const geo = new THREE.PlaneGeometry(2.8, 1).translate(1.4, 0, 0);
+  geo.userData.shared = true;
+  const opts = { map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide } as const;
+  const mat = new THREE.MeshBasicMaterial({ ...opts });
+  const ghost = new THREE.MeshBasicMaterial({ ...opts, opacity: 0.35 });
+  mat.userData.shared = ghost.userData.shared = true;
+  wingParts = { geo, mat, ghost };
+  return wingParts;
+}
+
+interface Stink {
+  group: THREE.Group;
+  x: number;
+  z: number;
+  age: number;
+}
+
+/**
+ * A big, chubby beetle of the desert, flying nose-up on small, fast-buzzing wings. It lobs stink
+ * globs at where you're heading (a red ring marks where each will land); each bursts into a cloud
+ * that hangs there for a few seconds. Inside one you're poisoned, and the poison keeps hurting for
+ * a couple of seconds after you get out.
+ */
+export class StinkBeetle extends Enemy {
+  readonly radius = 2.4 * BEETLE_SIZE;
+  readonly kind = 'drone';
+  readonly species = 'beetle';
+  readonly hitBottom = -1.8 * BEETLE_SIZE;
+  readonly hitTop = 2 * BEETLE_SIZE;
+  readonly aimHeight = 0;
+  private state: 'drift' | 'tell' = 'drift';
+  private timer = 1.5 + Math.random() * 2;
+  private readonly vel = new THREE.Vector2();
+  private readonly side = Math.random() < 0.5 ? 1 : -1;
+  private readonly body = new THREE.Group();
+  private readonly tail: THREE.Object3D;
+  private readonly wings: { pivot: THREE.Object3D; ghost: THREE.Object3D; phase: number; mirror: number }[] = [];
+  /** Clouds and the glob in flight live here, held still in the world while the beetle moves. */
+  private readonly fx = new THREE.Group();
+  private readonly stinks: Stink[] = [];
+  private glob: { mesh: THREE.Mesh; marker: THREE.Mesh; fromX: number; fromZ: number; fromY: number; x: number; z: number; t: number } | null = null;
+  private readonly puffGeo = new THREE.SphereGeometry(1, 8, 6);
+  private readonly stinkMat = glow('#b9cf3e', { transparent: true, opacity: 0.38, depthWrite: false }, 1);
+  private readonly stinkCore = glow('#e2f06a', { transparent: true, opacity: 0.45, depthWrite: false }, 1.2);
+  private readonly globMat = glow('#d6ee4a', {}, 1.6);
+  private readonly warnMat = glow('#ff3d3d', { transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }, 1.3);
+  private readonly node = glow(ENEMY_GLOW, {}, 1.3);
+  private readonly tmp = new THREE.Vector3();
+
+  constructor(hpMul = 1) {
+    super(BEETLE_HP * hpMul);
+    this.salvage = 6;
+    this.weight = 1.5;
+    this.dropChance = 0.35;
+    // Desert colours: a dusty rust shell with sandstone bands, a dark plum underside, crimson spikes.
+    const shellMat = this.mat('#b8603c');
+    const bandMat = this.mat('#d79a5e');
+    const plum = this.mat('#3a1f33');
+    const crimson = this.mat('#d22d5c');
+    // Built nose forward (-z); the whole body is then tilted nose-up.
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10), shellMat);
+    shell.scale.set(1.18, 1, 1.35);
+    shell.position.y = 0.25;
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8), plum);
+    belly.scale.set(1.05, 0.72, 1.2);
+    belly.position.set(0, -0.45, 0.05);
+    this.body.add(shell, belly);
+    // Shell segments: bands arching over the back.
+    for (const z of [-1.1, -0.35, 0.4, 1.15]) {
+      const r = 1.5 * Math.sqrt(Math.max(0.1, 1 - (z / (1.5 * 1.35)) ** 2));
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r * 1.03, 0.08, 5, 14, Math.PI), bandMat);
+      band.scale.set(1.18, 1, 1);
+      band.position.set(0, 0.25, z);
+      this.body.add(band);
+    }
+    // Crimson spikes along the back.
+    for (const [x, z, h] of [[0, -0.8, 0.8], [0, 0.1, 0.95], [0, 0.95, 0.75], [0.65, -0.3, 0.55], [-0.65, -0.3, 0.55]]) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.24, h, 6), crimson);
+      spike.position.set(x, 1.55 + h * 0.3 - Math.abs(x) * 0.35, z);
+      spike.rotation.set(z * 0.25, 0, -x * 0.5);
+      this.body.add(spike);
+    }
+    // Head: dark, tucked under the front of the shell, with pale eyes and little mandibles.
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), plum);
+    head.position.set(0, -0.25, -1.75);
+    this.body.add(head);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), this.mat('#efe4d6'));
+      eye.position.set(s * 0.32, -0.05, -2.35);
+      const jaw = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.45, 5), this.mat('#efe4d6'));
+      jaw.position.set(s * 0.15, -0.6, -2.3);
+      jaw.rotation.set(-2.4, 0, s * 0.3);
+      this.body.add(eye, jaw);
+    }
+    // Stubby legs tucked under the belly.
+    for (let i = 0; i < 4; i++) {
+      const leg = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.8, 6), plum);
+      leg.position.set((i % 2 ? 1 : -1) * 0.75, -1.05, -0.6 + Math.floor(i / 2) * 0.9);
+      leg.rotation.set(Math.PI, 0, (i % 2 ? -1 : 1) * 0.3);
+      this.body.add(leg);
+    }
+    // The tail, where the stink comes from: a crimson stinger curling down at the back.
+    const tail = new THREE.Group();
+    const sting = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.4, 7), crimson);
+    sting.rotation.x = Math.PI / 2 + 0.7;
+    sting.position.set(0, -0.35, 0.55);
+    tail.add(sting);
+    tail.position.set(0, -0.3, 1.6);
+    this.tail = tail;
+    this.body.add(tail);
+    // The Swarm has taken hold between the spikes.
+    infest(this.body, [[0.5, 1.35, 0.5, 0.35], [-0.5, 1.4, 0.65, 0.3]], this.mat(ENEMY_COLORS.armor), this.node);
+    this.body.rotation.x = BEETLE_TILT;
+    addOutlines(this.body);
+    // Small wings on its back that buzz too fast to see (a faint copy at the other end of each
+    // beat blurs them). One shared texture and geometry for every beetle.
+    const w = beetleWings();
+    for (const [z, len, y] of [[-0.45, 1, 1.78], [0.4, 0.8, 1.72]]) {
+      for (const mirror of [1, -1]) {
+        const make = (mat: THREE.Material) => {
+          const pivot = new THREE.Group();
+          const m = new THREE.Mesh(w.geo, mat);
+          m.scale.set(len, len, 1);
+          m.rotation.x = -Math.PI / 2; // lying flat, out to the side
+          m.userData.noHalo = true;
+          pivot.add(m);
+          pivot.position.set(mirror * 0.3, y, z);
+          pivot.scale.x = mirror;
+          this.body.add(pivot);
+          return pivot;
+        };
+        this.wings.push({ pivot: make(w.mat), ghost: make(w.ghost), phase: Math.random() * 6, mirror });
+      }
+    }
+    this.body.scale.setScalar(BEETLE_SIZE);
+    this.root.add(this.body);
+    this.fx.userData.keepSize = true; // the clouds are their real size
+    this.fx.userData.noOutline = true;
+    this.root.add(this.fx);
+  }
+
+  private wingBeat(): void {
+    for (const w of this.wings) {
+      // About 20 beats a second; the ghost shows the other end of the beat.
+      const a = Math.sin(this.time * 125 + w.phase);
+      w.pivot.rotation.z = 0.35 + a * 0.45;
+      w.ghost.rotation.z = 0.35 - a * 0.45;
+    }
+  }
+
+  private addStink(x: number, z: number): void {
+    if (this.stinks.length >= STINK_MAX) {
+      const old = this.stinks.shift()!;
+      this.fx.remove(old.group);
+    }
+    const group = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const puff = new THREE.Mesh(this.puffGeo, this.stinkMat);
+      const a = (i / 6) * Math.PI * 2;
+      puff.position.set(Math.cos(a) * STINK_RADIUS * 0.5, Math.sin(i * 1.7) * 0.8, Math.sin(a) * STINK_RADIUS * 0.5);
+      puff.scale.setScalar(STINK_RADIUS * (0.42 + (i % 2) * 0.1));
+      group.add(puff);
+    }
+    const core = new THREE.Mesh(this.puffGeo, this.stinkCore);
+    core.scale.setScalar(STINK_RADIUS * 0.4);
+    group.add(core);
+    group.traverse((o) => (o.userData.noOutline = o.userData.noHalo = true));
+    this.fx.add(group);
+    this.stinks.push({ group, x, z, age: 0 });
+  }
+
+  protected think({ ship, world, dt, onScreen, effects }: Ctx): void {
+    const p = this.root.position;
+    const s = ship.root.position;
+    const { dx, dz, dist } = this.distanceTo(ship);
+    this.timer -= dt;
+    this.wingBeat();
+    if (this.state === 'drift') {
+      // Lumber toward you, holding off a little and sliding sideways.
+      const nx = dist > 0.01 ? dx / dist : 0;
+      const nz = dist > 0.01 ? dz / dist : 0;
+      const radial = (dist - BEETLE_STANDOFF) * 0.5;
+      steer(this.vel, nx * radial - nz * this.side * 3, nz * radial + nx * this.side * 3, BEETLE_SPEED, 0.8, dt);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(dx, dz), 1.2 * dt);
+      this.body.scale.setScalar(BEETLE_SIZE * this.modelScale);
+      if (this.timer <= 0 && !this.glob && ship.alive && dist < GLOB_RANGE + 15 && onScreen(this)) {
+        this.state = 'tell';
+        this.timer = BEETLE_TELL;
+      }
+    } else {
+      // The tell: it hangs back, swells and pulses its tail, then throws.
+      steer(this.vel, 0, 0, BEETLE_SPEED, 4, dt);
+      this.root.rotation.y = approachAngle(this.root.rotation.y, facing(dx, dz), 3 * dt);
+      const k = 1 - this.timer / BEETLE_TELL;
+      this.body.scale.setScalar(BEETLE_SIZE * this.modelScale * (1 + k * 0.08));
+      this.tail.rotation.x = Math.sin(this.time * 30) * 0.25 * k;
+      if (this.timer <= 0) {
+        // Aim where you'll be in a moment, no farther than its range.
+        let tx = s.x + ship.velocity.x * 0.6;
+        let tz = s.z + ship.velocity.y * 0.6;
+        const ax = tx - p.x;
+        const az = tz - p.z;
+        const reach = Math.hypot(ax, az);
+        if (reach > GLOB_RANGE) {
+          tx = p.x + (ax / reach) * GLOB_RANGE;
+          tz = p.z + (az / reach) * GLOB_RANGE;
+        }
+        const mesh = new THREE.Mesh(this.puffGeo, this.globMat);
+        mesh.scale.setScalar(0.9);
+        const marker = new THREE.Mesh(new THREE.RingGeometry(STINK_RADIUS - 1.2, STINK_RADIUS, 28), this.warnMat);
+        marker.rotation.x = -Math.PI / 2;
+        mesh.userData.noOutline = marker.userData.noOutline = marker.userData.noHalo = true;
+        this.fx.add(mesh, marker);
+        this.glob = { mesh, marker, fromX: p.x, fromZ: p.z, fromY: p.y, x: tx, z: tz, t: 0 };
+        this.state = 'drift';
+        this.timer = BEETLE_REST + Math.random() * BEETLE_REST_EXTRA;
+        this.tail.rotation.x = 0;
+      }
+    }
+    p.x += this.vel.x * dt;
+    p.z += this.vel.y * dt;
+    p.y = flyY(world, p.x, p.z) + 1.2 + Math.sin(this.time * 2.2) * 0.35;
+
+    // The clouds and glob stay put in the world: undo the beetle's own turn and position.
+    this.fx.rotation.y = -this.root.rotation.y;
+    const cloudY = s.y - p.y; // at the ship's flying height
+    const g = this.glob;
+    if (g) {
+      g.t += dt / GLOB_FLIGHT;
+      const t = Math.min(1, g.t);
+      const x = g.fromX + (g.x - g.fromX) * t;
+      const z = g.fromZ + (g.z - g.fromZ) * t;
+      const y = g.fromY + (s.y - g.fromY) * t + Math.sin(t * Math.PI) * GLOB_ARC;
+      g.mesh.position.set(x - p.x, y - p.y, z - p.z);
+      g.marker.position.set(g.x - p.x, cloudY - 1.2, g.z - p.z);
+      this.warnMat.opacity = 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(this.time * 20));
+      if (t >= 1) {
+        this.fx.remove(g.mesh, g.marker);
+        g.marker.geometry.dispose();
+        this.glob = null;
+        this.addStink(g.x, g.z);
+        effects.explosion(this.tmp.set(g.x, s.y, g.z), 2, world.heightAt(g.x, g.z));
+      }
+    }
+    let inside = false;
+    for (let i = this.stinks.length - 1; i >= 0; i--) {
+      const c = this.stinks[i];
+      c.age += dt;
+      // Swell in, hang there churning, then thin out.
+      const grow = Math.min(1, c.age / 0.4);
+      const fade = Math.min(1, (STINK_LIFE - c.age) / 1);
+      c.group.position.set(c.x - p.x, cloudY, c.z - p.z);
+      c.group.rotation.y = c.age * 0.4;
+      c.group.scale.setScalar(0.4 + grow * 0.6);
+      c.group.visible = fade > 0;
+      if (grow >= 1 && fade > 0 && Math.hypot(s.x - c.x, s.z - c.z) < STINK_RADIUS * 0.9) inside = true;
+      if (c.age >= STINK_LIFE) {
+        this.fx.remove(c.group);
+        this.stinks.splice(i, 1);
+      }
+    }
+    if (this.stinks.length) {
+      const fadeAll = this.stinks.reduce((m, c) => Math.max(m, Math.min(1, (STINK_LIFE - c.age) / 1)), 0);
+      this.stinkMat.opacity = 0.38 * Math.max(0.3, fadeAll);
+    }
+    if (inside && ship.alive) ship.poison(POISON_TIME, POISON_DAMAGE);
+    // Green bubbles rising off a poisoned ship.
+    if (ship.alive && ship.poisonTime > 0 && Math.random() < dt * 6) {
+      effects.spark(this.tmp.set(s.x + (Math.random() - 0.5) * 2.5, s.y + 0.5, s.z + (Math.random() - 0.5) * 2.5), '#c6e84a', 1);
+    }
+    this.node.color.set(ENEMY_GLOW).multiplyScalar(GLOW * (0.8 + Math.sin(this.time * 3) * 0.3));
+  }
+}
+
 // ---------------------------------------------------------------- Sporecap (jungle)
 
 const SPORE_RANGE = 60;

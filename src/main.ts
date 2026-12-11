@@ -1095,6 +1095,7 @@ renderer.setAnimationLoop((now: number) => {
   const dashFill = ship.boostStock < dashMax && ship.stats.boostCooldown > 0 ? 1 - ship.boostCooldown / ship.stats.boostCooldown : 0;
   hud.setDashCharges(ship.boostStock, Math.max(0, Math.min(1, dashFill)), dashMax);
   hud.setArmor(ship.armor, ship.stats.maxArmor);
+  hud.setPoisoned(ship.poisonTime > 0);
   hud.setMissiles(ship.missiles, ship.missileRecharge, ship.stats.missileMax);
   hud.setLoadout(run.levels, run.stats, run.loadoutVersion);
   hud.setSalvage(run.salvage);

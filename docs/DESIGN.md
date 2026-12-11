@@ -215,7 +215,7 @@ creatures, the boss, the look, and how hard it is.
 | Enemy damage | ×1 | ×1.5 | ×3 |
 | Spawns | ×1.5 | ×2.5 | ×3 |
 | Wave enemies | drones 5 : swarmers 3 : Thornbloom 1 : Sporecap 1 (no Pulsars) | drones, swarmers, Vulture + 1 common type (not Pulsar) | drones, swarmers, Snow Owl (weight 4), Frost Drifter + 2 common types (not Pulsar): about 4 in 9 spawns are owls, 1 in 9 Drifters |
-| Native | Thornbloom, Sporecap (plants) | Carrion Vulture | Snow Owl, Frost Drifter |
+| Native | Thornbloom, Sporecap (plants) | Carrion Vulture, Stink Beetle | Snow Owl, Frost Drifter |
 | Boss | Jungle Titan | Sandworm | Frost Wyrm |
 | Enemy colours | orange `#fe8200` / red `#fe002f` | purple | crimson |
 | Look | green plateaus, purple canyon fog, palms, pink flowers | sandy mesas, cacti, basalt columns, lilac haze | snowfields, blue crevasses, pines, glow toned down |
@@ -288,7 +288,14 @@ trial), never replaced and never in waves. The jungle is the exception, with its
 - **Sandworm:** tunnels under a dust cloud and can only be hit above ground. Sweeping sand breath,
   quicksand sinkholes. It has a fixed ring arena with a canyon-free middle. Health 2700 (before planet
   scaling), and its attacks hit hard: emerge 44, breath 10 per tick, sinkhole 12.
-- A second native (Stingwing) is a liked candidate.
+- **Stink Beetle:** the desert's second native, a big, chubby beetle flying nose-up on small,
+  fast-buzzing wings (see-through panels with one shared drawn texture, plus a faint copy at the
+  other end of each beat as a blur). It lobs a stink glob at where you're heading (up to 40 away; a
+  red ring marks where it lands); each bursts into a cloud 10 across that hangs for 6 s (at most 3
+  per beetle). Inside a cloud you're **poisoned**: 2 damage every half second (before the planet's
+  multiplier), lasting 2.5 s after you leave. The armor bar turns green while poisoned; poison ticks
+  don't flash the screen. The clouds fence off ground, which fits "keep moving".
+- Stingwing remains a liked idea for a later native.
 
 ### Ice: read the battlefield (direction suggested, not final)
 - **Frost Drifter:** the ice planet's second native, a big slow blimp-like creature whose cone of
@@ -346,6 +353,7 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
 | Carrion Vulture | Desert native, air | Lane dive and a second pass. 100 health (2.5× its first 40) |
 | Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
+| Stink Beetle | Desert native, air | Big slow beetle (120 health). Throws a stink glob (red landing ring) every 4–5 s that becomes a 10-wide cloud for 6 s; inside, you're poisoned for 2 damage per 0.5 s, lasting 2.5 s after you leave |
 | Frost Drifter | Ice native, air | Huge slow gas bag (120 health, about 4× a drone). A red cone (45 long, 70° wide) warns for 1 s, turning slowly after you, then freezing mist fills it for 1.2 s without turning: 2 damage per 0.3 s tick and a 2 s chill (45% speed, the Wyrm's slow). Rests 4–5 s between sprays. Immune to Cryo |
 
 **Design rules for enemies**
@@ -909,3 +917,7 @@ Newest last. Each entry is what was decided and why.
   power-ups change (checked once a second as a backstop); far, hidden enemies skip their per-frame
   matrix updates. Nothing should look or play differently. Tree and station draw-cost cuts were
   considered and skipped for now.
+- **2026-12-11** New desert native: the Stink Beetle (stink clouds that poison you, with the poison
+  lasting 2.5 s after you leave). It joins desert patrol groups and Survive/Defend waves with an
+  even chance with the Vulture, which also gives patrol groups a second flyer when the mission's
+  extra type is the Shield Crawler.
