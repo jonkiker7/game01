@@ -765,7 +765,9 @@ const BEETLE_TELL = 0.6;
 const BEETLE_REST = 4;
 const BEETLE_REST_EXTRA = 1;
 /** Each stink cloud: how wide and how long it hangs there; at most this many per beetle. */
-const STINK_RADIUS = 10;
+const STINK_RADIUS = 20; // was 10
+/** The bigger clouds are flattened a little so they don't tower up over the ship. */
+const STINK_HEIGHT = 0.6;
 const STINK_LIFE = 6;
 const STINK_MAX = 3;
 /**
@@ -859,8 +861,8 @@ export class StinkBeetle extends Enemy {
     this.salvage = 6;
     this.weight = 1.5;
     this.dropChance = 0.35;
-    // Desert colours: a purple shell with lighter bands over a dark plum underside, a rust-brown
-    // head and legs, crimson spikes.
+    // Desert colours: a purple shell with lighter bands over a dark plum underside, a pink head
+    // (the spikes' colour), rust-brown legs, crimson-pink spikes.
     const shellMat = this.mat('#6a3570');
     const bandMat = this.mat('#9b62a3');
     const plum = this.mat('#3a1f33');
@@ -889,8 +891,8 @@ export class StinkBeetle extends Enemy {
       spike.rotation.set(z * 0.25, 0, -x * 0.5);
       this.body.add(spike);
     }
-    // Head: dark, tucked under the front of the shell, with pale eyes and little mandibles.
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), rust);
+    // Head: pink, tucked under the front of the shell, with pale eyes and little mandibles.
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), crimson);
     head.position.set(0, -0.25, -1.75);
     this.body.add(head);
     for (const s of [-1, 1]) {
@@ -967,11 +969,12 @@ export class StinkBeetle extends Enemy {
       const puff = new THREE.Mesh(this.puffGeo, this.stinkMat);
       const a = (i / 6) * Math.PI * 2;
       puff.position.set(Math.cos(a) * STINK_RADIUS * 0.5, Math.sin(i * 1.7) * 0.8, Math.sin(a) * STINK_RADIUS * 0.5);
-      puff.scale.setScalar(STINK_RADIUS * (0.42 + (i % 2) * 0.1));
+      const r = STINK_RADIUS * (0.42 + (i % 2) * 0.1);
+      puff.scale.set(r, r * STINK_HEIGHT, r);
       group.add(puff);
     }
     const core = new THREE.Mesh(this.puffGeo, this.stinkCore);
-    core.scale.setScalar(STINK_RADIUS * 0.4);
+    core.scale.set(STINK_RADIUS * 0.4, STINK_RADIUS * 0.4 * STINK_HEIGHT, STINK_RADIUS * 0.4);
     group.add(core);
     group.traverse((o) => (o.userData.noOutline = o.userData.noHalo = true));
     this.fx.add(group);
@@ -1077,7 +1080,7 @@ export class StinkBeetle extends Enemy {
         }
         const mesh = new THREE.Mesh(this.puffGeo, this.globMat);
         mesh.scale.setScalar(0.9);
-        const marker = new THREE.Mesh(new THREE.RingGeometry(STINK_RADIUS - 1.2, STINK_RADIUS, 28), this.warnMat);
+        const marker = new THREE.Mesh(new THREE.RingGeometry(STINK_RADIUS - 1.8, STINK_RADIUS, 40), this.warnMat);
         marker.rotation.x = -Math.PI / 2;
         mesh.userData.noOutline = marker.userData.noOutline = marker.userData.noHalo = true;
         this.fx.add(mesh, marker);

@@ -290,7 +290,7 @@ jungle is the exception: its two plants are its ground units, both in every miss
 - **Stink Beetle:** the desert's second native, a big, chubby beetle flying nose-up on small,
   fast-buzzing wings (see-through panels with one shared drawn texture, plus a faint copy at the
   other end of each beat as a blur). It lobs a stink glob at where you're heading (up to 40 away; a
-  red ring marks where it lands); each bursts into a cloud 10 across that hangs for 6 s (at most 3
+  red ring marks where it lands); each bursts into a cloud 40 across (radius 20) that hangs for 6 s (at most 3
   per beetle). Inside a cloud you're **poisoned**: 2 damage every half second (before the planet's
   multiplier), lasting 2.5 s after you leave. The armor bar turns green while poisoned; poison ticks
   don't flash the screen. The clouds fence off ground, which fits "keep moving".
@@ -351,7 +351,7 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 | Sporecap | Jungle native, rooted | Puffs 3 big spore clouds in a fan toward you, landing near, middle and far, which hang in the air for 5 s: space to fly around, not bullets |
 | Carrion Vulture | Desert native, air | Lane dive, then a second dive re-aimed at you: an 18-wide lane, just inside its wingtips, 22 damage (the red lane is exactly where it hits). 100 health (2.5× its first 40) |
 | Snow Owl | Ice native, air | Hidden, then reveal and feather fans |
-| Stink Beetle | Desert native, air | Big slow beetle (120 health). Throws a stink glob (red landing ring) every 4–5 s that becomes a 10-wide cloud for 6 s; inside, you're poisoned for 2 damage per 0.5 s, lasting 2.5 s after you leave |
+| Stink Beetle | Desert native, air | Big slow beetle (120 health). Throws a stink glob (red landing ring) every 4–5 s that becomes a 40-wide cloud for 6 s; inside, you're poisoned for 2 damage per 0.5 s, lasting 2.5 s after you leave |
 | Frost Drifter | Ice native, air | Huge slow gas bag (120 health, about 4× a drone). A red cone (45 long, 70° wide) warns for 1 s, turning slowly after you, then freezing mist fills it for 1.2 s without turning: 2 damage per 0.3 s tick and a 2 s chill (45% speed, the Wyrm's slow). Rests 4–5 s between sprays. Immune to Cryo |
 
 **Design rules for enemies**
@@ -962,3 +962,6 @@ Newest last. Each entry is what was decided and why.
   finds you again and dives at where you are then, with a fresh red lane for the same 0.6 s tell.
 - **2026-12-11** Control layout from the owner: GUN 1× (was 0.85×) at 35/41, inside the dash ring
   (unchanged, 0.85× at −23/−16). MSL, its pips and NOVA unchanged.
+- **2026-12-11** Stink Beetle: pink head (the spikes' colour; legs stay brown) and clouds twice as
+  big, radius 10 → 20 (40 across), flattened a little so they don't tower over the ship. The design
+  doc had said "10 across"; the radius was 10.
