@@ -948,8 +948,9 @@ export class Run {
     const p = this.d.ship.root.position;
     const cfg = patrolSettings(this.planet.id);
     const ramp = 1 + cfg.perMission * (level - 1);
-    const n = Math.max(cfg.minGroups, Math.round((this.flyableArea() / Math.max(500, cfg.zoneArea)) * ramp));
     const corridor = CORRIDOR_MISSIONS.includes(this.kind as MissionKind);
+    const zone = corridor && cfg.corridorZoneArea > 0 ? cfg.corridorZoneArea : cfg.zoneArea;
+    const n = Math.max(cfg.minGroups, Math.round((this.flyableArea() / Math.max(500, zone)) * ramp));
     if (types.length) this.d.enemies.spawnPatrols(n, types, { x: p.x, z: p.z }, cfg, corridor);
   }
 
@@ -1027,6 +1028,46 @@ export class Run {
     this.mission = null;
   }
 
+  /** Take a power-up (or weapon): record it, apply it, announce it. */
+  private applyUpgrade(u: Upgrade, isWeapon: boolean): void {
+    const { ship, hud } = this.d;
+    if (u.swap) u.swap.move(this.levels);
+    else this.levels.set(u.id, (this.levels.get(u.id) ?? 0) + 1);
+    this.takenNames.push(isWeapon ? `⚔ ${u.name}` : u.name);
+    u.apply(this.stats);
+    this.loadoutVersion++;
+    u.onTake?.({ heal: (n) => ship.heal(n) });
+    // Keep current values sensible after stat changes.
+    ship.armor = Math.min(ship.armor, this.stats.maxArmor);
+    hud.show(u.name.toUpperCase(), 1.6);
+    audio.play('powerUp');
+  }
+
+  /**
+   * Dev panel: power-ups without earning them. 'choose' and 'weapon' open the usual picker (the
+   * game pauses while it's open); 'random' gives `count` random power-ups straight away.
+   */
+  devPowerUps(kind: 'choose' | 'weapon' | 'random', count = 3): void {
+    if (this.phase === 'choosing') return;
+    if (kind === 'random') {
+      for (let i = 0; i < count; i++) {
+        const u = rollUpgrades(this.levels, this.stats, 1)[0];
+        if (u) this.applyUpgrade(u, false);
+      }
+      return;
+    }
+    const isWeapon = kind === 'weapon';
+    const options = isWeapon ? this.weaponOptions() : rollUpgrades(this.levels, this.stats);
+    if (!options.length) return;
+    this.d.setPaused(true);
+    this.d.releaseInput();
+    this.d.ui.chooseUpgrade(options, this.levels, (u) => {
+      this.applyUpgrade(u, isWeapon);
+      this.d.setPaused(false);
+      this.d.releaseInput();
+    }, isWeapon ? 'DEV · CHOOSE A WEAPON' : 'DEV · CHOOSE A POWER-UP');
+  }
+
   private collectReward(): void {
     const { ship, hud, arena, ui } = this.d;
     arena.hideReward();
@@ -1048,18 +1089,9 @@ export class Run {
         };
         const show = (opts: Upgrade[]) => ui.chooseUpgrade(opts, this.levels, take, title, this.rerollsLeft, reroll);
         const take = (u: Upgrade) => {
-          if (u.swap) u.swap.move(this.levels);
-          else this.levels.set(u.id, (this.levels.get(u.id) ?? 0) + 1);
-          this.takenNames.push(isWeapon ? `⚔ ${u.name}` : u.name);
-          u.apply(this.stats);
-          this.loadoutVersion++;
-          u.onTake?.({ heal: (n) => ship.heal(n) });
-          // Keep current values sensible after stat changes.
-          ship.armor = Math.min(ship.armor, this.stats.maxArmor);
+          this.applyUpgrade(u, isWeapon);
           this.d.setPaused(false);
           this.d.releaseInput();
-          hud.show(u.name.toUpperCase(), 1.6);
-          audio.play('powerUp');
           this.openGates();
         };
         show(options);
