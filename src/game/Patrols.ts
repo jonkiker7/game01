@@ -22,14 +22,17 @@ export const PATROL_LEASH = 70;
  * sitting and watching you without ever attacking).
  */
 export const PATROL_MAX_ENGAGED = Infinity;
-/** The loop around the nest: this far out, at this speed. */
-const LOOP_RADIUS = 25;
-const LOOP_SPEED = 8;
+/** The loop around the nest: 4 points about this far out, flown at this speed (a lap takes about 15 s). */
+const LOOP_RADIUS = 45;
+const LOOP_POINTS = 4;
+const LOOP_SPEED = 14;
+/** How far apart a group's members fly (a ring this wide), so they never stack on top of each other. */
+const FORMATION_RADIUS = 7;
 /** Flying home after giving up. */
 const RETURN_SPEED = 24;
-/** An empty nest refills after this long, once you're at least this far away. */
-export const PATROL_REFILL = 45;
-const REFILL_AWAY = 110;
+/** An empty nest refills after this long, once you're at least this far away (off screen). */
+export const PATROL_REFILL = 15;
+const REFILL_AWAY = 90;
 
 type State = 'patrol' | 'alert' | 'engaged' | 'return' | 'empty';
 
@@ -84,12 +87,20 @@ export class Patrols {
   add(nest: { x: number; z: number }, rand: () => number, inside: (x: number, z: number) => boolean): void {
     const loop: { x: number; z: number }[] = [];
     const start = rand() * Math.PI * 2;
-    for (let i = 0; i < 3; i++) {
-      const a = start + (i / 3) * Math.PI * 2 + (rand() - 0.5) * 0.8;
-      const r = LOOP_RADIUS * (0.55 + rand() * 0.45);
-      const x = nest.x + Math.cos(a) * r;
-      const z = nest.z + Math.sin(a) * r;
-      loop.push(inside(x, z) ? { x, z } : { ...nest });
+    for (let i = 0; i < LOOP_POINTS; i++) {
+      const a = start + (i / LOOP_POINTS) * Math.PI * 2 + (rand() - 0.5) * 0.6;
+      const r = LOOP_RADIUS * (0.7 + rand() * 0.3);
+      // As far out as fits inside the arena (narrow maps get a smaller loop there).
+      let pt = { ...nest };
+      for (const k of [1, 0.75, 0.5, 0.3]) {
+        const x = nest.x + Math.cos(a) * r * k;
+        const z = nest.z + Math.sin(a) * r * k;
+        if (inside(x, z)) {
+          pt = { x, z };
+          break;
+        }
+      }
+      loop.push(pt);
     }
     const g: Group = { nest, loop, anchor: { ...loop[0] }, leg: 1, members: [], slots: new Map(), health: new Map(), state: 'patrol', emptyFor: 0 };
     this.fill(g, rand);
@@ -101,8 +112,8 @@ export class Patrols {
     g.slots.clear();
     g.health.clear();
     g.members.forEach((e, i) => {
-      const a = (i / Math.max(1, g.members.length)) * Math.PI * 2 + rand();
-      const r = g.members.length > 1 ? 3 + rand() * 3 : 0;
+      const a = (i / Math.max(1, g.members.length)) * Math.PI * 2 + rand() * 0.4;
+      const r = g.members.length > 1 ? FORMATION_RADIUS : 0;
       g.slots.set(e, { x: Math.cos(a) * r, z: Math.sin(a) * r });
       g.health.set(e, e.healthLeft);
       e.held = true;
