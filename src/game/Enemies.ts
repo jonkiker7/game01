@@ -16,7 +16,7 @@ import { mulberry32, wrapAngle } from './math';
 import type { Mortars } from './Mortars';
 import type { EnemyShots } from './Projectiles';
 import { HOVER_HEIGHT, type Ship } from './Ship';
-import { fewer, TUNING } from './Tuning';
+import { fewer, type PatrolSettings, TUNING } from './Tuning';
 import type { World } from './World';
 
 import { type Boss, type BossId, createBoss, setDroneFactory } from './Bosses';
@@ -276,8 +276,6 @@ const SLEEPER_CLEAR = 85;
 const SLEEPER_SPACING = 28;
 /** Swarmers come in packs of this many (before TUNING.enemies.count). */
 const SWARMER_PACK = 5;
-/** Patrol nests stay at least this far apart. */
-const PATROL_SPACING = 40;
 /** These keep their own health when enemies are toughened (TUNING.enemies.health). */
 const UNTOUGHENED: Species[] = ['boss', 'bosspart', 'fortress', 'pylon', 'mine'];
 /** Hives (towers) stand at least this far apart. */
@@ -368,6 +366,7 @@ export class EnemyManager {
   /** Patrol groups (the desert's missions, on trial): see Patrols.ts. */
   readonly patrols: Patrols;
   private patrolTypes: Species[] = [];
+  private patrolCfg: PatrolSettings | null = null;
   private readonly tmp = new THREE.Vector3();
   private readonly tmp2 = new THREE.Vector3();
   /** Enemies further than this from the ship are hidden (grows when the camera pulls back). */
@@ -503,12 +502,14 @@ export class EnemyManager {
   }
 
   /**
-   * Patrol groups across the arena (see Patrols.ts): `count` nests picked from the flying kinds
-   * in `species` (a swarmer pick is a pack, others 1–2), kept apart and clear of `avoid`.
-   * Walkers in `species` wait asleep instead. Returns the number of groups placed.
+   * Patrol groups across the arena (see Patrols.ts): `count` nests, each group mixing the flying
+   * kinds in `species` as `cfg` says, kept apart and clear of `avoid` (where you arrive). Walkers
+   * in `species` wait asleep instead. Returns the number of groups placed.
    */
-  spawnPatrols(count: number, species: Species[], avoid: { x: number; z: number }): number {
+  spawnPatrols(count: number, species: Species[], avoid: { x: number; z: number }, cfg: PatrolSettings, corridor: boolean): number {
     const a = this.arena;
+    this.patrols.configure(cfg, corridor);
+    this.patrolCfg = cfg;
     this.patrolTypes = patrolKinds(species, FLYING_SPECIES);
     if (!this.patrolTypes.length) return 0;
     const inside = (x: number, z: number) => (a.inside ? a.inside(x, z, 10) : Math.hypot(x - a.x, z - a.z) < a.r - 10);
@@ -517,8 +518,8 @@ export class EnemyManager {
       const x = a.x + (this.rand() * 2 - 1) * a.r;
       const z = a.z + (this.rand() * 2 - 1) * a.r;
       if (!inside(x, z)) continue;
-      if (Math.hypot(x - avoid.x, z - avoid.z) < SLEEPER_CLEAR) continue;
-      if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < PATROL_SPACING)) continue;
+      if (Math.hypot(x - avoid.x, z - avoid.z) < cfg.arriveClear) continue;
+      if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < cfg.nestSpacing)) continue;
       placed.push({ x, z });
       this.patrols.add({ x, z }, this.rand, inside);
     }
@@ -529,14 +530,20 @@ export class EnemyManager {
 
   /** One patrol group's members at (x, z). */
   private spawnPatrolGroup(x: number, z: number): Enemy[] {
-    // Two different kinds where there's a choice (a mixed group); a swarmer pick is a pair.
-    const pool = [...new Set(this.patrolTypes)];
-    const first = this.patrolTypes[Math.floor(Math.random() * this.patrolTypes.length)];
-    const rest = this.patrolTypes.filter((t) => t !== first);
-    const second = rest.length ? rest[Math.floor(Math.random() * rest.length)] : pool[0];
+    // Different kinds where there's a choice (a mixed group), each picked by the waves' weights.
+    const c = this.patrolCfg;
+    const want = Math.max(1, Math.round(c?.kindsPerGroup ?? 2));
+    const kinds: Species[] = [];
+    let options = [...this.patrolTypes];
+    for (let i = 0; i < want; i++) {
+      if (!options.length) options = [...this.patrolTypes]; // fewer kinds than wanted: repeat
+      const k = options[Math.floor(Math.random() * options.length)];
+      kinds.push(k);
+      options = options.filter((t) => t !== k);
+    }
     const out: Enemy[] = [];
-    for (const kind of [first, second]) {
-      const n = kind === 'swarmer' ? 2 : 1;
+    for (const kind of kinds) {
+      const n = Math.max(1, Math.round(kind === 'swarmer' ? (c?.swarmersPerKind ?? 2) : (c?.perKind ?? 1)));
       for (let i = 0; i < n; i++) {
         const e = createEnemy(kind, this.hpMul);
         e.planted = true;

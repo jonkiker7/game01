@@ -251,7 +251,9 @@ trial), never replaced and never in waves. The jungle is the exception, with its
 - **Pulsars are its one tower type, always there:** 3 placed at the start on the corridor maps, 5 on
   the others, and never replaced (they don't come in waves). The owner wanted at least one tower
   type on every desert map, without breaking "keep moving".
-- **Patrol groups (trial since 2026-12-11), instead of waves** on Rescue, Escort, Sabotage, Hold,
+- **Patrol groups (trial since 2026-12-11; every number below is per planet in `TUNING.patrolsJungle`,
+  `patrolsDesert`, `patrolsIce` in `src/game/Tuning.ts` and the dev panel's Gameplay → Patrols; only
+  the desert has them on), instead of waves** on Rescue, Escort, Sabotage, Hold,
   Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 6,000 square units
   of flyable map (3,000 before the enemy-count trial), at least 3, and 7.5% more per mission number.
   A group mixes two different kinds where it can (a swarmer pick is a pair), so 2–4 enemies;
@@ -870,3 +872,7 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-11** Desert patrols: longer, faster loops (45 out, 14/s; groups sat still and stacked),
   mixed groups of two kinds (one-kind groups were obvious), zone 4,500 → 6,000 sq units to keep the
   total about the same, and refills after 15 s (was 45) once you're 90+ away.
+- **2026-12-11** Patrol settings moved into TUNING, one set per planet (on/off, zone size, groups,
+  kinds and enemies per group, loop, attack range, leash, a separate corridor-map leash, attack limit,
+  refill), editable live in the dev panel and included in Copy settings. Only the desert has them on;
+  turning them on for the ice planet also drops its waiting-enemy crowd.

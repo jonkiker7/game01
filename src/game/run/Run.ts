@@ -13,7 +13,7 @@ import { CORRIDOR_MISSIONS, createMission, DroneSquad, type Mission, type Missio
 import { type ArenaVisual, type Gate, REWARD_STYLE, type Reward } from './Arena';
 import type { RunUI } from './RunUI';
 import { audio } from '../../audio/Audio';
-import { TUNING } from '../Tuning';
+import { patrolSettings, TUNING } from '../Tuning';
 import { defaultStats, PRIMARY_NAMES, rollUpgrades, rollWeapons, SECONDARY_NAMES, type Stats, type Upgrade, UPGRADES } from './Upgrades';
 
 /**
@@ -154,14 +154,7 @@ const GARDEN_WARMUP = [1, 3];
 const START_PULSARS = { corridor: 3, open: 5 };
 /** Enemies already waiting on desert maps: one per this many square units (a swarmer pick is a pack). */
 const DESERT_SLEEPER_AREA = 6000;
-/**
- * Patrol groups (trial on the desert): its missions where you travel the map get groups that
- * patrol their own patch, one per this many square units of flyable map (before the enemy-count
- * trial halves it), instead of waves. Survive and Defend keep their waves (they're about enemies
- * coming at you).
- */
-const PATROL_AREA = 3000;
-const PATROL_MIN = 3;
+/** Missions where you travel the map: patrol groups instead of waves on planets with them on (TUNING.patrols…). Survive and Defend keep waves (they're about enemies coming at you). */
 const PATROL_KINDS: EncounterKind[] = ['outpost', 'rescue', 'escort', 'sabotage', 'hold', 'cargo'];
 /** The ice planet starts busier than the desert: waiting enemies (picked like the waves, so mostly Snow
  *  Owls), one per this many square units, and at least this many (both before the enemy-count trial). */
@@ -589,7 +582,7 @@ export class Run {
     // plants are); the ice planet's are thick with Snow Owls.
     const weights = this.planet.waveWeights ?? {};
     const waveTypes: Species[] = types.flatMap((t) => Array<Species>(weights[t] ?? 1).fill(t));
-    const patrol = this.planet.id === 'desert' && PATROL_KINDS.includes(this.kind);
+    const patrol = patrolSettings(this.planet.id).enabled && PATROL_KINDS.includes(this.kind);
     const waves = (max: number, interval: number) => (patrol ? null : { types: waveTypes, max: Math.round(max * more), interval: interval / more });
     this.boss = null;
     if (this.kind === 'relays') {
@@ -632,7 +625,7 @@ export class Run {
     if (this.planet.id !== 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus') this.placePulsars();
     if (patrol) this.spawnPatrols(waveTypes, level);
     else if (this.planet.id === 'desert' && this.kind !== 'boss' && this.kind !== 'bonus') this.populateDesert(types);
-    if (this.planet.id === 'ice' && this.kind !== 'boss' && this.kind !== 'bonus' && waveTypes.length) {
+    if (!patrol && this.planet.id === 'ice' && this.kind !== 'boss' && this.kind !== 'bonus' && waveTypes.length) {
       // Enemies already waiting all over the map (weighted like the waves, so mostly Snow Owls).
       const p = this.d.ship.root.position;
       const n = Math.max(ICE_SLEEPERS_MIN, Math.round(this.flyableArea() / ICE_SLEEPER_AREA));
@@ -929,9 +922,11 @@ export class Run {
   /** Patrol groups across the map, in proportion to its size (more in later missions). */
   private spawnPatrols(types: Species[], level: number): void {
     const p = this.d.ship.root.position;
-    const ramp = 1 + 0.075 * (level - 1);
-    const n = Math.max(PATROL_MIN, Math.round((this.flyableArea() / PATROL_AREA) * ramp * TUNING.enemies.count));
-    if (types.length) this.d.enemies.spawnPatrols(n, types, { x: p.x, z: p.z });
+    const cfg = patrolSettings(this.planet.id);
+    const ramp = 1 + cfg.perMission * (level - 1);
+    const n = Math.max(cfg.minGroups, Math.round((this.flyableArea() / Math.max(500, cfg.zoneArea)) * ramp));
+    const corridor = CORRIDOR_MISSIONS.includes(this.kind as MissionKind);
+    if (types.length) this.d.enemies.spawnPatrols(n, types, { x: p.x, z: p.z }, cfg, corridor);
   }
 
   private populateDesert(types: Species[]): void {

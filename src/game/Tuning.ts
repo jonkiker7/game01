@@ -2,6 +2,37 @@
  * Gameplay numbers that the dev panel (`?dev`) can change while you play. Edit the defaults
  * here to make a change permanent.
  */
+/**
+ * Patrol groups (see Patrols.ts): on a planet where they're on, its travel missions (Rescue, Escort,
+ * Sabotage, Hold, Cargo, Destroy the Hive) have groups that patrol their own patch of the map
+ * instead of waves. Every planet starts from these and overrides what differs (in TUNING below).
+ * Distances are in map units (the screen is about 150 across); the counts are final (the
+ * enemy-count trial doesn't halve them again).
+ */
+const PATROL_BASE = {
+  enabled: false, // patrol groups instead of waves on this planet's travel missions
+  zoneArea: 6000, // square units of flyable map per group
+  minGroups: 3, // never fewer than this many groups
+  perMission: 0.075, // more groups per mission number (0.075 = +7.5% each)
+  kindsPerGroup: 2, // different enemy kinds in each group (where the mission has that many)
+  perKind: 1, // enemies of each kind in a group
+  swarmersPerKind: 2, // a swarmer pick brings this many
+  nestSpacing: 40, // group homes stay at least this far apart
+  arriveClear: 85, // and at least this far from where you arrive
+  loopRadius: 45, // the patrol loop reaches about this far from home
+  loopPoints: 4, // corners of the loop
+  loopSpeed: 14, // patrol flying speed (units per second)
+  formation: 7, // how far apart a group's members fly
+  attackRange: 45, // a group attacks when you come this close (or shoot one)
+  leash: 70, // it gives up once you're this far from its home
+  corridorLeash: 70, // the same on the narrow corridor maps (Cargo, Escort)
+  maxAttackingGroups: 0, // groups attacking at once (0 = no limit)
+  returnSpeed: 24, // flying home after giving up
+  refill: 15, // seconds before a wiped-out group comes back
+  refillAway: 90, // ...only while you're at least this far from its home
+};
+export type PatrolSettings = typeof PATROL_BASE;
+
 export const TUNING = {
   /**
    * Every enemy (not bosses or mission objectives), trialled 2026-12-09: half as many, twice the
@@ -63,7 +94,16 @@ export const TUNING = {
     restMin: 2.4, // seconds between dives: restMin to restMin + restExtra
     restExtra: 2,
   },
+  /** Patrol groups for each planet (PATROL_BASE above, with each planet's own changes). */
+  patrolsJungle: { ...PATROL_BASE },
+  patrolsDesert: { ...PATROL_BASE, enabled: true },
+  patrolsIce: { ...PATROL_BASE },
 };
+
+/** A planet's patrol settings. */
+export function patrolSettings(planet: 'jungle' | 'desert' | 'ice'): PatrolSettings {
+  return planet === 'desert' ? TUNING.patrolsDesert : planet === 'ice' ? TUNING.patrolsIce : TUNING.patrolsJungle;
+}
 
 /** `n` enemies scaled by TUNING.enemies.count (never fewer than 1 when there were some). */
 export function fewer(n: number): number {

@@ -1,39 +1,16 @@
 import type { Enemy, Species } from './EnemyBase';
 import { approachAngle } from './math';
 import { HOVER_HEIGHT, type Ship } from './Ship';
+import type { PatrolSettings } from './Tuning';
 import type { World } from './World';
 
 /**
- * Patrol groups (trial on the desert): instead of a steady trickle of waves, a mission's enemies
- * live in groups spread across the map in proportion to its size. Each group has a home (its
- * nest) and flies a slow loop around it until it notices you. Then it chases you, but only so far
- * from home (the leash) before giving up and flying back. Only a couple of groups attack at once;
- * others that notice you hold back until a slot frees up. A wiped-out nest stays empty for a while,
- * then refills only while you're far away.
+ * Patrol groups: instead of a steady trickle of waves, a mission's enemies live in groups spread
+ * across the map in proportion to its size. Each group has a home (its nest) and flies a loop
+ * around it until you come close or shoot one. Then it chases you, but only so far from home (the
+ * leash) before giving up and flying back. A wiped-out nest refills after a while, only while
+ * you're far away. Every number is per planet, in TUNING (Tuning.ts) and the dev panel.
  */
-
-/** Notices you inside this distance of any member. */
-export const PATROL_NOTICE = 45;
-/** Gives up the chase once you're this far from its nest. */
-export const PATROL_LEASH = 70;
-/**
- * Groups attacking you at once; the rest hold back until a slot frees. No limit for now: every
- * group that notices you attacks, and the leash keeps the chase local (a limit of 2 left groups
- * sitting and watching you without ever attacking).
- */
-export const PATROL_MAX_ENGAGED = Infinity;
-/** The loop around the nest: 4 points about this far out, flown at this speed (a lap takes about 15 s). */
-const LOOP_RADIUS = 45;
-const LOOP_POINTS = 4;
-const LOOP_SPEED = 14;
-/** How far apart a group's members fly (a ring this wide), so they never stack on top of each other. */
-const FORMATION_RADIUS = 7;
-/** Flying home after giving up. */
-const RETURN_SPEED = 24;
-/** An empty nest refills after this long, once you're at least this far away (off screen). */
-export const PATROL_REFILL = 15;
-const REFILL_AWAY = 90;
-
 type State = 'patrol' | 'alert' | 'engaged' | 'return' | 'empty';
 
 interface Group {
@@ -54,6 +31,10 @@ interface Group {
 export class Patrols {
   private groups: Group[] = [];
   private stopped = false;
+  /** This mission's settings (the planet's, read live so the dev panel's changes apply at once). */
+  private cfg: PatrolSettings | null = null;
+  /** A narrow corridor map (its own leash). */
+  private corridor = false;
 
   constructor(
     private readonly world: World,
@@ -78,6 +59,12 @@ export class Patrols {
     this.stopped = false;
   }
 
+  /** Use these settings for this mission's groups. */
+  configure(cfg: PatrolSettings, corridor: boolean): void {
+    this.cfg = cfg;
+    this.corridor = corridor;
+  }
+
   /** No more refills (the mission is over). */
   stop(): void {
     this.stopped = true;
@@ -85,11 +72,14 @@ export class Patrols {
 
   /** A new group at this nest, with a loop of points around it that stay inside the arena. */
   add(nest: { x: number; z: number }, rand: () => number, inside: (x: number, z: number) => boolean): void {
+    const c = this.cfg;
+    if (!c) return;
     const loop: { x: number; z: number }[] = [];
+    const points = Math.max(2, Math.round(c.loopPoints));
     const start = rand() * Math.PI * 2;
-    for (let i = 0; i < LOOP_POINTS; i++) {
-      const a = start + (i / LOOP_POINTS) * Math.PI * 2 + (rand() - 0.5) * 0.6;
-      const r = LOOP_RADIUS * (0.7 + rand() * 0.3);
+    for (let i = 0; i < points; i++) {
+      const a = start + (i / points) * Math.PI * 2 + (rand() - 0.5) * 0.6;
+      const r = c.loopRadius * (0.7 + rand() * 0.3);
       // As far out as fits inside the arena (narrow maps get a smaller loop there).
       let pt = { ...nest };
       for (const k of [1, 0.75, 0.5, 0.3]) {
@@ -113,7 +103,7 @@ export class Patrols {
     g.health.clear();
     g.members.forEach((e, i) => {
       const a = (i / Math.max(1, g.members.length)) * Math.PI * 2 + rand() * 0.4;
-      const r = g.members.length > 1 ? FORMATION_RADIUS : 0;
+      const r = g.members.length > 1 ? (this.cfg?.formation ?? 7) : 0;
       g.slots.set(e, { x: Math.cos(a) * r, z: Math.sin(a) * r });
       g.health.set(e, e.healthLeft);
       e.held = true;
@@ -125,10 +115,17 @@ export class Patrols {
   }
 
   update(dt: number, ship: Ship): void {
+    const c = this.cfg;
+    if (!c || !this.groups.length) return;
     const s = ship.root.position;
+    const leash = this.corridor ? c.corridorLeash : c.leash;
+    const maxEngaged = c.maxAttackingGroups > 0 ? c.maxAttackingGroups : Infinity;
     let engaged = 0;
     for (const g of this.groups) {
-      g.members = g.members.filter((e) => e.alive);
+      // Drop the dead (in place: no new list every frame).
+      let k = 0;
+      for (const e of g.members) if (e.alive) g.members[k++] = e;
+      g.members.length = k;
       if (g.members.length === 0 && g.state !== 'empty') {
         g.state = 'empty';
         g.emptyFor = 0;
@@ -138,7 +135,7 @@ export class Patrols {
     for (const g of this.groups) {
       if (g.state === 'empty') {
         g.emptyFor += dt;
-        if (!this.stopped && g.emptyFor > PATROL_REFILL && Math.hypot(s.x - g.nest.x, s.z - g.nest.z) > REFILL_AWAY) this.fill(g);
+        if (!this.stopped && g.emptyFor > c.refill && Math.hypot(s.x - g.nest.x, s.z - g.nest.z) > c.refillAway) this.fill(g);
         continue;
       }
       // Shot? It fights back, whatever the limit.
@@ -148,19 +145,19 @@ export class Patrols {
         if (h < (g.health.get(e) ?? 1) - 1e-6) shot = true;
         g.health.set(e, h);
       }
-      const near = ship.alive && g.members.some((e) => Math.hypot(e.root.position.x - s.x, e.root.position.z - s.z) < PATROL_NOTICE);
+      const near = ship.alive && g.members.some((e) => Math.hypot(e.root.position.x - s.x, e.root.position.z - s.z) < c.attackRange);
       const fromNest = Math.hypot(s.x - g.nest.x, s.z - g.nest.z);
       if (g.state === 'engaged') {
-        if (!ship.alive || fromNest > PATROL_LEASH) {
+        if (!ship.alive || fromNest > leash) {
           // Leash: give up and fly home.
           g.state = 'return';
           engaged--;
         }
-      } else if (shot && ship.alive && fromNest <= PATROL_LEASH) {
+      } else if (shot && ship.alive && fromNest <= leash) {
         g.state = 'engaged';
         engaged++;
       } else if (g.state === 'patrol' || g.state === 'alert') {
-        if (near && engaged < PATROL_MAX_ENGAGED) {
+        if (near && engaged < maxEngaged) {
           g.state = 'engaged';
           engaged++;
         } else if (near) g.state = 'alert';
@@ -174,7 +171,7 @@ export class Patrols {
         const dx = t.x - g.anchor.x;
         const dz = t.z - g.anchor.z;
         const d = Math.hypot(dx, dz);
-        const step = LOOP_SPEED * dt;
+        const step = c.loopSpeed * dt;
         if (d <= step) {
           g.anchor = { ...t };
           g.leg = (g.leg + 1) % g.loop.length;
@@ -187,7 +184,7 @@ export class Patrols {
       for (const e of g.members) {
         if (e.frozen > 0) continue;
         const slot = g.slots.get(e) ?? { x: 0, z: 0 };
-        const speed = g.state === 'return' ? RETURN_SPEED : LOOP_SPEED * 1.6;
+        const speed = g.state === 'return' ? c.returnSpeed : c.loopSpeed * 1.6;
         const d = this.move(e, g.anchor.x + slot.x, g.anchor.z + slot.z, speed, dt);
         if (d > 6) home = false;
         // Waiting its turn: watch you.

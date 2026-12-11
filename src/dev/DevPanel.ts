@@ -1,6 +1,6 @@
 import GUI from 'lil-gui';
 import type { ShadowMode, SunShadows } from '../game/Shadows';
-import { TUNING } from '../game/Tuning';
+import { type PatrolSettings, TUNING } from '../game/Tuning';
 import { sameValue } from '../game/Choices';
 import { CAMERA_DISTANCE } from '../game/CameraRig';
 import { type PlanetLook, PLANET_LOOK_DEFAULTS, PLANET_LOOKS } from '../game/PlanetLook';
@@ -248,6 +248,37 @@ export function openDevPanel(h: DevHooks): void {
   swarm.add(TUNING.swarmers, 'diveSpeed', 10, 120, 1).name('dive speed').onChange(changed);
   swarm.add(TUNING.swarmers, 'damage', 0, 30, 1).name('damage').onChange(changed);
   swarm.add(TUNING.swarmers, 'restMin', 0.2, 6, 0.1).name('rest between dives s').onChange(changed);
+  // Patrol groups, one folder per planet (new groups pick up the loop and group settings; the
+  // rest apply at once).
+  const patrolF = play.addFolder('Patrols');
+  patrolF.close();
+  const PATROL_CONTROLS: [keyof PatrolSettings, string, number, number, number][] = [
+    ['zoneArea', 'sq units per group', 1000, 20000, 250],
+    ['minGroups', 'fewest groups', 0, 20, 1],
+    ['perMission', 'more per mission (0.075 = 7.5%)', 0, 0.5, 0.005],
+    ['kindsPerGroup', 'enemy kinds per group', 1, 4, 1],
+    ['perKind', 'enemies of each kind', 1, 5, 1],
+    ['swarmersPerKind', 'swarmers per swarmer pick', 1, 8, 1],
+    ['nestSpacing', 'homes at least this far apart', 10, 150, 5],
+    ['arriveClear', 'homes this far from arrival', 0, 200, 5],
+    ['loopRadius', 'loop size (from home)', 5, 120, 1],
+    ['loopPoints', 'loop corners', 2, 8, 1],
+    ['loopSpeed', 'patrol speed', 1, 60, 1],
+    ['formation', 'members spaced', 0, 30, 0.5],
+    ['attackRange', 'attacks within', 10, 150, 1],
+    ['leash', 'leash (from home)', 20, 250, 5],
+    ['corridorLeash', 'leash on corridor maps', 20, 250, 5],
+    ['maxAttackingGroups', 'groups attacking at once (0 = any)', 0, 10, 1],
+    ['returnSpeed', 'flying home speed', 5, 80, 1],
+    ['refill', 'refill after s', 0, 180, 1],
+    ['refillAway', 'refill only when this far', 0, 250, 5],
+  ];
+  for (const [label, settings] of [['Jungle', TUNING.patrolsJungle], ['Desert', TUNING.patrolsDesert], ['Ice', TUNING.patrolsIce]] as const) {
+    const f = patrolF.addFolder(label);
+    f.close();
+    f.add(settings, 'enabled').name('patrols on (next mission)').onChange(changed);
+    for (const [key, name, min, max, step] of PATROL_CONTROLS) f.add(settings, key, min, max, step).name(name).onChange(changed);
+  }
 
   const skip = gui.addFolder('Skip to');
   skip.add({ desert: () => h.skipTo('desert') }, 'desert').name('🏜 Start of the desert');
