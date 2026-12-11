@@ -251,7 +251,18 @@ trial), never replaced and never in waves. The jungle is the exception, with its
 - **Pulsars are its one tower type, always there:** 3 placed at the start on the corridor maps, 5 on
   the others, and never replaced (they don't come in waves). The owner wanted at least one tower
   type on every desert map, without breaking "keep moving".
-- **Enemies waiting at the start:** about one per 6,000 square units (2–9; a swarmer pick is a pack of 5),
+- **Patrol groups (trial since 2026-12-11), instead of waves** on Rescue, Escort, Sabotage, Hold,
+  Cargo and Destroy the Hive. Enemy numbers follow the map's size: one group per 4,500 square units
+  of flyable map (2,250 before the enemy-count trial), at least 3, and 7.5% more per mission number.
+  A group is 1–2 enemies, or a swarmer pack of 3; walkers (Crawlers) wait asleep instead.
+  - Each group has a nest (40+ apart, 85+ from where you arrive) and slowly loops around it within
+    about 25 units.
+  - It notices you within 60 units, or when you shoot one. Only 2 groups attack at once; others that
+    notice you hold back and watch until a slot frees (shooting one makes it fight anyway).
+  - Leash: it gives up once you're 100 units from its nest and flies home.
+  - A wiped-out nest refills after 45 s, only while you're 110+ units away.
+  - Survive and Defend keep waves (they're about enemies coming at you), plus the waiting enemies below.
+- **Enemies waiting at the start (Survive and Defend):** about one per 6,000 square units (2–9; a swarmer pick is a pack of 5),
   from this mission's wave types, spread around the arena at least 85 units from where you arrive.
   They hover asleep until you come within 75 (about the screen's edge) or shoot one, don't hold up
   waves, and aren't replaced.
@@ -847,3 +858,7 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-11** New ice native, the Frost Drifter: a huge slow gas bag that sprays freezing mist in a
   45-unit, 70° cone after a 1 s red warning (chills you to 45% speed for 2 s). The owner wanted a
   second ice enemy alongside the owls, with an attack like the Sandworm's breath.
+- **2026-12-11** Desert trial: patrol groups instead of waves on its travel missions. Enemy numbers
+  scale with the map's size, groups loop around a nest, notice you within 60, attack at most 2 groups
+  at once, give up 100 from home and refill 45 s after being wiped out. The owner found levels
+  swinging between empty and too dense; if it works, it can spread to the other planets.

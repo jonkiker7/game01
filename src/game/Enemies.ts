@@ -24,6 +24,7 @@ import { castShadows } from './Shadows';
 import { Crawler, Lancer, Mine, MineLayer, Pulsar, Sniper, Swarmer } from './EnemyTypes';
 import { FrostDrifter, SnowOwl, Sporecap, Thornbloom, Vulture } from './Natives';
 import { resistFor } from './run/Elements';
+import { patrolKinds, Patrols } from './Patrols';
 
 export { Enemy, type Species } from './EnemyBase';
 /**
@@ -275,6 +276,8 @@ const SLEEPER_CLEAR = 85;
 const SLEEPER_SPACING = 28;
 /** Swarmers come in packs of this many (before TUNING.enemies.count). */
 const SWARMER_PACK = 5;
+/** Patrol nests stay at least this far apart. */
+const PATROL_SPACING = 40;
 /** These keep their own health when enemies are toughened (TUNING.enemies.health). */
 const UNTOUGHENED: Species[] = ['boss', 'bosspart', 'fortress', 'pylon', 'mine'];
 /** Hives (towers) stand at least this far apart. */
@@ -362,6 +365,9 @@ export class EnemyManager {
   private readonly rand = mulberry32(99);
   /** Enemies waiting asleep on the map (see spawnSleepers). */
   private readonly sleepers = new Set<Enemy>();
+  /** Patrol groups (the desert's missions, on trial): see Patrols.ts. */
+  readonly patrols: Patrols;
+  private patrolTypes: Species[] = [];
   private readonly tmp = new THREE.Vector3();
   private readonly tmp2 = new THREE.Vector3();
   /** Enemies further than this from the ship are hidden (grows when the camera pulls back). */
@@ -379,7 +385,9 @@ export class EnemyManager {
     private readonly scene: THREE.Scene,
     private readonly world: World,
     private readonly effects: Effects,
-  ) {}
+  ) {
+    this.patrols = new Patrols(world, (x, z) => this.spawnPatrolGroup(x, z));
+  }
 
   get turretsLeft(): number {
     let n = 0;
@@ -406,6 +414,7 @@ export class EnemyManager {
   /** Stop drone arrivals (e.g. once an encounter is won). */
   stopDrones(): void {
     this.drones = null;
+    this.patrols.stop();
   }
 
   /** Remove every enemy instantly, with no effects (between arenas / new run). */
@@ -413,6 +422,7 @@ export class EnemyManager {
     for (const e of this.enemies) this.scene.remove(e.root);
     this.enemies.length = 0;
     this.sleepers.clear();
+    this.patrols.clear();
     this.drones = null;
     ROOTED_ATTACKS.busy.length = 0;
   }
@@ -493,6 +503,45 @@ export class EnemyManager {
   }
 
   /**
+   * Patrol groups across the arena (see Patrols.ts): `count` nests picked from the flying kinds
+   * in `species` (a swarmer pick is a pack, others 1–2), kept apart and clear of `avoid`.
+   * Walkers in `species` wait asleep instead. Returns the number of groups placed.
+   */
+  spawnPatrols(count: number, species: Species[], avoid: { x: number; z: number }): number {
+    const a = this.arena;
+    this.patrolTypes = patrolKinds(species, FLYING_SPECIES);
+    if (!this.patrolTypes.length) return 0;
+    const inside = (x: number, z: number) => (a.inside ? a.inside(x, z, 10) : Math.hypot(x - a.x, z - a.z) < a.r - 10);
+    const placed: { x: number; z: number }[] = [];
+    for (let tries = 0; tries < count * 40 && placed.length < count; tries++) {
+      const x = a.x + (this.rand() * 2 - 1) * a.r;
+      const z = a.z + (this.rand() * 2 - 1) * a.r;
+      if (!inside(x, z)) continue;
+      if (Math.hypot(x - avoid.x, z - avoid.z) < SLEEPER_CLEAR) continue;
+      if (placed.some((q) => Math.hypot(x - q.x, z - q.z) < PATROL_SPACING)) continue;
+      placed.push({ x, z });
+      this.patrols.add({ x, z }, this.rand, inside);
+    }
+    const walkers = species.filter((t) => !FLYING_SPECIES.includes(t));
+    if (walkers.length) this.spawnSleepers(Math.max(2, Math.round(placed.length * 0.4)), walkers, avoid);
+    return placed.length;
+  }
+
+  /** One patrol group's members at (x, z). */
+  private spawnPatrolGroup(x: number, z: number): Enemy[] {
+    const kind = this.patrolTypes[Math.floor(Math.random() * this.patrolTypes.length)];
+    const n = kind === 'swarmer' ? fewer(SWARMER_PACK) : Math.random() < 0.5 ? 1 : 2;
+    const out: Enemy[] = [];
+    for (let i = 0; i < n; i++) {
+      const e = createEnemy(kind, this.hpMul);
+      e.planted = true;
+      this.register(e, x + (n > 1 ? (Math.random() - 0.5) * 8 : 0), z + (n > 1 ? (Math.random() - 0.5) * 8 : 0));
+      out.push(e);
+    }
+    return out;
+  }
+
+  /**
    * Whether a planted enemy at (x, z) would stand clear of tree canopies, checked where it will
    * really stand (register moves ground enemies onto the nearest rock top, off canyon edges).
    */
@@ -564,6 +613,7 @@ export class EnemyManager {
       this.navTimer = 0.5;
       this.world.nav.setTarget(sp.x, sp.z);
     }
+    this.patrols.update(dt, ship);
     for (const e of this.enemies) {
       const d = Math.hypot(e.root.position.x - sp.x, e.root.position.z - sp.z);
       const far = d > this.cullDistance;
