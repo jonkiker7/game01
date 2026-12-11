@@ -13,11 +13,15 @@ import type { World } from './World';
  */
 
 /** Notices you inside this distance of any member. */
-export const PATROL_NOTICE = 60;
+export const PATROL_NOTICE = 45;
 /** Gives up the chase once you're this far from its nest. */
-export const PATROL_LEASH = 100;
-/** Groups attacking you at once; the rest hold back until a slot frees. */
-export const PATROL_MAX_ENGAGED = 2;
+export const PATROL_LEASH = 70;
+/**
+ * Groups attacking you at once; the rest hold back until a slot frees. No limit for now: every
+ * group that notices you attacks, and the leash keeps the chase local (a limit of 2 left groups
+ * sitting and watching you without ever attacking).
+ */
+export const PATROL_MAX_ENGAGED = Infinity;
 /** The loop around the nest: this far out, at this speed. */
 const LOOP_RADIUS = 25;
 const LOOP_SPEED = 8;

@@ -257,9 +257,10 @@ trial), never replaced and never in waves. The jungle is the exception, with its
   A group is 1–2 enemies, or a swarmer pack of 3; walkers (Crawlers) wait asleep instead.
   - Each group has a nest (40+ apart, 85+ from where you arrive) and slowly loops around it within
     about 25 units.
-  - It notices you within 60 units, or when you shoot one. Only 2 groups attack at once; others that
-    notice you hold back and watch until a slot frees (shooting one makes it fight anyway).
-  - Leash: it gives up once you're 100 units from its nest and flies home.
+  - It attacks when you come within 45 units, or when you shoot one. There's no limit on how many
+    groups attack at once (a limit of 2 left groups sitting and watching you without attacking).
+  - Leash: it gives up once you're 70 units from its nest and flies home. The short leash is what
+    keeps fights local: with 100, crossing the middle of Rescue pulled in up to 7 groups.
   - A wiped-out nest refills after 45 s, only while you're 110+ units away.
   - Survive and Defend keep waves (they're about enemies coming at you), plus the waiting enemies below.
 - **Enemies waiting at the start (Survive and Defend):** about one per 6,000 square units (2–9; a swarmer pick is a pack of 5),
@@ -862,3 +863,5 @@ Newest last. Each entry is what was decided and why.
   scale with the map's size, groups loop around a nest, notice you within 60, attack at most 2 groups
   at once, give up 100 from home and refill 45 s after being wiped out. The owner found levels
   swinging between empty and too dense; if it works, it can spread to the other planets.
+- **2026-12-11** Desert patrols: no limit on groups attacking at once (groups waiting for a slot sat
+  and stared without attacking); attack range 60 → 45 and leash 100 → 70 to keep fights local.
