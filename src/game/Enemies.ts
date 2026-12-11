@@ -517,11 +517,10 @@ export class EnemyManager {
 
   /**
    * Patrol groups across the arena (see Patrols.ts): `count` nests, each group mixing the flying
-   * kinds in `species` as `cfg` says, kept apart and clear of `avoid` (where you arrive). Walkers
-   * in `species` (Shield Crawlers) are towers instead: `walkers` of them placed like the jungle's
-   * plants, each walking only within `cfg.crawlerTether` of its spot. Returns the number of groups.
+   * kinds in `species` as `cfg` says, kept apart and clear of `avoid` (where you arrive). Only
+   * flyers patrol. Returns the number of groups.
    */
-  spawnPatrols(count: number, species: Species[], avoid: { x: number; z: number }, cfg: PatrolSettings, corridor: boolean, walkers: number): number {
+  spawnPatrols(count: number, species: Species[], avoid: { x: number; z: number }, cfg: PatrolSettings, corridor: boolean): number {
     const a = this.arena;
     this.patrols.configure(cfg, corridor);
     this.patrolCfg = cfg;
@@ -537,14 +536,17 @@ export class EnemyManager {
       placed.push({ x, z });
       this.patrols.add({ x, z }, this.rand, inside);
     }
-    // Only Crawlers: the jungle's plants already have their garden.
-    const walking = [...new Set(species.filter((t) => t === 'crawler'))];
-    if (walking.length && walkers > 0) {
-      const before = this.enemies.length;
-      this.spawnGarden(walkers, walking, avoid, [], cfg.arriveClear, cfg.nestSpacing);
-      for (const e of this.enemies.slice(before)) if (e instanceof Crawler) e.tether(cfg.crawlerTether);
-    }
     return placed.length;
+  }
+
+  /**
+   * A mission's ground units (Pulsars or Shield Crawlers), placed at the start like the jungle's
+   * plants and never replaced. Crawlers only walk within `tether` of their spot.
+   */
+  spawnGround(count: number, species: Species, avoid: { x: number; z: number }, keepClear: { x: number; z: number; r: number }[], tether: number): void {
+    const before = this.enemies.length;
+    this.spawnGarden(count, [species], avoid, keepClear, 60, 40);
+    for (const e of this.enemies.slice(before)) if (e instanceof Crawler) e.tether(tether);
   }
 
   /** One patrol group's members at (x, z). */

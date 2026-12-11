@@ -46,6 +46,11 @@ interface PlanetSpec {
   moreNatives?: Species[];
   /** The planet's own enemies, on top of the constants (each planet plays differently). */
   pool: Species[];
+  /**
+   * Ground units: each mission picks one of these and places a few at the start, like towers
+   * (never replaced, never in waves or patrol groups). The jungle has none: its plants are its garden.
+   */
+  ground?: Species[];
   /** How many more enemies the waves bring, × the jungle's (more at once, arriving faster). */
   spawn: number;
   /** Enemy colours, picked to stand out against the planet. */
@@ -67,15 +72,16 @@ const JUNGLE_WAVES: Partial<Record<Species, number>> = { drone: 5, swarmer: 3, t
 /** The ice planet's Snow Owls turn up 4× as often as each other type. */
 const ICE_WAVES: Partial<Record<Species, number>> = { owl: 4, drifter: 1 };
 /**
- * The default for planets other than the jungle: the rest of the common enemies, minus Pulsars. A
- * planet's Pulsars are only the few placed at the start (they never come in waves).
+ * Planets other than the jungle: each mission adds one flyer from these to its natives...
  */
-const COMMON_POOL: Species[] = ZONE_SPECIES.filter((s) => !CONSTANT_SPECIES.includes(s) && s !== 'pulsar');
+const FLYER_POOL: Species[] = ['lancer', 'sniper', 'minelayer'];
+/** ...and one ground unit from these, placed at the start like towers (see PlanetSpec.ground). */
+const GROUND_POOL: Species[] = ['pulsar', 'crawler'];
 
 export const PLANETS: PlanetSpec[] = [
   { id: 'jungle', name: 'JUNGLE PLANET', warmups: 3, missions: 4, armor: 1, power: 1, waveWeights: JUNGLE_WAVES, types: 1, spawn: 1.5, palette: 'orange', boss: 'titan', native: 'thornbloom', pool: JUNGLE_POOL },
-  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', moreNatives: ['beetle'], pool: COMMON_POOL },
-  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 3, power: 3, waveWeights: ICE_WAVES, types: 2, spawn: 3, palette: 'crimson', boss: 'wyrm', native: 'owl', moreNatives: ['drifter'], pool: COMMON_POOL },
+  { id: 'desert', name: 'DESERT PLANET', warmups: 0, missions: 5, armor: 1.5, power: 1.5, types: 1, spawn: 2.5, palette: 'purple', boss: 'worm', native: 'vulture', moreNatives: ['beetle'], pool: FLYER_POOL, ground: GROUND_POOL },
+  { id: 'ice', name: 'ICE PLANET', warmups: 0, missions: 5, armor: 3, power: 3, waveWeights: ICE_WAVES, types: 1, spawn: 3, palette: 'crimson', boss: 'wyrm', native: 'owl', moreNatives: ['drifter'], pool: FLYER_POOL, ground: GROUND_POOL },
 ];
 type StageKind = 'warmup' | 'mission' | 'boss' | 'bonus';
 interface Stage {
@@ -151,7 +157,7 @@ const GARDEN_MAX = 30;
 /** Warm-ups get just a few plants (this many, picked at random), however big the arena. */
 const GARDEN_WARMUP = [1, 3];
 /** Pulsars on every planet but the jungle, placed at the start and never replaced: this many on corridor maps, and elsewhere. */
-const START_PULSARS = { corridor: 3, open: 5 };
+const START_GROUND = { corridor: 3, open: 5 };
 /** Enemies already waiting on desert maps: one per this many square units (a swarmer pick is a pack). */
 const DESERT_SLEEPER_AREA = 6000;
 /** Missions where you travel the map: patrol groups instead of waves on planets with them on (TUNING.patrols…). Survive and Defend keep waves (they're about enemies coming at you). */
@@ -263,6 +269,8 @@ export class Run {
   private lastRoundKind: EncounterKind | null = null;
   /** This zone's enemy types (more on later planets). */
   pair: Species[] = [];
+  /** This mission's ground unit (Pulsars or Crawlers), placed at the start; null on the jungle. */
+  ground: Species | null = null;
   /** The boss, during the final round. */
   boss: Boss | null = null;
   /** Warm-up drones (see SQUAD_WARMUPS). */
@@ -577,7 +585,12 @@ export class Run {
     // This planet's enemy colours, and how hard they hit.
     setEnemyPalette(this.planet.palette);
     this.d.ship.incomingMul = warmup ? this.hard : power;
-    const types = (this.pair = this.kind === 'boss' || warmup ? [] : this.pickPair(this.planet.types));
+    const picked = (this.pair = this.kind === 'boss' || warmup ? [] : this.pickPair(this.planet.types));
+    // One ground unit per mission (a forced ?enemies= list can name it), placed at the start.
+    const groundPool = this.planet.ground ?? [];
+    const groundForced = picked.find((t) => groundPool.includes(t));
+    this.ground = groundPool.length && this.kind !== 'boss' && this.kind !== 'bonus' ? (groundForced ?? groundPool[Math.floor(Math.random() * groundPool.length)]) : null;
+    const types = picked.filter((t) => !groundPool.includes(t));
     // Objective towers are kept well away from where you arrive (about 3/4 of the screen).
     const away = { x: this.d.ship.root.position.x, z: this.d.ship.root.position.z, r: 75 };
     // This planet's waves: `spawn` × as many at once, arriving `spawn` × as often.
@@ -632,7 +645,7 @@ export class Run {
     }
     // No garden in the very first mission of a sortie: it has to be easy.
     if (this.planet.id === 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus' && !this.stage.first) this.plantGarden(warmup);
-    if (this.planet.id !== 'jungle' && this.kind !== 'boss' && this.kind !== 'bonus') this.placePulsars();
+    if (this.ground) this.placeGround(this.ground);
     if (patrol) this.spawnPatrols(patrolTypes, level);
     else if (this.planet.id === 'desert' && this.kind !== 'boss' && this.kind !== 'bonus') this.populateDesert(types);
     if (!patrol && this.planet.id === 'ice' && this.kind !== 'boss' && this.kind !== 'bonus' && waveTypes.length) {
@@ -920,12 +933,13 @@ export class Run {
    * The tower rule for every planet but the jungle: a few Pulsars placed at the start, never
    * replaced (they never come in waves).
    */
-  private placePulsars(): void {
+  /** This mission's ground units (Pulsars or tethered Crawlers): a few at the start, never replaced. */
+  private placeGround(species: Species): void {
     const p = this.d.ship.root.position;
     const corridor = CORRIDOR_MISSIONS.includes(this.kind as MissionKind);
     const keepClear = this.kind === 'defend' ? [{ x: this.center.x, z: this.center.y, r: 24 }] : [];
-    const pulsars = corridor ? START_PULSARS.corridor : START_PULSARS.open;
-    this.d.enemies.spawnGarden(pulsars, ['pulsar'], { x: p.x, z: p.z }, keepClear, 60, 40);
+    const count = corridor ? START_GROUND.corridor : START_GROUND.open;
+    this.d.enemies.spawnGround(count, species, { x: p.x, z: p.z }, keepClear, patrolSettings(this.planet.id).crawlerTether);
   }
 
   /** The desert's map at the start: some of this mission's enemies already waiting around the arena (asleep until you come near). */
@@ -936,8 +950,7 @@ export class Run {
     const ramp = 1 + cfg.perMission * (level - 1);
     const n = Math.max(cfg.minGroups, Math.round((this.flyableArea() / Math.max(500, cfg.zoneArea)) * ramp));
     const corridor = CORRIDOR_MISSIONS.includes(this.kind as MissionKind);
-    const walkers = Math.max(2, Math.round(this.flyableArea() / Math.max(500, cfg.crawlerArea)));
-    if (types.length) this.d.enemies.spawnPatrols(n, types, { x: p.x, z: p.z }, cfg, corridor, walkers);
+    if (types.length) this.d.enemies.spawnPatrols(n, types, { x: p.x, z: p.z }, cfg, corridor);
   }
 
   private populateDesert(types: Species[]): void {
