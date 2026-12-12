@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { claimRootedAttack, type Ctx, Enemy, ENEMY_COLORS, ENEMY_GLOW } from './EnemyBase';
 import { TUNING } from './Tuning';
 import { addOutlines, GLOW, glow } from './materials';
-import { muzzleFlashMesh, RAIL_LOOK, showFlash } from './GunFx';
+import { muzzleFlashMesh, RAIL_LOOK, showFixedFlash } from './GunFx';
 import { approachAngle } from './math';
 import { HOVER_HEIGHT } from './Ship';
 import type { World } from './World';
@@ -174,7 +174,7 @@ export class Lancer extends Enemy {
   private readonly noseMat = glow(ENEMY_GLOW, {}, 1.2);
   /** The charge glow at the nose: only shown while it charges. */
   private readonly lens: THREE.Mesh;
-  /** The Rail Lance's muzzle flash, flickering at the nose while the beam fires. */
+  /** The Rail Lance's muzzle flash (always its red plasma colours), flickering at the nose while the beam fires. */
   private readonly muzzle = muzzleFlashMesh();
   private flashTimer = 0;
   private readonly tmp = new THREE.Vector3();
@@ -324,7 +324,7 @@ export class Lancer extends Enemy {
     if (this.state === 'fire') {
       this.flashTimer -= dt;
       if (this.flashTimer <= 0) {
-        showFlash(this.muzzle, RAIL_LOOK);
+        showFixedFlash(this.muzzle, RAIL_LOOK, 'plasma'); // always red, whatever the player's element
         this.muzzle.scale.multiplyScalar(LANCER_FLASH_SIZE);
         this.flashTimer = 0.06;
       }
