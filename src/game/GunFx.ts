@@ -357,6 +357,36 @@ export function showFlash(mesh: THREE.Mesh, look: WeaponLook = GUN_LOOK): void {
   mesh.visible = true;
 }
 
+/** Flash materials that keep one element's colours, whatever the player's guns use. */
+const fixedFlashMats = new Map<string, THREE.ShaderMaterial>();
+
+/**
+ * Like `showFlash`, but always in `element`'s colours (for enemies, e.g. the Lancer's red flash):
+ * its material isn't recoloured when the player picks up an element.
+ */
+export function showFixedFlash(mesh: THREE.Mesh, look: WeaponLook, element: FxElement): void {
+  showFlash(mesh, look);
+  const url = element === 'fire' ? look.sheet : look.sheet.replace(/\.png$/, `_${element}.png`);
+  let mat = fixedFlashMats.get(url);
+  if (!mat) {
+    const sheet = sheetTexture(url);
+    mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: sheet.tex }, boost: { value: CORE_BOOST }, nudge: { value: 0 } },
+      vertexShader: FLAT_VERT,
+      fragmentShader: FRAG,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      side: THREE.DoubleSide,
+    });
+    mat.userData.noHalo = true;
+    mat.userData.shared = true;
+    sheet.users.push(mat);
+    fixedFlashMats.set(url, mat);
+  }
+  mesh.material = mat;
+}
+
 // ---------------------------------------------------------------------------- hit sparks
 
 const SPRITE_VERT = /* glsl */ `
