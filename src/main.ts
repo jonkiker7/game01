@@ -873,8 +873,13 @@ function updateGun(dt: number): void {
  * Boost charges (Armory): every boost and barrel roll sends out a ring that freezes, burns or
  * zaps the enemies around the ship. Bosses are only chilled (frozen solid would stall them).
  */
-/** Boost charge rings: nearly as big as the Nova (26), so they actually catch enemies. */
-const BURST_RADIUS = 22;
+/** Boost charge rings: a bit bigger than the Nova (26), so they actually catch enemies. */
+const BURST_RADIUS = 27.5;
+/**
+ * What a burst hits each enemy for: half a fully charged missile (scaled by missile damage
+ * upgrades), since landing dashes is harder than shooting.
+ */
+const BURST_DAMAGE = 60;
 const BURST_COLORS = { frost: '#8fe6ff', flame: '#ff8a3d', arc: '#9fb8ff' } as const;
 const burstPos = new THREE.Vector3();
 function fireBoostCharge(): void {
@@ -890,7 +895,7 @@ function fireBoostCharge(): void {
       burstPos.copy(t.root.position);
       burstPos.y = p.y;
       effects.lightning(p, burstPos, BURST_COLORS.arc);
-      combat.hit(t, 20 + 12 * (lv - 1), 'arc');
+      combat.hit(t, (BURST_DAMAGE + 15 * (lv - 1)) * st.missileDamageMul, 'arc');
     }
     effects.burst(p, radius, BURST_COLORS.arc);
   } else {
@@ -901,7 +906,7 @@ function fireBoostCharge(): void {
         if (boss) e.chill(2, lv);
         else e.freeze(1.2 + 0.6 * (lv - 1), lv);
       } else e.ignite(8 + 5 * (lv - 1), 3, lv);
-      combat.hit(e, 4, 'burst');
+      combat.hit(e, BURST_DAMAGE * st.missileDamageMul, 'burst');
     });
     effects.burst(p, radius, BURST_COLORS[st.boostCharge]);
   }

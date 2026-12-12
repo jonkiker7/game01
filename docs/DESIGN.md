@@ -448,7 +448,9 @@ How that works is undecided.
   rather than offering to switch back. The options are:
   - primary: Scatter Cannon or Rail Lance;
   - secondary: Cluster Bomb or Swarm Rockets;
-  - boost charges: Frost, Flame or Arc Burst, released on every boost and roll, nearly Nova-sized.
+  - boost charges: Frost, Flame or Arc Burst, released on every dash: a 27.5 ring (Arc reaches 44)
+    that hits each enemy for 60 (half a full missile, × missile damage upgrades; Arc +15 per level),
+    plus its freeze or burn.
 - **Rewards and gates:** a power-up, a weapon, +Armor (+10% maximum armor for the sortie, then a heal
   of 30% of it) or salvage.
 
@@ -985,3 +987,6 @@ Newest last. Each entry is what was decided and why.
   the player's element colour.
 - **2026-12-12** Enemy wander and spacing: free-flying enemies now wander a little at random (8 u/s)
   and push apart (5 units edge to edge), so chasers don't stack in one spot. Never during an attack.
+- **2026-12-12** Boost charges stronger: radius 22 → 27.5 (+25%; Arc's reach 35 → 44) and 60 damage
+  per enemy (was 4 for Frost and Flame, 20 for Arc), scaled by missile damage upgrades. They're harder
+  to land than the gun, so they should hit harder.
