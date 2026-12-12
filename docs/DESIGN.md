@@ -395,7 +395,7 @@ How that works is undecided.
 - Defend the Generator
 - Escort the Convoy (left-to-right corridor)
 - Sabotage the Fortress (pylons, then the fortress)
-- Hold the Zones
+- Hold the Zones (3 zones, radius 18; stay inside for 8 s to capture each)
 - Deliver the Cargo (corridor; capacity depends on the ship)
 
 **Boss**, then **Bonus Round**.
@@ -994,3 +994,5 @@ Newest last. Each entry is what was decided and why.
   to land than the gun, so they should hit harder.
 - **2026-12-12** Every enemy 10% stronger: 1.1× health (bosses too; not objectives or mines) and
   1.1× damage to the player. The owner felt balance was good and wanted a slight bump.
+- **2026-12-12** Hold the Zones: zones are 50% bigger (radius 12 → 18). The owner found it much harder
+  to complete than the other missions.

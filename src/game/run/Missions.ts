@@ -1136,7 +1136,7 @@ class Sabotage extends Mission {
 // ---- Hold the zones
 
 const CAPTURE_TIME = 8;
-const ZONE_R = 12;
+const ZONE_R = 18; // 50% bigger than the original 12, so zones are easier to hold
 
 class Hold extends Mission {
   readonly kind = 'hold';
