@@ -49,6 +49,16 @@ export const TUNING = {
     towerHealth: 0.75, // hives and rooted plants (Thornbloom, Sporecap, Pulsar): × this on top
     healDrops: 0.5, // × each enemy's chance to drop a healing orb (upgrades' bonus unchanged)
   },
+  /**
+   * Enemy movement while they chase you (free flight, not mid-attack): a gentle random wander on
+   * top of their usual moves, and flyers pushing apart so they don't stack in one spot.
+   */
+  drift: {
+    wander: 8, // speed of the random wander (units per second; 0 = off)
+    turn: 1, // how often the wander changes direction (× ; higher = twitchier)
+    spacing: 5, // flyers keep at least this far apart, edge to edge (0 = off)
+    push: 18, // how fast they push apart when closer than that
+  },
   ship: {
     maxSpeed: 52, // units per second at full stick
     boostSpeed: 160,

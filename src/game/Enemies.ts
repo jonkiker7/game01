@@ -154,6 +154,11 @@ export class Turret extends Enemy {
 
 /** Flying drone: closes in, circles you, and fires quick bursts. */
 export class Drone extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return true;
+  }
+
   readonly radius: number;
   readonly kind = 'drone';
   readonly species = 'drone';
@@ -361,6 +366,38 @@ export interface ArenaBounds {
  * what to spawn: turret towers placed in the arena, and drones that keep arriving from its edge.
  */
 export class EnemyManager {
+  /** Reused each frame: the flyers that may be pushed apart. */
+  private readonly drifting: Enemy[] = [];
+
+  /** Flyers flying freely push apart, so they don't stack up in one spot. */
+  private spreadOut(dt: number): void {
+    const D = TUNING.drift;
+    if (D.spacing <= 0 || D.push <= 0) return;
+    const list = this.drifting;
+    list.length = 0;
+    for (const e of this.enemies) if (e.drifts && !this.sleepers.has(e) && e.root.visible) list.push(e);
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i].root.position;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j].root.position;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const min = list[i].radius + list[j].radius + D.spacing;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= min * min) continue;
+        const d = Math.sqrt(d2);
+        const nx = d > 0.01 ? dx / d : Math.cos(i + j);
+        const nz = d > 0.01 ? dz / d : Math.sin(i + j);
+        // Harder the closer they are; each takes half.
+        const step = Math.min(min - d, D.push * (1 - d / min) * dt) * 0.5;
+        a.x -= nx * step;
+        a.z -= nz * step;
+        b.x += nx * step;
+        b.z += nz * step;
+      }
+    }
+  }
+
   readonly enemies: Enemy[] = [];
   onKill?: (kind: Enemy['kind'], pos: THREE.Vector3, enemy: Enemy) => void;
 
@@ -658,6 +695,7 @@ export class EnemyManager {
       }
       if (e.alive && (!far || (e.kind !== 'turret' && !e.rooted))) e.update(ctx);
     }
+    this.spreadOut(dt);
     // Remove destroyed enemies.
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TUNING } from './Tuning';
 import type { Resist } from './run/Elements';
 import type { Effects } from './Effects';
 import { glow, rimToon } from './materials';
@@ -97,6 +98,19 @@ export abstract class Enemy implements Hittable {
   /** How much of a wave's enemy budget this takes (a swarm bug is a fraction, mines are free). */
   weight = 1;
   /** Whether aim assist and missile lock-on may pick this enemy (a shielded boss core says no). */
+  /** Override: true while it flies freely (chasing, circling), so it may wander and be pushed apart. */
+  protected get canDrift(): boolean {
+    return false;
+  }
+
+  /** Whether it wanders and is pushed apart from other flyers right now. */
+  get drifts(): boolean {
+    return this.alive && !this.held && this.frozen <= 0 && this.canDrift;
+  }
+
+  /** Random phases for its wander, so no two enemies meander alike. */
+  private readonly wanderSeed = [Math.random() * Math.PI * 2, Math.random() * 10, Math.random() * 10, 0.8 + Math.random() * 0.5];
+
   get aimable(): boolean {
     return true;
   }
@@ -235,6 +249,16 @@ export abstract class Enemy implements Hittable {
     // Frozen enemies don't act; chilled ones act at a slower pace.
     if (this.frozen > 0 || this.held) return;
     this.think(this.chilled > 0 ? { ...ctx, dt: dt * 0.55 } : ctx);
+    // A gentle random wander on top of its own moves (a smooth, never-repeating heading).
+    const D = TUNING.drift;
+    if (D.wander > 0 && this.drifts) {
+      const [base, s1, s2, f] = this.wanderSeed;
+      const t = this.time * D.turn * f;
+      const a = base + Math.sin(t * 0.7 + s1) * 2.4 + Math.sin(t * 1.3 + s2) * 1.6;
+      const w = D.wander * (this.chilled > 0 ? 0.55 : 1) * dt;
+      this.root.position.x += Math.cos(a) * w;
+      this.root.position.z += Math.sin(a) * w;
+    }
   }
 
   protected abstract think(ctx: Ctx): void;
