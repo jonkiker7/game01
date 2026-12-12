@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { claimRootedAttack, type Ctx, Enemy, ENEMY_COLORS, ENEMY_GLOW } from './EnemyBase';
 import { TUNING } from './Tuning';
 import { addOutlines, GLOW, glow } from './materials';
+import { muzzleFlashMesh, RAIL_LOOK, showFlash } from './GunFx';
 import { approachAngle } from './math';
 import { HOVER_HEIGHT } from './Ship';
 import type { World } from './World';
@@ -141,6 +142,8 @@ const BEAM_BEFORE = (10 * Math.PI) / 180; // starts this far to one side of youâ
 const BEAM_PAST = (20 * Math.PI) / 180; // â€¦and sweeps this far past you
 /** How close (beyond the beam's half width) the ship's middle has to be to count as touching. */
 const SHIP_HALF = 1.2;
+/** The muzzle flash's size, as a share of the player's Rail Lance flash. */
+const LANCER_FLASH_SIZE = 0.8;
 
 export class Lancer extends Enemy {
   readonly radius = 2;
@@ -169,6 +172,11 @@ export class Lancer extends Enemy {
   private readonly glowMat = glow('#ff2a2a', { transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }, 2);
   private readonly guideMat = glow('#ff3d3d', { transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }, 1.4);
   private readonly noseMat = glow(ENEMY_GLOW, {}, 1.2);
+  /** The charge glow at the nose: only shown while it charges. */
+  private readonly lens: THREE.Mesh;
+  /** The Rail Lance's muzzle flash, flickering at the nose while the beam fires. */
+  private readonly muzzle = muzzleFlashMesh();
+  private flashTimer = 0;
   private readonly tmp = new THREE.Vector3();
 
   constructor(hpMul = 1) {
@@ -189,10 +197,13 @@ export class Lancer extends Enemy {
     }
     const tail = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), glow(ENEMY_GLOW, {}, 2));
     tail.position.z = 2.4;
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), this.noseMat);
+    const lens = (this.lens = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), this.noseMat));
     lens.position.z = -3.4;
     lens.userData.noOutline = true;
-    this.body.add(nose, hull, tail, lens);
+    lens.visible = false;
+    this.muzzle.position.set(0, 0.3, -3.4);
+    this.muzzle.userData.noOutline = true;
+    this.body.add(nose, hull, tail, lens, this.muzzle);
     this.root.add(this.body);
     // The beam (and the charge's guide line) lie along local -Z from the nose, scaled to length.
     // They keep their real size however big the Lancer is drawn.
@@ -303,8 +314,21 @@ export class Lancer extends Enemy {
         this.beam.visible = false;
       }
     }
-    const hot = this.state === 'charge' ? 1.2 + 2.4 * (1 - this.timer / BEAM_CHARGE) : this.state === 'fire' ? 3 : 1.2;
-    this.noseMat.color.set('#ff3d3d').multiplyScalar(GLOW * hot);
+    // Nose: a glow that grows while it charges, then the Rail Lance's muzzle flash while it fires.
+    this.lens.visible = this.state === 'charge';
+    if (this.lens.visible) {
+      const k = THREE.MathUtils.clamp(1 - this.timer / BEAM_CHARGE, 0, 1);
+      this.lens.scale.setScalar(0.4 + k * 0.9);
+      this.noseMat.color.set('#ff3d3d').multiplyScalar(GLOW * (1.2 + 2.4 * k));
+    }
+    if (this.state === 'fire') {
+      this.flashTimer -= dt;
+      if (this.flashTimer <= 0) {
+        showFlash(this.muzzle, RAIL_LOOK);
+        this.muzzle.scale.multiplyScalar(LANCER_FLASH_SIZE);
+        this.flashTimer = 0.06;
+      }
+    } else this.muzzle.visible = false;
     p.x += this.vel.x * dt;
     p.z += this.vel.y * dt;
     p.y = flyY(world, p.x, p.z) + (this.state === 'hover' ? Math.sin(this.time * 2.2) * 0.4 : 0);

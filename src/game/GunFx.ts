@@ -323,6 +323,9 @@ function flashParts(look: WeaponLook) {
     const mat = fxMaterial(FLAT_VERT, look.sheet);
     // Drawn over the ship's own nose, so the flash is never hidden under the hull.
     mat.depthTest = false;
+    // Cached for good and shared by every flash (the Lancer's too), so never freed with a model.
+    mat.userData.shared = true;
+    for (const g of geos) g.userData.shared = true;
     flashes.set(look, (f = { geos, mat }));
   }
   return f;
