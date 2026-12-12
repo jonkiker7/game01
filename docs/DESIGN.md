@@ -336,6 +336,8 @@ Bosses and mission objectives (the big hive, the fortress and its pylons) are un
 how hard enemies hit. The owner felt like they were "in a field of bullets"; the aim is to fight each
 enemy in turn, with time to rest between fights. The numbers live in `TUNING.enemies` (count 0.5,
 health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo it.
+On top of that, every enemy (bosses included, not mission objectives or mines) has 1.1× health
+and deals 1.1× damage (`strength` and `damage` in the same block; dev panel: Gameplay → Enemy strength).
 
 | Enemy | Role | Notes |
 |---|---|---|
@@ -990,3 +992,5 @@ Newest last. Each entry is what was decided and why.
 - **2026-12-12** Boost charges stronger: radius 22 → 27.5 (+25%; Arc's reach 35 → 44) and 60 damage
   per enemy (was 4 for Frost and Flame, 20 for Arc), scaled by missile damage upgrades. They're harder
   to land than the gun, so they should hit harder.
+- **2026-12-12** Every enemy 10% stronger: 1.1× health (bosses too; not objectives or mines) and
+  1.1× damage to the player. The owner felt balance was good and wanted a slight bump.

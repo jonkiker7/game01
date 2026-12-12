@@ -48,6 +48,8 @@ export const TUNING = {
     flyerHealth: 2, // flyers (drones, swarmers, Lancers, Snipers, Mine Layers, Vultures, Owls, Frost Drifters): × this on top
     towerHealth: 0.75, // hives and rooted plants (Thornbloom, Sporecap, Pulsar): × this on top
     healDrops: 0.5, // × each enemy's chance to drop a healing orb (upgrades' bonus unchanged)
+    strength: 1.1, // × every enemy's health, bosses included (not mission objectives or mines)
+    damage: 1.1, // × all damage enemies deal to you
   },
   /**
    * Enemy movement while they chase you (free flight, not mid-attack): a gentle random wander on
