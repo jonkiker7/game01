@@ -342,7 +342,7 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 | Drone | Constant, air | The Swarm. Circles and fires single orbs |
 | Swarmer | Constant, air packs | Glows hot, then dives and explodes on contact. Softened after playtests (slower, longer tell, half damage) |
 | Hive (small) | Constant, objective | Releases swarmers (at most 4 of its own, 12 in all). Replaced the old turret towers |
-| Lancer | Common, air | Stops and charges (nose glows, thin red guide line), then sweeps a red laser beam 30° across you: from 10° to one side (random) to 20° past. 50 long, 2 thick; 6 damage on contact, then every 0.5 s in the beam. The beam stops at your ship, with sparks |
+| Lancer | Common, air | Stops and charges (a red glow grows at its nose, thin red guide line), then sweeps a red laser beam 30° across you: from 10° to one side (random) to 20° past. 50 long, 2 thick; 6 damage on contact, then every 0.5 s in the beam. The beam stops at your ship, with sparks. A Rail Lance-style muzzle flash flickers at its nose while it fires; no nose glow the rest of the time |
 | Sniper | Common, air | Laser track → freeze → very fast shot. A thin, dim line and one shot; the Lancer's beam is thick, bright and sweeps |
 | Mine Layer | Common, air | Loops and drops proximity mines |
 | Shield Crawler | Common, ground | Front shield wears down and shatters; lobs bombs with landing rings (the bomb role moved here from towers) |
@@ -974,3 +974,5 @@ Newest last. Each entry is what was decided and why.
   (nose glows, faint guide line), then sweeps 30° over 1.2 s, from 10° to one side of you to 20° past,
   locked when it fires. 50 long, 2 thick, 6 damage on contact then every 0.5 s; the beam stops at the
   ship it hits so you can tell. The owner preferred the Vulture's dash and wanted the Lancer distinct.
+- **2026-12-12** Lancer: the red dot always lit on its nose is gone. A red glow now grows there only
+  while it charges, and the Rail Lance's muzzle flash flickers at the nose while the beam fires.
