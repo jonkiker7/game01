@@ -198,6 +198,11 @@ const VULTURE_DAMAGE = 22; // was 14
 const VULTURE_DIVE_SPEED = 95;
 
 export class Vulture extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return this.state === 'circle';
+  }
+
   readonly radius = 2;
   readonly kind = 'drone';
   readonly species = 'vulture';
@@ -368,6 +373,11 @@ export class Vulture extends Enemy {
 const OWL_HIDDEN = 0.13;
 
 export class SnowOwl extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return this.state === 'stalk';
+  }
+
   readonly radius = 1.9;
   readonly kind = 'drone';
   readonly species = 'owl';
@@ -562,6 +572,11 @@ const DRIFTER_SIZE = 1.15;
  * chills you to 45% speed for 2 s (the Frost Wyrm's slow), so the Snow Owls can catch you.
  */
 export class FrostDrifter extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return this.state === 'drift';
+  }
+
   readonly radius = 2.6 * DRIFTER_SIZE;
   readonly kind = 'drone';
   readonly species = 'drifter';
@@ -831,6 +846,11 @@ interface Stink {
  * a couple of seconds after you get out.
  */
 export class StinkBeetle extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return this.state === 'drift';
+  }
+
   readonly radius = 2.4 * BEETLE_SIZE;
   readonly kind = 'drone';
   readonly species = 'beetle';

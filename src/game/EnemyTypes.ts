@@ -42,6 +42,11 @@ const facing = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const SWARM = TUNING.swarmers;
 
 export class Swarmer extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return this.state === 'chase';
+  }
+
   readonly radius = 1.2;
   readonly kind = 'drone';
   readonly species = 'swarmer';
@@ -146,6 +151,11 @@ const SHIP_HALF = 1.2;
 const LANCER_FLASH_SIZE = 0.8;
 
 export class Lancer extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return this.state === 'hover';
+  }
+
   readonly radius = 2;
   readonly kind = 'drone';
   readonly species = 'lancer';
@@ -489,6 +499,11 @@ export class Crawler extends Enemy {
 const SNIPER_SHOT_SPEED = 135;
 
 export class Sniper extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return this.state === 'idle';
+  }
+
   readonly radius = 1.7;
   readonly kind = 'drone';
   readonly species = 'sniper';
@@ -640,6 +655,11 @@ export class Mine extends Enemy {
 }
 
 export class MineLayer extends Enemy {
+  /** Wanders and is pushed apart from other flyers while it flies freely (not mid-attack). */
+  protected override get canDrift(): boolean {
+    return true;
+  }
+
   readonly radius = 2.3;
   readonly kind = 'drone';
   readonly species = 'minelayer';

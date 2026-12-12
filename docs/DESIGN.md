@@ -360,6 +360,11 @@ health 2, flyerHealth 2, towerHealth 0.75, healDrops 0.5): set them to 1 to undo
 - New enemies should be built on what an existing enemy does, so each planet's roster is new but readable
   (the Thornbloom builds on the tower/Pulsar, the Vulture on the Lancer).
 - Flying enemies are drawn 1.5× bigger for readability; their attacks are not scaled up.
+- Flyers that are flying freely (chasing or circling, not mid-attack) wander a little at random
+  (about 8 units a second, on a smooth, changing heading) and push apart so they keep about 5 units
+  between them, edge to edge. They still mostly come at you; they just don't stack in one spot.
+  Mid-attack moves (dives, beams, sprays) are never nudged, so warnings stay accurate. Tunable under
+  Gameplay → Enemy wander and spacing.
 - Rooted enemies and hives never stand under a tree canopy (or a pine, cactus or hoodoo). They're
   placed in the open so you can see and shoot them. The big hive (Destroy the Hive) and the Sabotage
   fortress go in the middle, or on the nearest open ground to it. Small hives stand at least 24 apart.
@@ -978,3 +983,5 @@ Newest last. Each entry is what was decided and why.
   while it charges, and the Rail Lance's muzzle flash flickers at the nose while the beam fires.
 - **2026-12-12** Lancer muzzle flash: always red (the Rail Lance's plasma colours). It no longer takes
   the player's element colour.
+- **2026-12-12** Enemy wander and spacing: free-flying enemies now wander a little at random (8 u/s)
+  and push apart (5 units edge to edge), so chasers don't stack in one spot. Never during an attack.
