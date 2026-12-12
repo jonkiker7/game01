@@ -292,6 +292,8 @@ const SLEEPER_SPACING = 28;
 const SWARMER_PACK = 5;
 /** These keep their own health when enemies are toughened (TUNING.enemies.health). */
 const UNTOUGHENED: Species[] = ['boss', 'bosspart', 'fortress', 'pylon', 'mine'];
+/** These keep their own health even under TUNING.enemies.strength (mission objectives and mines). */
+const NOT_STRENGTHENED: Species[] = ['fortress', 'pylon', 'mine'];
 /** Hives (towers) stand at least this far apart. */
 const HIVE_SPACING = 24;
 /** Rooted enemies and hives keep this far (beyond its leaves) from any tree, so none grows out of a canopy. */
@@ -827,6 +829,8 @@ export class EnemyManager {
       const role = FLYING_SPECIES.includes(e.species) ? t.flyerHealth : e.kind === 'turret' || NATIVE_ROOTED.includes(e.species) ? t.towerHealth : 1;
       e.toughen(t.health * role);
     }
+    // Every enemy, bosses too, a bit stronger (TUNING.enemies.strength); objectives and mines aren't.
+    if (!NOT_STRENGTHENED.includes(e.species)) e.toughen(TUNING.enemies.strength);
     // Element resistances from the planet and the species (bosses by their id).
     e.resist = resistFor(e.species === 'boss' ? (e as Boss).id : e.species, this.world.biome);
     // Flyers (not mines, which sit on the ground, nor boss parts) are drawn bigger to stand out.

@@ -234,6 +234,9 @@ export function openDevPanel(h: DevHooks): void {
   ship.add(TUNING.ship, 'maxSpeed', 10, 120, 1).name('top speed').onChange(changed);
   ship.add(TUNING.ship, 'boostSpeed', 40, 300, 5).name('boost speed').onChange(changed);
   ship.add(TUNING.ship, 'rollSpeed', 20, 200, 5).name('dodge speed').onChange(changed);
+  const str = play.addFolder('Enemy strength');
+  str.add(TUNING.enemies, 'strength', 0.5, 2, 0.05).name('health × (all enemies)').onChange(changed);
+  str.add(TUNING.enemies, 'damage', 0.5, 2, 0.05).name('damage to you ×').onChange(changed);
   const drift = play.addFolder('Enemy wander and spacing');
   drift.add(TUNING.drift, 'wander', 0, 30, 0.5).name('random wander speed').onChange(changed);
   drift.add(TUNING.drift, 'turn', 0.1, 4, 0.1).name('wander changes direction ×').onChange(changed);

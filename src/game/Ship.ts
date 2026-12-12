@@ -181,7 +181,7 @@ export class Ship {
   /** @param quiet no hit flash, shake or sound (poison ticks: the armor bar turning green says it). */
   damage(amount: number, quiet = false): void {
     if (!this.alive || this.invulnerable > 0 || this.safe?.()) return;
-    amount *= this.incomingMul * this.stats.damageTakenMul;
+    amount *= this.incomingMul * this.stats.damageTakenMul * TUNING.enemies.damage;
     this.armor = Math.max(0, this.armor - amount);
     if (!quiet) {
       this.hitFlash = 0.18;
