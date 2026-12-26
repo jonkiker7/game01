@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head><meta name="robots" content="noindex, nofollow" />
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1c0a24" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Star Rotor" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg?v=2cc3469c" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon.svg?v=2cc3469c" />
+    <title>Star Rotor</title>
+    <!-- Until the game has set itself up (main.ts adds .ready to <html>), show only the dark
+         background: the flight controls below would otherwise appear while the code downloads. -->
+    <style>html:not(.ready),html:not(.ready) body{background:#080210}html:not(.ready) #hud{visibility:hidden}</style>
+    <script type="module" crossorigin src="./assets/main-C37Qi6Bo.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/ShipDesigns-C3k6GNIu.js">
+    <link rel="modulepreload" crossorigin href="./assets/Effects-BskXTpeO.js">
+    <link rel="stylesheet" crossorigin href="./assets/main-BFPgavYU.css">
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud">
+      <div id="stick-zone">
+        <div id="stick-base"><div id="stick-knob"></div></div>
+      </div>
+
+      <div id="buttons">
+        <!-- The dash ring around GUN: tap anywhere on it to dash that way. Only the ring itself takes touches. -->
+        <div id="btn-dash" aria-label="Dash ring"><svg viewBox="0 0 200 200">
+          <circle id="dash-hit" role="button" aria-label="Dash" cx="100" cy="100" r="78" />
+          <circle class="rim" cx="100" cy="100" r="57" />
+        </svg>
+          <!-- GUN sits inside the ring as one piece: its border line is the ring's inner edge. -->
+          <div class="lcd-ring"></div>
+          <div id="btn-gun" class="btn btn-big" role="button" aria-label="Machine gun">GUN</div>
+        </div>
+        <div id="btn-missile" class="btn" role="button" aria-label="Missile">MSL</div>
+        <div id="btn-special" class="btn" role="button" aria-label="Nova special ability">NOVA</div>
+      </div>
+
+      <div id="fps"></div>
+    </div>
+
+    <div id="rotate">
+      <div class="rotate-msg"><span class="rotate-icon">⟳</span><span>Turn your phone<br />sideways to play</span></div>
+    </div>
+
+  </body>
+</html>
